@@ -7,6 +7,7 @@ import { OffenseObjectHandler } from "./offense";
 import { OutpostObjectHandler } from "./outpost";
 import { PlayerObjectHandler } from "./player";
 import { TerrainObjectHandler } from "./terrain";
+import { TransportObjectHandler } from "./transport";
 import { UnitObjectHandler } from "./unit";
 
 export class ObjectServiceImpl implements ObjectService {
@@ -22,6 +23,7 @@ export class ObjectServiceImpl implements ObjectService {
             new OutpostObjectHandler(appConfigPath, appConfig),
             new PlayerObjectHandler(appConfigPath, appConfig),
             new TerrainObjectHandler(appConfigPath, appConfig),
+            new TransportObjectHandler(appConfigPath, appConfig),
             new UnitObjectHandler(appConfigPath, appConfig),
         ];
 
@@ -34,6 +36,10 @@ export class ObjectServiceImpl implements ObjectService {
 
     loadAll<O extends BaseObject<Id>>(scope: string): Map<O["identifier"], O> {
         return (this.find(scope)?.loadAll() ?? new Map()) as Map<O["identifier"], O>;
+    }
+
+    loadAllFromGame<O extends BaseObject<Id>>(scope: string, gameId: string): Map<O["identifier"], O> {
+        return (this.find(scope)?.loadAllFromGame(gameId) ?? new Map()) as Map<O["identifier"], O>;
     }
 
     save<O extends BaseObject<Id>>(scope: string, object: O): O["identifier"] {

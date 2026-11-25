@@ -18,22 +18,22 @@ function createApp(deployService: ActionService<DeployActionInput, DeployActionP
   );
 }
 
-/** A deploy service that accepts what `accepts` says, previews unit-2 on the terrain for player-1, gives unit-2 as the new unit's id, and saves that unit on the terrain to `objects`, if it is given them, when it executes. */
+/** A deploy service that accepts what `accepts` says, previews unit-2 on the outpost for player-1, gives unit-2 as the new unit's id, and saves that unit on the outpost to `objects`, if it is given them, when it executes. */
 function createStubDeployService(accepts: (deploy: DeployActionInput) => boolean = () => true, objects?: ObjectServiceImpl) {
   const asked: DeployActionInput[] = [];
   const previewed: DeployActionInput[] = [];
   const executed: DeployActionInput[] = [];
-  const unitOf = ({ game, terrain, target }: DeployActionInput): UnitObject => ({
+  const unitOf = ({ game, outpost, target }: DeployActionInput): UnitObject => ({
     identifier: { id: "unit-2", gameId: game.identifier.id },
     definition: target,
-    position: { ...terrain.position },
+    position: { ...outpost.position },
     moved: false,
     acted: false,
     health: 100,
     playerId: "player-1",
     movementId: "movement-1",
     offenseIds: [],
-    transportIds: [],
+    transportId: undefined,
   });
   const movementOf = ({ game }: DeployActionInput): MovementObject => ({
     identifier: { id: "movement-1", gameId: game.identifier.id, unitId: "unit-2" },
@@ -68,11 +68,11 @@ function startObjects() {
   return new ObjectServiceImpl(realAppConfig);
 }
 
-const path = "/game/game-1/deploy/terrain-018";
+const path = "/game/game-1/deploy/outpost-076";
 
 describe("deployRouter", () => {
-  describe("POST /game/:gameId/deploy/:terrainId", () => {
-    it("builds the deploy from the game, the terrain, and the unit named in the body", async () => {
+  describe("POST /game/:gameId/deploy/:outpostId", () => {
+    it("builds the deploy from the game, the outpost, and the unit named in the body", async () => {
       const objects = startObjects();
       const { service, asked } = createStubDeployService();
 
@@ -82,7 +82,7 @@ describe("deployRouter", () => {
         {
           definition: DEPLOY_ACTION,
           game: objects.load<GameObject>(Scope.Game, { id: "game-1" }),
-          terrain: objects.load<TerrainObject>(Scope.Terrain, { id: "terrain-018", mapId: "map-1" }),
+          outpost: objects.load<OutpostObject>(Scope.Outpost, { id: "outpost-076", gameId: "game-1" }),
           target: { scope: "unit", name: "tank" },
         },
       ]);
@@ -122,13 +122,13 @@ describe("deployRouter", () => {
       const { service, executed } = createStubDeployService(() => false);
       const res = await request(createApp(service, startObjects())).post(path).send({ unit: "tank" });
       expect(res.status).toBe(409);
-      expect(res.body).toEqual({ error: "Unit tank cannot be deployed on terrain terrain-018" });
+      expect(res.body).toEqual({ error: "Unit tank cannot be deployed on outpost outpost-076" });
       expect(executed).toEqual([]);
     });
   });
 
-  describe("GET /game/:gameId/deploy/:terrainId", () => {
-    it("gives the result of previewing the deploy built from the game, the terrain and the unit in the query", async () => {
+  describe("GET /game/:gameId/deploy/:outpostId", () => {
+    it("gives the result of previewing the deploy built from the game, the outpost and the unit in the query", async () => {
       const objects = startObjects();
       const { service, asked, previewed } = createStubDeployService();
 
@@ -158,7 +158,7 @@ describe("deployRouter", () => {
       const { service, previewed } = createStubDeployService(() => false);
       const res = await request(createApp(service, startObjects())).get(`${path}?unit=tank`);
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Unit tank cannot be deployed on terrain terrain-018" });
+      expect(res.body).toEqual({ error: "Unit tank cannot be deployed on outpost outpost-076" });
       expect(previewed).toEqual([]);
     });
   });
@@ -218,12 +218,12 @@ describe("deployRouter", () => {
     });
   });
 
-  describe("the terrain", () => {
+  describe("the outpost", () => {
     it("is refused with 404 when it is not in the game", async () => {
       const { service, asked } = createStubDeployService();
       const res = await request(createApp(service, startObjects())).post("/game/game-1/deploy/nope").send({ unit: "tank" });
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Terrain nope not found in game game-1" });
+      expect(res.body).toEqual({ error: "Outpost nope not found in game game-1" });
       expect(asked).toEqual([]);
     });
 
@@ -239,20 +239,21 @@ describe("deployRouter", () => {
       const { service } = createStubDeployService();
       const res = await request(createApp(service, objects)).get("/game/game-1/deploy/elsewhere?unit=tank");
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Terrain elsewhere not found in game game-1" });
+      expect(res.body).toEqual({ error: "Outpost elsewhere not found in game game-1" });
     });
 
-    it("is not one of the static terrain of another map", async () => {
+    it("is not the static terrain of the map of the game, which is no outpost", async () => {
       const objects = startObjects();
-      objects.save<TerrainObject>(Scope.Terrain, { identifier: { id: "elsewhere", mapId: "map-2" }, definition: { scope: "terrain", name: "plain" }, position: { x: 0, y: 0 } });
-      const { service } = createStubDeployService();
-      const res = await request(createApp(service, objects)).get("/game/game-1/deploy/elsewhere?unit=tank");
+      expect(objects.load<TerrainObject>(Scope.Terrain, { id: "terrain-018", mapId: "map-1" })).toBeDefined();
+      const { service, asked } = createStubDeployService();
+      const res = await request(createApp(service, objects)).get("/game/game-1/deploy/terrain-018?unit=tank");
       expect(res.status).toBe(404);
-      expect(res.body).toEqual({ error: "Terrain elsewhere not found in game game-1" });
+      expect(res.body).toEqual({ error: "Outpost terrain-018 not found in game game-1" });
+      expect(asked).toEqual([]);
     });
   });
 
-  it("has no other routes: only GET and POST on a terrain", async () => {
+  it("has no other routes: only GET and POST on an outpost", async () => {
     const { service } = createStubDeployService();
     const app = createApp(service, startObjects());
     expect((await request(app).post("/game/game-1/deploy").send({ unit: "tank" })).status).toBe(404);

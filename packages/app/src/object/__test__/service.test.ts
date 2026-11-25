@@ -10,7 +10,9 @@ afterEach(cleanUp);
 const write = (file: string, value: unknown) => writeFileSync(file, JSON.stringify(value));
 
 describe("ObjectServiceImpl", () => {
-    const scopes = ["game", "map", "movement", "offense", "outpost", "player", "terrain", "unit"];
+    const scopes = ["game", "map", "movement", "offense", "outpost", "player", "terrain", "transport", "unit"];
+    /** The scopes whose object file in the repo's config holds objects: no unit there is a transporter, so it holds no transports. */
+    const filled = scopes.filter((scope) => scope !== "transport");
     const objectFile = (directory: string, scope: string) => join(directory, "object", `${scope}.json`);
     const readObjects = (file: string) => JSON.parse(readFileSync(file, "utf8")) as BaseObject<Id>[];
 
@@ -19,11 +21,15 @@ describe("ObjectServiceImpl", () => {
             expect(() => new ObjectServiceImpl(realAppConfig)).not.toThrow();
         });
 
-        it.each(scopes)("gives every %s object of its file, by its identifier", (scope) => {
+        it.each(filled)("gives every %s object of its file, by its identifier", (scope) => {
             const service = new ObjectServiceImpl(realAppConfig);
             const objects = readObjects(objectFile(dirname(realAppConfig), scope));
             expect(objects.length).toBeGreaterThan(0);
             for (const object of objects) expect(service.load(scope, object.identifier)).toEqual(object);
+        });
+
+        it("holds no transport objects, since no unit of its file is a transporter", () => {
+            expect(new ObjectServiceImpl(realAppConfig).loadAll("transport").size).toBe(0);
         });
 
         it("gives the object as the type asked for", () => {
@@ -54,7 +60,7 @@ describe("ObjectServiceImpl", () => {
             expect(service.load("player", { id: "unit-1", gameId: "game-1" } as Id)).toBeUndefined();
         });
 
-        it.each(["transport", "weather", "", "constructor", "toString", "__proto__"])("gives nothing for the scope %j, which has no objects", (scope) => {
+        it.each(["capture", "weather", "", "constructor", "toString", "__proto__"])("gives nothing for the scope %j, which has no objects", (scope) => {
             expect(new ObjectServiceImpl(realAppConfig).load(scope, { id: "unit-1", gameId: "game-1" } as Id)).toBeUndefined();
         });
 
@@ -81,8 +87,27 @@ describe("ObjectServiceImpl", () => {
             expect(service.load("outpost", { id: "outpost-026", mapId: "map-1" } as Id)).toBeUndefined();
         });
 
-        it.each(["transport", "weather", "", "constructor", "__proto__"])("gives no objects with loadAll for the scope %j", (scope) => {
+        it.each(["capture", "weather", "", "constructor", "__proto__"])("gives no objects with loadAll for the scope %j", (scope) => {
             expect(new ObjectServiceImpl(realAppConfig).loadAll(scope).size).toBe(0);
+        });
+
+        it.each(scopes)("gives the %s objects of its file that are in the game, by their identifiers, with loadAllFromGame", (scope) => {
+            const service = new ObjectServiceImpl(realAppConfig);
+            const objects = readObjects(objectFile(dirname(realAppConfig), scope)).filter(({ identifier }) => "gameId" in identifier && identifier.gameId === "game-1");
+            expect([...service.loadAllFromGame(scope, "game-1").values()]).toEqual(objects);
+            expect(service.loadAllFromGame(scope, "game-99").size).toBe(0);
+        });
+
+        it("gives the objects of the game alone with loadAllFromGame, leaving out those of another game", () => {
+            const service = new ObjectServiceImpl(realAppConfig);
+            const tank = service.load<UnitObject>("unit", { id: "unit-1", gameId: "game-1" })!;
+            service.save<UnitObject>("unit", { ...tank, identifier: { id: "unit-1", gameId: "game-2" } });
+            expect([...service.loadAllFromGame<UnitObject>("unit", "game-1").values()]).toEqual([tank]);
+            expect([...service.loadAllFromGame<UnitObject>("unit", "game-2").values()].map(({ identifier }) => identifier)).toEqual([{ id: "unit-1", gameId: "game-2" }]);
+        });
+
+        it.each(["capture", "weather", "", "constructor", "__proto__"])("gives no objects with loadAllFromGame for the scope %j", (scope) => {
+            expect(new ObjectServiceImpl(realAppConfig).loadAllFromGame(scope, "game-1").size).toBe(0);
         });
 
         it("serves what it is given to save: the saved object is seen by load and loadAll", () => {
@@ -110,7 +135,7 @@ describe("ObjectServiceImpl", () => {
             expect(() => service.save<UnitObject>("terrain", tank)).toThrow('The terrain objects cannot hold the object "unit-1"');
         });
 
-        it.each(["transport", "weather", ""])("refuses to save under the scope %j, which has no objects", (scope) => {
+        it.each(["capture", "weather", ""])("refuses to save under the scope %j, which has no objects", (scope) => {
             const service = new ObjectServiceImpl(realAppConfig);
             const tank = service.load<UnitObject>("unit", { id: "unit-1", gameId: "game-1" })!;
             expect(() => service.save<UnitObject>(scope, tank)).toThrow(`No object handler accepts the scope "${scope}"`);
@@ -127,7 +152,7 @@ describe("ObjectServiceImpl", () => {
 
         it("gives nothing when it deletes from a scope without objects, or an object it does not hold", () => {
             const service = new ObjectServiceImpl(realAppConfig);
-            expect(service.delete("transport", { id: "unit-1", gameId: "game-1" } as Id)).toBeUndefined();
+            expect(service.delete("capture", { id: "unit-1", gameId: "game-1" } as Id)).toBeUndefined();
             expect(service.delete("unit", { id: "nope", gameId: "game-1" } as Id)).toBeUndefined();
             expect(service.loadAll("unit").size).toBe(1);
         });
@@ -159,7 +184,7 @@ describe("ObjectServiceImpl", () => {
         it("accepts a scope that has no objects to load, such as one that only has definitions", () => {
             const { appConfig } = copyConfig();
             const config = JSON.parse(readFileSync(appConfig, "utf8"));
-            expect(scopeItem(config, "transport").object).toBeUndefined();
+            expect(scopeItem(config, "capture").object).toBeUndefined();
             expect(() => new ObjectServiceImpl(appConfig)).not.toThrow();
         });
     });

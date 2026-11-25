@@ -8,10 +8,25 @@ import {
   LoadActionService,
   MoveActionService,
   MultiMoveActionService,
+  NewGameActionService,
+  NewMapActionService,
   ObjectServiceImpl,
   UnloadActionService,
 } from "@tac-tics/app";
-import { attackRouter, captureRouter, deployRouter, endTurnRouter, gameRouter, moveRouter, playerRouter, terrainRouter, unitRouter, unloadRouter } from "./router";
+import {
+  attackRouter,
+  captureRouter,
+  deployRouter,
+  endTurnRouter,
+  gameRouter,
+  moveRouter,
+  newGameRouter,
+  newMapRouter,
+  playerRouter,
+  terrainRouter,
+  unitRouter,
+  unloadRouter,
+} from "./router";
 
 export type AppOptions = {
   appConfigPath: string;
@@ -31,9 +46,12 @@ export function createApp({ appConfigPath }: AppOptions) {
     definitionService,
     objectService,
   );
+  const newGameService = new NewGameActionService(definitionService, objectService);
+  const newMapService = new NewMapActionService(definitionService, objectService);
   const unloadService = new UnloadActionService(definitionService, objectService);
 
   app.use("/game", gameRouter(objectService));
+  app.use("/game", newGameRouter(newGameService, objectService));
   app.use("/game/:gameId/deploy", deployRouter(deployService, objectService));
   app.use("/game/:gameId/end-turn", endTurnRouter(endTurnService));
   app.use("/game/:gameId/player", playerRouter(objectService));
@@ -43,6 +61,7 @@ export function createApp({ appConfigPath }: AppOptions) {
   app.use("/game/:gameId/unit/:unitId/capture", captureRouter(captureService, objectService));
   app.use("/game/:gameId/unit/:unitId/move", moveRouter(moveService, objectService));
   app.use("/game/:gameId/unit/:unitId/unload", unloadRouter(unloadService, objectService));
+  app.use("/map", newMapRouter(newMapService, objectService));
 
   return app;
 }

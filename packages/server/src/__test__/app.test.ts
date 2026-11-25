@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { OFF_MAP_POSITION } from "@tac-tics/app";
 import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
 import { addObjects, cleanUp, copyConfig, editObjects, realAppConfig } from "../../test/config";
@@ -167,11 +168,11 @@ describe("createApp with the repo's config", () => {
     });
   });
 
-  it("has no routes that change anything but the attack", async () => {
+  it("has no routes that change anything but the attack, and the creation of a game, which asks for what to create", async () => {
     for (const path of ["/game", "/game/game-1", "/game/game-1/player", "/game/game-1/terrain", "/game/game-1/unit", "/game/game-1/unit/unit-1", "/game/game-1/unit/unit-1/attack"]) {
       for (const method of ["post", "put", "delete"] as const) {
         const res = await request(app)[method](path).send({});
-        expect(res.status, `${method} ${path}`).toBe(404);
+        expect(res.status, `${method} ${path}`).toBe(method === "post" && path === "/game" ? 400 : 404);
       }
     }
   });
@@ -188,7 +189,7 @@ describe("createApp with units to attack", () => {
     playerId,
     movementId: "movement-1",
     offenseIds: [],
-    transportIds: [],
+    transportId: undefined,
   });
 
   /** An app on a copy of the repo's config, whose unit file also holds the enemies and the ally. */
@@ -359,7 +360,7 @@ describe("createApp with a unit on a city", () => {
     playerId: "player-1",
     movementId: "movement-1",
     offenseIds: [],
-    transportIds: [],
+    transportId: undefined,
   };
 
   const start = () => {
@@ -550,8 +551,8 @@ describe("createApp moving", () => {
 });
 
 describe("createApp deploying", () => {
-  /** The URI of the deploy onto a terrain: `/game/game-1/deploy/outpost-076`. The unit to deploy goes in the body, or in the query when previewing: `?unit=infantry`. */
-  const deployPath = (terrainId: string) => `/game/game-1/deploy/${terrainId}`;
+  /** The URI of the deploy onto an outpost: `/game/game-1/deploy/outpost-076`. The unit to deploy goes in the body, or in the query when previewing: `?unit=infantry`. */
+  const deployPath = (outpostId: string) => `/game/game-1/deploy/${outpostId}`;
   const everyone = (app: ReturnType<typeof createApp>) => request(app).get("/game/game-1/unit").then((res) => res.body.map((unit: any) => unit.identifier.id));
   const fundsOf = async (app: ReturnType<typeof createApp>, id = "player-1") => (await request(app).get(`/game/game-1/player/${id}`)).body.funds;
 
@@ -568,7 +569,7 @@ describe("createApp deploying", () => {
     return { app: createApp({ appConfigPath: appConfig }), directory };
   }
 
-  it("deploys a new unit on the terrain, for the player whose turn it is", async () => {
+  it("deploys a new unit on the outpost, for the player whose turn it is", async () => {
     const { app } = start();
     const res = await request(app).post(deployPath("outpost-076")).send({ unit: "infantry" });
     expect(res.status).toBe(200);
@@ -582,8 +583,20 @@ describe("createApp deploying", () => {
       playerId: "player-1",
       movementId: "movement-1",
       offenseIds: ["offense-1"],
-      transportIds: [],
+      transportId: undefined,
     });
+  });
+
+  it("deploys a transporter with a transport of its own, which a unit can load into", async () => {
+    const { app } = start();
+    const transporter = await request(app).post(deployPath("outpost-076")).send({ unit: "apc" });
+    const rider = await request(app).post(deployPath("outpost-091")).send({ unit: "infantry" });
+    expect(transporter.body).toMatchObject({ identifier: { id: "unit-2" }, transportId: "transport-1" });
+
+    const res = await request(app).get(`/game/game-1/unit/${rider.body.identifier.id}/move/outpost-076`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.transport).toEqual({ identifier: { id: "transport-1", gameId: "game-1", unitId: "unit-2" }, definition: { scope: "transport", name: "apc" }, unitIds: ["unit-3"] });
   });
 
   it("saves the new unit and the funds", async () => {
@@ -619,7 +632,7 @@ describe("createApp deploying", () => {
     );
     const post = await request(app).post(deployPath("outpost-076")).send({ unit: "infantry" });
     expect(post.status).toBe(409);
-    expect(post.body).toEqual({ error: "Unit infantry cannot be deployed on terrain outpost-076" });
+    expect(post.body).toEqual({ error: "Unit infantry cannot be deployed on outpost outpost-076" });
     expect((await request(app).get(`${deployPath("outpost-076")}?unit=infantry`)).status).toBe(404);
     expect(await everyone(app)).toEqual(["unit-1"]);
   });
@@ -646,7 +659,7 @@ describe("createApp deploying", () => {
           playerId: "player-2",
           movementId: "movement-1",
           offenseIds: [],
-          transportIds: [],
+          transportId: undefined,
         },
       ]),
     );
@@ -671,37 +684,47 @@ describe("createApp deploying", () => {
     expect(await everyone(app)).toEqual(["unit-1", "unit-2"]);
   });
 
-  it("refuses a second unit on the same terrain", async () => {
+  it("refuses a second unit on the same outpost", async () => {
     const { app } = start();
     expect((await request(app).post(deployPath("outpost-076")).send({ unit: "infantry" })).status).toBe(200);
     const again = await request(app).post(deployPath("outpost-076")).send({ unit: "infantry" });
     expect(again.status).toBe(409);
-    expect(again.body).toEqual({ error: "Unit infantry cannot be deployed on terrain outpost-076" });
+    expect(again.body).toEqual({ error: "Unit infantry cannot be deployed on outpost outpost-076" });
     expect(await fundsOf(app)).toBe(9000);
   });
 
   it.each([
-    ["a terrain the player does not control", "terrain-032", "infantry", 10000],
-    ["the sea of the map", "terrain-001", "infantry", 10000],
-    ["a terrain another player controls", "outpost-026", "infantry", 10000],
+    ["an outpost nobody controls", "outpost-039", "infantry", 10000],
+    ["an outpost another player controls", "outpost-026", "infantry", 10000],
     ["a unit the player cannot afford", "outpost-076", "infantry", 999],
     ["a unit that is not defined", "outpost-076", "ghost", 10000],
-  ])("refuses to deploy on %s", async (_reason, terrainId, unit, funds) => {
+  ])("refuses to deploy on %s", async (_reason, outpostId, unit, funds) => {
     const { app } = start(funds);
-    const res = await request(app).post(deployPath(terrainId)).send({ unit });
+    const res = await request(app).post(deployPath(outpostId)).send({ unit });
     expect(res.status).toBe(409);
     expect(await everyone(app)).toEqual(["unit-1"]);
     expect(await fundsOf(app)).toBe(funds);
   });
 
-  it("asks for the name of the unit, and for a terrain that is in the game", async () => {
+  it.each([
+    ["the static terrain of the map", "terrain-032"],
+    ["the sea of the map", "terrain-001"],
+  ])("returns 404 for %s, which is no outpost", async (_reason, terrainId) => {
+    const { app } = start();
+    const res = await request(app).post(deployPath(terrainId)).send({ unit: "infantry" });
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: `Outpost ${terrainId} not found in game game-1` });
+    expect(await everyone(app)).toEqual(["unit-1"]);
+  });
+
+  it("asks for the name of the unit, and for an outpost that is in the game", async () => {
     const { app } = start();
     const unnamed = await request(app).post(deployPath("outpost-076")).send({});
     expect(unnamed.status).toBe(400);
     expect(unnamed.body).toEqual({ error: 'Expected the name of the unit to deploy as "unit"' });
     const unknown = await request(app).post(deployPath("nope")).send({ unit: "infantry" });
     expect(unknown.status).toBe(404);
-    expect(unknown.body).toEqual({ error: "Terrain nope not found in game game-1" });
+    expect(unknown.body).toEqual({ error: "Outpost nope not found in game game-1" });
   });
 
   it("only changes the app's memory, not the object files", async () => {
@@ -728,7 +751,7 @@ describe("createApp loading and unloading", () => {
     playerId: "player-1",
     movementId: "movement-1",
     offenseIds: [],
-    transportIds: [],
+    transportId: undefined,
   });
 
   /** The movement of the unit `unitId`, as the object file holds it. */
@@ -738,13 +761,20 @@ describe("createApp loading and unloading", () => {
     fuel,
   });
 
+  /** The apc, holding its transport, as the object file holds it. */
+  const apc = () => ({ ...unit("apc-1", "apc", 2, 4), transportId: "transport-1" });
+
+  /** The transport of the apc, holding the units `unitIds`. */
+  const transport = (unitIds: string[]) => ({ identifier: { id: "transport-1", gameId: "game-1", unitId: "apc-1" }, definition: { scope: "transport", name: "apc" }, unitIds });
+
   /**
-   * An app on a copy of the repo's config where, on Spann Island, an apc is on the plain terrain-062 at (2, 4), with an
+   * An app on a copy of the repo's config where, on Spann Island, an apc with an empty transport is on the plain terrain-062 at (2, 4), with an
    * infantry next to it on the plain terrain-061 at (1, 4), another on the city outpost-047 at (2, 3), and a recon on the road terrain-077 at (2, 5).
    */
   function start() {
     const { directory, appConfig } = copyConfig();
-    addObjects(directory, "unit", [unit("apc-1", "apc", 2, 4), unit("infantry-1", "infantry", 1, 4), unit("infantry-2", "infantry", 2, 3), unit("recon-1", "recon", 2, 5)]);
+    addObjects(directory, "unit", [apc(), unit("infantry-1", "infantry", 1, 4), unit("infantry-2", "infantry", 2, 3), unit("recon-1", "recon", 2, 5)]);
+    addObjects(directory, "transport", [transport([])]);
     addObjects(directory, "movement", [movement("apc-1", "tread", 70), movement("infantry-1", "foot", 99), movement("infantry-2", "foot", 99), movement("recon-1", "tire", 80)]);
     return { app: createApp({ appConfigPath: appConfig }), directory };
   }
@@ -755,36 +785,38 @@ describe("createApp loading and unloading", () => {
     (await request(app).get(`/game/game-1/unit/${id}/unload`)).body.map((input: any) => `${input.target.identifier.id} onto ${input.terrain.identifier.id}`).sort();
   const loadInto = (app: ReturnType<typeof createApp>) => request(app).post("/game/game-1/unit/infantry-1/move/terrain-062");
 
-  it("lists the move onto the carrier's square among the moves of a unit the carrier can load", async () => {
+  it("lists the move onto the transporter's square among the moves of a unit the transporter can load", async () => {
     expect((await movesOf(start().app, "infantry-1")).map((input: any) => input.targets[0].identifier.id)).toContain("terrain-062");
   });
 
-  it("previews a move onto the carrier without making it: the unit on the carrier's square, and the carrier transporting the unit", async () => {
+  it("previews a move onto the transporter without making it: the unit off the map, and the transporter's transport holding the unit", async () => {
     const { app } = start();
 
     const res = await request(app).get("/game/game-1/unit/infantry-1/move/terrain-062");
 
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ unit: { position: { x: 2, y: 4 }, moved: true }, interrupted: false, transport: { identifier: { id: "apc-1" }, transportIds: ["infantry-1"] } });
+    expect(res.body).toMatchObject({ unit: { position: OFF_MAP_POSITION, moved: true }, interrupted: false, transport: transport(["infantry-1"]) });
     expect(await unitOf(app, "infantry-1")).toEqual(unit("infantry-1", "infantry", 1, 4));
-    expect(await unitOf(app, "apc-1")).toEqual(unit("apc-1", "apc", 2, 4));
+    expect(await movesOf(app, "infantry-1")).not.toEqual([]);
   });
 
-  it("loads the unit by moving it onto the carrier: it spends the fuel, is on the carrier's square as moved, and is transported by the carrier", async () => {
+  it("loads the unit by moving it onto the transporter: it spends the fuel, is off the map as moved, and is held by the transporter's transport", async () => {
     const { app } = start();
 
     const res = await loadInto(app);
 
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ definition: move, unit: { position: { x: 2, y: 4 }, moved: true }, movement: { fuel: 98 }, interrupted: false, transport: { identifier: { id: "apc-1" }, transportIds: ["infantry-1"] } });
-    expect(await unitOf(app, "apc-1")).toEqual({ ...unit("apc-1", "apc", 2, 4), transportIds: ["infantry-1"] });
+    expect(res.body).toMatchObject({ definition: move, unit: { position: OFF_MAP_POSITION, moved: true }, movement: { fuel: 98 }, interrupted: false, transport: transport(["infantry-1"]) });
+    expect(await unitOf(app, "infantry-1")).toMatchObject({ position: OFF_MAP_POSITION, moved: true });
+    expect(await unitOf(app, "apc-1")).toEqual(apc());
+    expect(await unloadsOf(app, "apc-1")).toContain("infantry-1 onto terrain-061");
   });
 
   it("has no load route of its own: a unit loads by moving", async () => {
     expect((await request(start().app).get("/game/game-1/unit/infantry-1/load")).status).toBe(404);
   });
 
-  it("refuses a move onto a carrier whose transport definition does not allow the unit, and onto one that holds the most it can", async () => {
+  it("refuses a move onto a transporter whose transport definition does not allow the unit, and onto one that holds the most it can", async () => {
     const { app } = start();
     expect((await request(app).get("/game/game-1/unit/recon-1/move/terrain-062")).status).toBe(404);
     expect((await request(app).get("/game/game-1/unit/infantry-2/move/terrain-062")).status).toBe(200);
@@ -795,20 +827,20 @@ describe("createApp loading and unloading", () => {
     expect((await request(app).post("/game/game-1/unit/infantry-2/move/terrain-062")).status).toBe(409);
   });
 
-  it("keeps a loaded unit from moving, even on its player's next turn, and off the square it loaded on once the carrier has left", async () => {
+  it("keeps a loaded unit from moving, even on its player's next turn, and off the map while the transporter moves, leaving the square it loaded on free", async () => {
     const { app } = start();
     await loadInto(app);
     await request(app).post("/game/game-1/unit/apc-1/move/terrain-063");
     await request(app).post("/game/game-1/end-turn");
     await request(app).post("/game/game-1/end-turn");
 
-    expect(await unitOf(app, "infantry-1")).toMatchObject({ moved: false, acted: false });
-    expect(await unitOf(app, "apc-1")).toMatchObject({ position: { x: 3, y: 4 }, transportIds: ["infantry-1"] });
+    expect(await unitOf(app, "infantry-1")).toMatchObject({ position: OFF_MAP_POSITION, moved: false, acted: false });
+    expect(await unitOf(app, "apc-1")).toMatchObject({ position: { x: 3, y: 4 } });
     expect(await movesOf(app, "infantry-1")).toEqual([]);
     expect((await request(app).get("/game/game-1/unit/recon-1/move/terrain-062")).status).toBe(200);
   });
 
-  it("lets the carrier move with the unit, then unload it next to where the carrier is, as moved and acted, no longer transported", async () => {
+  it("lets the transporter move with the unit, then unload it next to where the transporter is, as moved and acted, no longer held", async () => {
     const { app } = start();
     await loadInto(app);
     expect((await request(app).post("/game/game-1/unit/apc-1/move/terrain-063")).status).toBe(200); // the road at (3, 4)
@@ -819,10 +851,13 @@ describe("createApp loading and unloading", () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       definition: unload,
-      unit: { identifier: { id: "apc-1" }, position: { x: 3, y: 4 }, acted: true, transportIds: [] },
+      unit: { identifier: { id: "apc-1" }, position: { x: 3, y: 4 }, acted: true },
       target: { identifier: { id: "infantry-1" }, position: { x: 4, y: 4 }, moved: true, acted: true },
+      transport: transport([]),
     });
-    expect(await unitOf(app, "apc-1")).toMatchObject({ transportIds: [] });
+    await request(app).post("/game/game-1/end-turn");
+    await request(app).post("/game/game-1/end-turn");
+    expect(await movesOf(app, "infantry-1")).not.toEqual([]);
   });
 
   it("previews an unload without making it", async () => {
@@ -833,10 +868,10 @@ describe("createApp loading and unloading", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.target).toMatchObject({ position: { x: 1, y: 4 }, moved: true, acted: true });
-    expect(await unitOf(app, "apc-1")).toMatchObject({ transportIds: ["infantry-1"] });
+    expect(await unloadsOf(app, "apc-1")).toContain("infantry-1 onto terrain-061");
   });
 
-  it("lets the carrier unload once a turn, after which neither it nor the unloaded unit can move", async () => {
+  it("lets the transporter unload once a turn, after which neither it nor the unloaded unit can move", async () => {
     const { app } = start();
     await loadInto(app);
     expect((await request(app).post("/game/game-1/unit/apc-1/unload/infantry-1/terrain-061")).status).toBe(200);
@@ -846,7 +881,7 @@ describe("createApp loading and unloading", () => {
     expect(await movesOf(app, "infantry-1")).toEqual([]);
   });
 
-  it("refuses to unload a unit the carrier does not hold, and returns 404 for an unknown unit or terrain", async () => {
+  it("refuses to unload a unit the transporter does not hold, and returns 404 for an unknown unit or terrain", async () => {
     const { app } = start();
     expect((await request(app).get("/game/game-1/unit/apc-1/unload/infantry-1/terrain-063")).status).toBe(404);
     expect((await request(app).post("/game/game-1/unit/apc-1/unload/infantry-1/terrain-063")).status).toBe(409);
@@ -856,10 +891,194 @@ describe("createApp loading and unloading", () => {
 
   it("only changes the app's memory, not the object files", async () => {
     const { app, directory } = start();
-    const files = ["unit", "movement"].map((scope) => join(directory, "object", `${scope}.json`));
+    const files = ["unit", "movement", "transport"].map((scope) => join(directory, "object", `${scope}.json`));
     const before = files.map((file) => readFileSync(file, "utf8"));
     await loadInto(app);
     await request(app).post("/game/game-1/unit/apc-1/unload/infantry-1/terrain-061");
+    expect(files.map((file) => readFileSync(file, "utf8"))).toEqual(before);
+  });
+});
+
+describe("createApp creating maps and games", () => {
+  /** The map definition of `name` in the repo's config. */
+  const mapDefinitionOf = (name: string): any => JSON.parse(readFileSync(join(dirname(realAppConfig), "definition", "map.config.json"), "utf8")).find((map: any) => map.definition.name === name);
+  const squaresOf = (app: ReturnType<typeof createApp>, gameId: string) => request(app).get(`/game/${gameId}/terrain`).then((res) => res.body);
+  const withoutId = ({ identifier: _identifier, ...rest }: any) => rest;
+  const byPosition = (a: any, b: any) => a.position.y - b.position.y || a.position.x - b.position.x;
+
+  /** An app on a copy of the repo's config, whose only map is map-1, of Spann Island, and whose only game is game-1, on it. */
+  function start() {
+    const { directory, appConfig } = copyConfig();
+    return { app: createApp({ appConfigPath: appConfig }), directory };
+  }
+
+  // POST /map
+  describe("maps", () => {
+    it("gives back the map that already exists for a map definition, and creates no terrain for it", async () => {
+      const { app } = start();
+      const before = await squaresOf(app, "game-1");
+
+      const res = await request(app).post("/map").send({ map: "spann-island" });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual(objectsOf("map")[0]);
+      expect(await squaresOf(app, "game-1")).toEqual(before);
+    });
+
+    it("creates the map of a map definition that has none, with the next id, and gives back that map from then on", async () => {
+      const { app } = start();
+
+      const res = await request(app).post("/map").send({ map: "the-circle" });
+      const again = await request(app).post("/map").send({ map: "the-circle" });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ identifier: { id: "map-2" }, definition: { scope: "map", name: "the-circle" } });
+      expect(again.body).toEqual(res.body);
+    });
+
+    it("covers every square of a new map once, with its static terrain or else the outposts of a game on it", async () => {
+      const { app } = start();
+      const { size } = mapDefinitionOf("the-circle");
+      await request(app).post("/map").send({ map: "the-circle" });
+      const game = await request(app).post("/game").send({ game: "2-player", mapId: "map-2" });
+
+      const squares = await squaresOf(app, game.body.identifier.id);
+
+      expect(squares).toHaveLength(size.x * size.y);
+      expect(new Set(squares.map(({ position: { x, y } }: any) => `${x},${y}`)).size).toBe(size.x * size.y);
+    });
+
+    it("lays the terrain the map definition lists, and the default terrain everywhere else", async () => {
+      const { app } = start();
+      const { defaultTerrain, terrain } = mapDefinitionOf("the-circle");
+      await request(app).post("/map").send({ map: "the-circle" });
+      const game = await request(app).post("/game").send({ game: "2-player", mapId: "map-2" });
+
+      const squares = (await squaresOf(app, game.body.identifier.id)).filter((square: any) => square.definition.scope === "terrain");
+
+      for (const square of squares) {
+        const listed = terrain.find(({ positions }: any) => positions.some(({ x, y }: any) => x === square.position.x && y === square.position.y));
+        expect(square.definition, JSON.stringify(square.position)).toEqual(listed?.definition ?? defaultTerrain);
+      }
+    });
+
+    it("asks for the name of the map, and refuses one that is not defined", async () => {
+      const { app } = start();
+      const unnamed = await request(app).post("/map").send({});
+      expect(unnamed.status).toBe(400);
+      expect(unnamed.body).toEqual({ error: 'Expected the name of the map to create as "map"' });
+      const unknown = await request(app).post("/map").send({ map: "nope" });
+      expect(unknown.status).toBe(409);
+      expect(unknown.body).toEqual({ error: "Map nope cannot be created" });
+    });
+  });
+
+  // POST /game
+  describe("games", () => {
+    it("creates a game of the game definition on the map, at the first turn of its first player, with the next id", async () => {
+      const { app } = start();
+
+      const res = await request(app).post("/game").send({ game: "2-player", mapId: "map-1" });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ identifier: { id: "game-2" }, definition: { scope: "game", name: "2-player" }, turn: 0, playerTurn: 0, mapId: "map-1" });
+      expect((await request(app).get("/game/game-2")).body).toEqual(res.body);
+    });
+
+    it("gives the game the players of its map, in the order they first hold an outpost, with no funds", async () => {
+      const { app } = start();
+      await request(app).post("/game").send({ game: "2-player", mapId: "map-1" });
+
+      const res = await request(app).get("/game/game-2/player");
+
+      expect(res.body).toEqual(objectsOf("player").map((player) => ({ ...player, identifier: { ...player.identifier, gameId: "game-2" } })));
+    });
+
+    it("gives the game the outposts of its map, held by its players, on the static terrain of the map", async () => {
+      const { app } = start();
+      await request(app).post("/game").send({ game: "2-player", mapId: "map-1" });
+
+      const squares = await squaresOf(app, "game-2");
+
+      expect(squares.filter((square: any) => square.definition.scope === "terrain")).toEqual(objectsOf("terrain"));
+      expect(squares.filter((square: any) => square.definition.scope === "outpost").map(withoutId).sort(byPosition)).toEqual(objectsOf("outpost").map(withoutId).sort(byPosition));
+    });
+
+    it("places the units of its map for their players, each with the movement, offenses and transport of its kind", async () => {
+      const { app } = start();
+      await request(app).post("/map").send({ map: "wrench-island" });
+      await request(app).post("/game").send({ game: "2-player", mapId: "map-2" });
+
+      const units = (await request(app).get("/game/game-2/unit")).body;
+
+      expect(units).toHaveLength(30);
+      expect(units.filter(({ playerId }: any) => playerId === "player-1")).toHaveLength(15);
+      expect(units[0]).toEqual({
+        identifier: { id: "unit-1", gameId: "game-2" },
+        definition: { scope: "unit", name: "infantry" },
+        position: { x: 5, y: 7 },
+        moved: false,
+        acted: false,
+        health: 100,
+        playerId: "player-1",
+        movementId: "movement-1",
+        offenseIds: ["offense-1"],
+      });
+      expect(units.find(({ definition }: any) => definition.name === "tank")).toMatchObject({ offenseIds: ["offense-1", "offense-2"] });
+      expect(units.find(({ definition }: any) => definition.name === "lander")).toMatchObject({ position: { x: 6, y: 6 }, offenseIds: [], transportId: "transport-1" });
+    });
+
+    it("places units that can move on their player's turn", async () => {
+      const { app } = start();
+      await request(app).post("/map").send({ map: "wrench-island" });
+      await request(app).post("/game").send({ game: "2-player", mapId: "map-2" });
+
+      const res = await request(app).get("/game/game-2/unit/unit-1/move");
+
+      expect(res.status).toBe(200);
+      expect(res.body.length).toBeGreaterThan(0);
+    });
+
+    it("refuses a map whose players are more than the game definition allows", async () => {
+      const { app } = start();
+      await request(app).post("/map").send({ map: "black-hole" });
+
+      const refused = await request(app).post("/game").send({ game: "2-player", mapId: "map-2" });
+      const accepted = await request(app).post("/game").send({ game: "4-player", mapId: "map-2" });
+
+      expect(refused.status).toBe(409);
+      expect(refused.body).toEqual({ error: "Game 2-player cannot be created on map map-2" });
+      expect(accepted.status).toBe(200);
+      expect((await request(app).get("/game")).body.map(({ identifier }: any) => identifier.id)).toEqual(["game-1", "game-2"]);
+    });
+
+    it("refuses a map that does not exist, and a game definition that does not", async () => {
+      const { app } = start();
+      const noMap = await request(app).post("/game").send({ game: "2-player", mapId: "map-2" });
+      expect(noMap.status).toBe(409);
+      expect(noMap.body).toEqual({ error: "Game 2-player cannot be created on map map-2" });
+      const noGame = await request(app).post("/game").send({ game: "nope", mapId: "map-1" });
+      expect(noGame.status).toBe(409);
+      expect((await request(app).get("/game")).body).toEqual(objectsOf("game"));
+    });
+
+    it("asks for the name of the game and the id of its map", async () => {
+      const { app } = start();
+      const unnamed = await request(app).post("/game").send({ mapId: "map-1" });
+      expect(unnamed.status).toBe(400);
+      expect(unnamed.body).toEqual({ error: 'Expected the name of the game to create as "game"' });
+      const unmapped = await request(app).post("/game").send({ game: "2-player" });
+      expect(unmapped.status).toBe(400);
+      expect(unmapped.body).toEqual({ error: 'Expected the id of the map of the game as "mapId"' });
+    });
+  });
+
+  it("only changes the app's memory, not the object files", async () => {
+    const { app, directory } = start();
+    const files = ["map", "terrain", "game", "player", "outpost", "unit", "movement", "offense", "transport"].map((scope) => join(directory, "object", `${scope}.json`));
+    const before = files.map((file) => readFileSync(file, "utf8"));
+    await request(app).post("/map").send({ map: "wrench-island" });
+    await request(app).post("/game").send({ game: "2-player", mapId: "map-2" });
     expect(files.map((file) => readFileSync(file, "utf8"))).toEqual(before);
   });
 });

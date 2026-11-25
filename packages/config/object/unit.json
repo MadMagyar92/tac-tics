@@ -8,7 +8,6 @@
     "health": 100,
     "playerId": "player-1",
     "movementId": "movement-1",
-    "offenseIds": ["offense-1", "offense-2"],
-    "transportIds": []
+    "offenseIds": ["offense-1", "offense-2"]
   }
 ]

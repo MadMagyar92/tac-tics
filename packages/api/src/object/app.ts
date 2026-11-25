@@ -21,6 +21,7 @@ export type UiBaseObject<I extends Id>  = BaseObject<I> & {
 
 export interface ObjectHandler<I extends Id, O extends BaseObject<I>> extends AppConfigService<I, O> {
   accept(scope: string): boolean;
+  loadAllFromGame(gameId: string): Map<I, O>;
   saveAll(): Map<I, O>;
   save(object: O): I;
   load(identifier: I): O | undefined;
@@ -29,6 +30,7 @@ export interface ObjectHandler<I extends Id, O extends BaseObject<I>> extends Ap
 
 export interface ObjectService {
   loadAll<O extends BaseObject<Id>>(scope: string): Map<O["identifier"], O>;
+  loadAllFromGame<O extends BaseObject<Id>>(scope: string, gameId: string): Map<O["identifier"], O>;
   save<O extends BaseObject<Id>>(scope: string, object: O): O["identifier"];
   load<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]): O | undefined;
   delete<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]): O | undefined;

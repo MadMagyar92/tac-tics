@@ -12,6 +12,11 @@ export {
   MOVE_ACTION,
   MoveActionService,
   MultiMoveActionService,
+  NEW_GAME_ACTION,
+  NEW_MAP_ACTION,
+  NewGameActionService,
+  NewMapActionService,
+  OFF_MAP_POSITION,
   UNLOAD_ACTION,
   UnloadActionService,
 } from "./action";

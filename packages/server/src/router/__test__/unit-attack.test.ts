@@ -43,7 +43,7 @@ const unit = (
   playerId,
   movementId: "movement-1",
   offenseIds,
-  transportIds: [],
+  transportId: undefined,
 });
 
 const unitKey = (id: GameReferenceId) => `${id.gameId}:${id.id}`;

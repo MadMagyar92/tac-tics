@@ -7,4 +7,5 @@ export { OutpostObjectHandler } from "./outpost";
 export { PlayerObjectHandler } from "./player";
 export { ObjectServiceImpl } from "./service";
 export { TerrainObjectHandler } from "./terrain";
+export { TransportObjectHandler } from "./transport";
 export { UnitObjectHandler } from "./unit";

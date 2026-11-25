@@ -6,4 +6,5 @@ export { type OffenseObject } from "./offense";
 export { type OutpostObject } from "./outpost";
 export { type PlayerObject } from "./player";
 export { type TerrainObject, type TerrainReferenceId } from "./terrain";
+export { type TransportObject } from "./transport";
 export { type UnitObject, type UnitReferenceId } from "./unit";

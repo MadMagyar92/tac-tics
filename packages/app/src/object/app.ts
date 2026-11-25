@@ -43,6 +43,13 @@ export abstract class MemoryObjectHandler<I extends Id, O extends BaseObject<I>>
         }));
     }
 
+    loadAllFromGame(gameId: string): Map<I, O> {
+        return new Map([...this.objects.values()].filter(({ identifier }) => "gameId" in identifier && identifier.gameId === gameId).map((object): [I, O] => {
+            const copy = structuredClone(object);
+            return [copy.identifier, copy];
+        }));
+    }
+
     saveAll(): Map<I, O> {
         saveObjectFile(this.file, this.objects);
         return this.loadAll();

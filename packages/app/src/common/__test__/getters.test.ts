@@ -1,6 +1,6 @@
-import { type DefinitionKey, type MovementDefinition, type OffenseDefinition, type PlayerObject, type TerrainObject, type UnitObject } from "@tac-tics/api";
+import { type DefinitionKey, type MapOutpostDefinition, type MapUnitDefinition, type MovementDefinition, type OffenseDefinition, type PlayerObject, type TerrainObject, type UnitObject } from "@tac-tics/api";
 import { describe, expect, it } from "vitest";
-import { filterUnitsFromGame, getAttackDamage, getMoveCost, getPlayerFromTurn, getUnitAtPosition, getUnitsFromTransport } from "../getters";
+import { getAttackDamage, getMoveCost, getPlayerFromTurn, getPlayersFromMap, getUnitAtPosition } from "../getters";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
@@ -14,7 +14,7 @@ const unit = (id: string, definition: string, x: number, y: number): UnitObject 
   playerId: "p2",
   movementId: "walk",
   offenseIds: ["gun"],
-  transportIds: [],
+  transportId: undefined,
 });
 
 const definition = (damage = [{ unit: key("unit", "recon"), damage: 50 }]): OffenseDefinition => ({
@@ -102,31 +102,6 @@ const standing = (x: number, y: number, gameId = "g1", playerId = "p2"): UnitObj
   playerId,
 });
 
-describe("filterUnitsFromGame", () => {
-  it("keeps the units of the game, in the order of the list", () => {
-    const units = [standing(1, 1), standing(2, 2, "g2"), standing(3, 3)];
-    expect(filterUnitsFromGame(units, "g1")).toEqual([units[0], units[2]]);
-  });
-
-  it("gives none when no unit is in the game, or there are no units", () => {
-    expect(filterUnitsFromGame([standing(1, 1, "g2")], "g1")).toEqual([]);
-    expect(filterUnitsFromGame([], "g1")).toEqual([]);
-  });
-
-  it("keeps the units a carrier of the game holds, since they are still in the game", () => {
-    const carrier = { ...standing(1, 1), transportIds: ["standing-1-2"] };
-    const rider = standing(1, 2);
-    expect(filterUnitsFromGame([carrier, rider], "g1")).toEqual([carrier, rider]);
-  });
-
-  it("changes nothing it was given", () => {
-    const units = [standing(1, 1), standing(2, 2, "g2")];
-    const before = JSON.stringify(units);
-    filterUnitsFromGame(units, "g1");
-    expect(JSON.stringify(units)).toBe(before);
-  });
-});
-
 describe("getUnitAtPosition", () => {
   it("gives the unit at the position, out of several", () => {
     const there = standing(2, 3);
@@ -146,43 +121,10 @@ describe("getUnitAtPosition", () => {
     expect(getUnitAtPosition([there], { x: 2, y: 3 })).toBe(there);
   });
 
-  it("leaves out a unit a carrier in the list holds, which is off the map, and gives the carrier there instead", () => {
-    const loaded = { ...standing(2, 3), identifier: { id: "loaded", gameId: "g1" } };
-    const carrier = { ...standing(2, 3), transportIds: ["loaded"] };
-    expect(getUnitAtPosition([loaded, carrier], { x: 2, y: 3 })).toBe(carrier);
-  });
-
-  it("leaves out a unit a carrier in the list holds, wherever the carrier is", () => {
-    const loaded = { ...standing(2, 3), identifier: { id: "loaded", gameId: "g1" } };
-    expect(getUnitAtPosition([loaded, { ...standing(5, 5), transportIds: ["loaded"] }], { x: 2, y: 3 })).toBeUndefined();
-  });
-});
-
-/** A unit at (1, 1) that transports the units `transportIds`. */
-const holding = (id: string, ...transportIds: string[]): UnitObject => ({ ...unit(id, "apc", 1, 1), transportIds });
-
-describe("getUnitsFromTransport", () => {
-  it("gives the units transported, in the order of the list", () => {
-    const units = [holding("rider-2"), holding("stranger"), holding("rider-1")];
-    expect(getUnitsFromTransport(units, ["rider-1", "rider-2"])).toEqual([holding("rider-2"), holding("rider-1")]);
-  });
-
-  it("gives nothing when no units are transported", () => {
-    expect(getUnitsFromTransport([holding("rider")], [])).toEqual([]);
-  });
-
-  it("gives the units a held carrier holds in turn, each after its carrier", () => {
-    const units = [holding("rider"), holding("lander", "apc"), holding("apc", "rider"), holding("stranger")];
-    expect(getUnitsFromTransport(units, ["apc"]).map(({ identifier }) => identifier.id)).toEqual(["apc", "rider"]);
-  });
-
-  it("leaves out an id that no unit in the list has", () => {
-    expect(getUnitsFromTransport([holding("rider")], ["rider", "ghost"])).toEqual([holding("rider")]);
-  });
-
-  it("compares the ids alone, whatever the position of the units", () => {
-    const far = { ...holding("rider"), position: { x: 9, y: 9 } };
-    expect(getUnitsFromTransport([far], ["rider"])).toEqual([far]);
+  it("gives the transporter on its square, not a unit it holds, which is off the map", () => {
+    const loaded = { ...standing(-1, -1), identifier: { id: "loaded", gameId: "g1" } };
+    const transporter = standing(2, 3);
+    expect(getUnitAtPosition([loaded, transporter], { x: 2, y: 3 })).toBe(transporter);
   });
 });
 
@@ -210,5 +152,52 @@ describe("getPlayerFromTurn", () => {
   it("compares the order alone, whatever the game of the player", () => {
     const other = playerOf("p1", 1, "g2");
     expect(getPlayerFromTurn([other], 1)).toBe(other);
+  });
+});
+
+/** The outposts of the kind `definition` on a map, held by the player `player`, or by nobody when it is not given. */
+const outpostsOf = (definition: string, player?: string): MapOutpostDefinition => ({
+  definition: key("outpost", definition),
+  positions: [{ x: 0, y: 0 }],
+  player: player === undefined ? undefined : key("player", player),
+});
+
+/** The units of the kind `definition` on a map, of the player `player`. */
+const unitsOf = (definition: string, player: string): MapUnitDefinition => ({
+  definition: key("unit", definition),
+  positions: [{ x: 0, y: 0 }],
+  player: key("player", player),
+});
+
+describe("getPlayersFromMap", () => {
+  it("gives the players of the outposts and units, in the order they first hold one", () => {
+    expect(getPlayersFromMap([outpostsOf("headquarters", "blue-moon"), unitsOf("tank", "orange-star"), outpostsOf("city", "green-earth")])).toEqual([
+      key("player", "blue-moon"),
+      key("player", "orange-star"),
+      key("player", "green-earth"),
+    ]);
+  });
+
+  it("gives each player once, however much it holds", () => {
+    expect(getPlayersFromMap([outpostsOf("headquarters", "orange-star"), outpostsOf("city", "orange-star"), unitsOf("tank", "orange-star")])).toEqual([key("player", "orange-star")]);
+  });
+
+  it("leaves out the outposts nobody holds", () => {
+    expect(getPlayersFromMap([outpostsOf("city"), outpostsOf("factory", "blue-moon"), outpostsOf("city")])).toEqual([key("player", "blue-moon")]);
+  });
+
+  it("gives nothing when nothing is held", () => {
+    expect(getPlayersFromMap([])).toEqual([]);
+    expect(getPlayersFromMap([outpostsOf("city")])).toEqual([]);
+  });
+
+  it("tells apart players of the same name in another scope", () => {
+    const stray: MapUnitDefinition = { ...unitsOf("tank", "orange-star"), player: key("unit", "orange-star") };
+    expect(getPlayersFromMap([unitsOf("tank", "orange-star"), stray])).toEqual([key("player", "orange-star"), key("unit", "orange-star")]);
+  });
+
+  it("copies the keys, so the players do not share them with the map", () => {
+    const placement = outpostsOf("headquarters", "orange-star");
+    expect(getPlayersFromMap([placement])[0]).not.toBe(placement.player);
   });
 });

@@ -12,7 +12,7 @@ export function loadAllTerrainFromGame(objectService: ObjectService, gameId: str
   }
   return [
     ...[...objectService.loadAll<TerrainObject>(Scope.Terrain).values()].filter(({ identifier }) => identifier.mapId === game.mapId),
-    ...[...objectService.loadAll<OutpostObject>(Scope.Outpost).values()].filter(({ identifier }) => identifier.gameId === gameId),
+    ...objectService.loadAllFromGame<OutpostObject>(Scope.Outpost, gameId).values(),
   ];
 }
 

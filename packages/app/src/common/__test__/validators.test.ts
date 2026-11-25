@@ -8,6 +8,8 @@ import {
   type OutpostObject,
   type PlayerObject,
   type TerrainObject,
+  type TransportDefinition,
+  type TransportObject,
   type UnitDefinition,
   type UnitObject,
 } from "@tac-tics/api";
@@ -178,7 +180,7 @@ const unit = (id: string, definition: string, x: number, y: number): UnitObject 
   playerId: id === "attacker" ? "p1" : "p2",
   movementId: "walk",
   offenseIds: ["gun"],
-  transportIds: [],
+  transportId: undefined,
 });
 
 const offense = (ammo: number): OffenseObject => ({ identifier: { id: "gun", gameId: "g1", unitId: "attacker" }, definition: key("offense", "gun"), ammo });
@@ -461,7 +463,7 @@ const priced = (fundsCost: number): UnitDefinition => ({ ...kind(3), fundsCost }
 describe("canDeploy", () => {
   const first = playerOf("p1", 0, 5000);
 
-  it("is true on the turn of a player who controls the terrain and has the funds", () => {
+  it("is true on the turn of a player who controls the outpost and has the funds", () => {
     expect(canDeploy(turnOf(0), first, tile(1, 1, "p1"), priced(1000))).toBe(true);
   });
 
@@ -478,17 +480,13 @@ describe("canDeploy", () => {
     );
   });
 
-  describe("the control of the terrain", () => {
-    it("is false for a terrain another player controls", () => {
+  describe("the control of the outpost", () => {
+    it("is false for an outpost another player controls", () => {
       expect(canDeploy(turnOf(0), first, tile(1, 1, "p2"), priced(1000))).toBe(false);
     });
 
-    it("is false for a terrain nobody controls", () => {
+    it("is false for an outpost nobody controls", () => {
       expect(canDeploy(turnOf(0), first, tile(1, 1, undefined), priced(1000))).toBe(false);
-    });
-
-    it("is false for static terrain, which nobody can control", () => {
-      expect(canDeploy(turnOf(0), first, terrain("plain", 1, 1), priced(1000))).toBe(false);
     });
   });
 
@@ -563,126 +561,138 @@ describe("canCapture", () => {
   });
 });
 
-const allowed = [{ unit: key("unit", "infantry") }, { unit: key("unit", "mech") }];
+type TransportOptions = { allowed?: { unit: DefinitionKey }[]; maxUnits?: number };
 
-const carrier = (x: number, y: number): UnitObject => ({ ...unit("carrier", "apc", x, y), playerId: "p1" });
+const transportDefinition = ({ allowed = [{ unit: key("unit", "infantry") }, { unit: key("unit", "mech") }], maxUnits = 1 }: TransportOptions = {}): TransportDefinition => ({
+  definition: key("transport", "apc"),
+  maxUnits,
+  allowed,
+});
 
-/** A unit of the carrier's player, of the kind `definition`, at (5, 5). */
+const transporter = (x: number, y: number): UnitObject => ({ ...unit("transporter", "apc", x, y), playerId: "p1" });
+
+/** A unit of the transporter's player, of the kind `definition`, at (5, 5). */
 const loader = (definition = "infantry"): UnitObject => ({ ...unit("loader", definition, 5, 5), playerId: "p1" });
 
-/** The carrier at (5, 5), transporting the units `transportIds`. */
-const holder = (...transportIds: string[]): UnitObject => ({ ...carrier(5, 5), transportIds });
+/** The transport of the transporter, holding the units `unitIds`. */
+const transportOf = (...unitIds: string[]): TransportObject => ({
+  identifier: { id: "transport-1", gameId: "g1", unitId: "transporter" },
+  definition: key("transport", "apc"),
+  unitIds,
+});
 
 describe("canLoad", () => {
-  it("is true for an ally unit that has not acted, on the square of a carrier with room whose transport definition allows it", () => {
-    expect(canLoad(loader(), holder(), allowed, 1)).toBe(true);
-    expect(canLoad(loader("mech"), holder(), allowed, 1)).toBe(true);
+  it("is true for an ally unit that has not acted, on the square of a transporter with room whose transport definition allows it", () => {
+    expect(canLoad(loader(), transporter(5, 5), transportOf(), transportDefinition())).toBe(true);
+    expect(canLoad(loader("mech"), transporter(5, 5), transportOf(), transportDefinition())).toBe(true);
   });
 
   it("is false once the unit has acted", () => {
-    expect(canLoad({ ...loader(), acted: true }, holder(), allowed, 1)).toBe(false);
+    expect(canLoad({ ...loader(), acted: true }, transporter(5, 5), transportOf(), transportDefinition())).toBe(false);
   });
 
   it("does not look at whether the unit has moved", () => {
-    expect(canLoad({ ...loader(), moved: true }, holder(), allowed, 1)).toBe(true);
+    expect(canLoad({ ...loader(), moved: true }, transporter(5, 5), transportOf(), transportDefinition())).toBe(true);
   });
 
-  it("is false for the carrier itself, even when its transport definition allows its kind", () => {
-    expect(canLoad(holder(), holder(), [{ unit: key("unit", "apc") }], 1)).toBe(false);
+  it("is false for the transporter itself, even when its transport definition allows its kind", () => {
+    expect(canLoad(transporter(5, 5), transporter(5, 5), transportOf(), transportDefinition({ allowed: [{ unit: key("unit", "apc") }] }))).toBe(false);
   });
 
-  it("is false for a carrier of another player", () => {
-    expect(canLoad(loader(), { ...holder(), playerId: "p2" }, allowed, 1)).toBe(false);
+  it("is false for a transporter of another player", () => {
+    expect(canLoad(loader(), { ...transporter(5, 5), playerId: "p2" }, transportOf(), transportDefinition())).toBe(false);
   });
 
-  it.each([[6, 5], [4, 5], [5, 6], [5, 4], [6, 6]])("is false for a carrier at (%i, %i), not on the unit's square at (5, 5)", (x, y) => {
-    expect(canLoad(loader(), { ...holder(), position: { x, y } }, allowed, 1)).toBe(false);
+  it.each([[6, 5], [4, 5], [5, 6], [5, 4], [6, 6]])("is false for a transporter at (%i, %i), not on the unit's square at (5, 5)", (x, y) => {
+    expect(canLoad(loader(), transporter(x, y), transportOf(), transportDefinition())).toBe(false);
   });
 
   it.each([
     ["no units", []],
     ["only other units", [{ unit: key("unit", "tank") }]],
     ["a unit of the same name in another scope", [{ unit: key("terrain", "infantry") }]],
-  ])("is false when the transport definition allows %s", (_name, units) => {
-    expect(canLoad(loader(), holder(), units, 1)).toBe(false);
+  ])("is false when the transport definition allows %s", (_name, allowed) => {
+    expect(canLoad(loader(), transporter(5, 5), transportOf(), transportDefinition({ allowed }))).toBe(false);
   });
 
   it.each([[2, [], true], [2, ["rider"], true], [2, ["rider", "other"], false], [1, ["rider"], false], [1, ["a", "b", "c"], false], [0, [], false]])(
-    "with a max of %i units, a carrier holding %j is %s",
-    (maxUnits, transportIds, allowedToLoad) => {
-      expect(canLoad(loader(), holder(...transportIds), allowed, maxUnits)).toBe(allowedToLoad);
+    "with a max of %i units, a transporter whose transport holds %j is %s",
+    (maxUnits, unitIds, allowedToLoad) => {
+      expect(canLoad(loader(), transporter(5, 5), transportOf(...unitIds), transportDefinition({ maxUnits }))).toBe(allowedToLoad);
     },
   );
 
   it("changes nothing it was given", () => {
     const loading = loader();
-    const target = holder("rider");
-    const before = JSON.stringify([loading, target, allowed]);
-    canLoad(loading, target, allowed, 2);
-    expect(JSON.stringify([loading, target, allowed])).toBe(before);
+    const target = transporter(5, 5);
+    const transport = transportOf("rider");
+    const definition = transportDefinition({ maxUnits: 2 });
+    const before = JSON.stringify([loading, target, transport, definition]);
+    canLoad(loading, target, transport, definition);
+    expect(JSON.stringify([loading, target, transport, definition])).toBe(before);
   });
 });
 
 describe("isLoaded", () => {
-  it("is true for a unit that a unit in the list transports", () => {
-    expect(isLoaded([holder("rider")], "rider")).toBe(true);
-    expect(isLoaded([walker(0, 0), holder("other", "rider")], "rider")).toBe(true);
+  it("is true for a unit that a transport in the list holds", () => {
+    expect(isLoaded([transportOf("rider")], "rider")).toBe(true);
+    expect(isLoaded([transportOf(), transportOf("other", "rider")], "rider")).toBe(true);
   });
 
   it.each([
-    ["no units", []],
-    ["only units that hold nothing", [walker(0, 0), carrier(5, 5)]],
-    ["only units that hold other units", [holder("other")]],
-  ])("is false with %s", (_name, units) => {
-    expect(isLoaded(units, "rider")).toBe(false);
+    ["no transports", []],
+    ["only transports that hold nothing", [transportOf(), transportOf()]],
+    ["only transports that hold other units", [transportOf("other")]],
+  ])("is false with %s", (_name, transports) => {
+    expect(isLoaded(transports, "rider")).toBe(false);
   });
 
-  it("is false for a carrier itself, which holds units but is not held", () => {
-    expect(isLoaded([holder("rider")], "carrier")).toBe(false);
+  it("is false for a transporter itself, whose transport holds units but which is not held", () => {
+    expect(isLoaded([transportOf("rider")], "transporter")).toBe(false);
   });
 });
 
 describe("canUnload", () => {
   const walking = movementOf([["plain", 1], ["woods", 2], ["road", 0]]);
 
-  it("is true for an empty terrain next to the carrier that the unloaded unit's movement can enter", () => {
-    expect(canUnload(carrier(5, 5), terrain("plain", 6, 5), walking, false)).toBe(true);
+  it("is true for an empty terrain next to the transporter that the unloaded unit's movement can enter", () => {
+    expect(canUnload(transporter(5, 5), terrain("plain", 6, 5), walking, false)).toBe(true);
   });
 
   describe("adjacency", () => {
     it.each([[6, 5], [4, 5], [5, 6], [5, 4]])("is true for the terrain at (%i, %i), next to (5, 5)", (x, y) => {
-      expect(canUnload(carrier(5, 5), terrain("plain", x, y), walking, false)).toBe(true);
+      expect(canUnload(transporter(5, 5), terrain("plain", x, y), walking, false)).toBe(true);
     });
 
     it.each([[5, 5], [7, 5], [5, 3], [6, 6], [4, 4], [0, 0]])("is false for the terrain at (%i, %i), which is not next to (5, 5)", (x, y) => {
-      expect(canUnload(carrier(5, 5), terrain("plain", x, y), walking, false)).toBe(false);
+      expect(canUnload(transporter(5, 5), terrain("plain", x, y), walking, false)).toBe(false);
     });
   });
 
   describe("the cost", () => {
     it("is refused for a terrain the unloaded unit's movement has no entry for", () => {
-      expect(canUnload(carrier(5, 5), terrain("sea", 6, 5), walking, false)).toBe(false);
+      expect(canUnload(transporter(5, 5), terrain("sea", 6, 5), walking, false)).toBe(false);
     });
 
     it.each([["woods", "costs more than plain"], ["road", "costs nothing"]])("is accepted for a terrain that %s, since unloading spends no fuel", (name) => {
-      expect(canUnload(carrier(5, 5), terrain(name, 6, 5), walking, false)).toBe(true);
+      expect(canUnload(transporter(5, 5), terrain(name, 6, 5), walking, false)).toBe(true);
     });
   });
 
   it("is false when another unit is on the terrain", () => {
-    expect(canUnload(carrier(5, 5), terrain("plain", 6, 5), walking, true)).toBe(false);
+    expect(canUnload(transporter(5, 5), terrain("plain", 6, 5), walking, true)).toBe(false);
   });
 
-  it("is false when the carrier has already acted", () => {
-    expect(canUnload({ ...carrier(5, 5), acted: true }, terrain("plain", 6, 5), walking, false)).toBe(false);
+  it("is false when the transporter has already acted", () => {
+    expect(canUnload({ ...transporter(5, 5), acted: true }, terrain("plain", 6, 5), walking, false)).toBe(false);
   });
 
-  it("is true when the carrier has moved but not acted", () => {
-    expect(canUnload({ ...carrier(5, 5), moved: true }, terrain("plain", 6, 5), walking, false)).toBe(true);
+  it("is true when the transporter has moved but not acted", () => {
+    expect(canUnload({ ...transporter(5, 5), moved: true }, terrain("plain", 6, 5), walking, false)).toBe(true);
   });
 
   it("changes nothing it was given", () => {
-    const unit = carrier(5, 5);
+    const unit = transporter(5, 5);
     const next = terrain("plain", 6, 5);
     const before = JSON.stringify([unit, next, walking]);
     canUnload(unit, next, walking, false);

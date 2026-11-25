@@ -12,7 +12,8 @@ import {
   type OutpostObject,
   type PlayerObject,
   type TerrainObject,
-  type TransportAllowedDefinition,
+  type TransportDefinition,
+  type TransportObject,
   type UnitDefinition,
   type UnitObject,
 } from "@tac-tics/api";
@@ -170,11 +171,11 @@ export function canMove(unit: UnitObject, target: TerrainObject | OutpostObject,
   return true;
 };
 
-export function canDeploy(game: GameObject, player: PlayerObject, terrain: TerrainObject | OutpostObject, definition: UnitDefinition): boolean {
+export function canDeploy(game: GameObject, player: PlayerObject, outpost: OutpostObject, definition: UnitDefinition): boolean {
   if (player.order !== game.playerTurn) {
     return false;
   }
-  if (!("playerId" in terrain) || terrain.playerId !== player.identifier.id) {
+  if (outpost.playerId !== player.identifier.id) {
     return false;
   }
   if (player.funds < definition.fundsCost) {
@@ -214,35 +215,35 @@ export function canCapture(unit: UnitObject, target: OutpostObject, allowed: Cap
 };
 
 /**
- * Check if a unit is loaded in any carrier from a list of units.
- * Only the ids are compared, so the list should hold the units of a single game.
+ * Check if a unit is loaded in any transporter, by the ids of the units every transport in a list holds.
+ * Only the ids are compared, so the list should hold the transports of a single game.
  *
- * @param units units to look through for the carrier
+ * @param transports transports to look through for the unit
  * @param unitId id of the unit that may be loaded
- * @returns `true` if a unit in the list transports the unit, `false` otherwise
+ * @returns `true` if a transport in the list holds the unit, `false` otherwise
  */
-export function isLoaded(units: UnitObject[], unitId: string): boolean {
-  return units.some(({ transportIds }) => transportIds.includes(unitId));
+export function isLoaded(transports: TransportObject[], unitId: string): boolean {
+  return transports.flatMap(({ unitIds }) => unitIds).includes(unitId);
 };
 
 /**
- * Check if a unit can load into a target carrier with the allowed units and max units of the carrier's transport definition.
+ * Check if a unit can load into a target transporter holding the units of its transport, with the transporter's transport definition.
  *
  * A load is valid if:
  * - The loading unit has not already acted this turn
- * - The loading unit is not the carrier itself
- * - The carrier is an ally: both units belong to the same player
- * - The loading unit stands on the carrier's square
+ * - The loading unit is not the transporter itself
+ * - The transporter is an ally: both units belong to the same player
+ * - The loading unit stands on the transporter's square
  * - The transport definition allows the loading unit's definition
- * - The carrier transports fewer units than the transport definition's max
+ * - The transporter's transport holds fewer units than the transport definition's max
  *
  * @param unit loader with its position
- * @param target carrier with its position and the units it transports
- * @param allowed units the transport definition allows
- * @param maxUnits most units the transport definition holds at once
+ * @param target transporter with its position
+ * @param transport transporter's transport with the units it holds
+ * @param definition transport that contains the allowed units and the most units it holds at once
  * @returns `true` if the load is valid, `false` otherwise
  */
-export function canLoad(unit: UnitObject, target: UnitObject, allowed: TransportAllowedDefinition[], maxUnits: number): boolean {
+export function canLoad(unit: UnitObject, target: UnitObject, transport: TransportObject, definition: TransportDefinition): boolean {
   if (unit.acted) {
     return false;
   }
@@ -255,25 +256,25 @@ export function canLoad(unit: UnitObject, target: UnitObject, allowed: Transport
   if (unit.position.x !== target.position.x || unit.position.y !== target.position.y) {
     return false;
   }
-  if (!allowed.some(({ unit: key }) => sameKey(key, unit.definition))) {
+  if (!definition.allowed.some(({ unit: key }) => sameKey(key, unit.definition))) {
     return false;
   }
-  if (target.transportIds.length >= maxUnits) {
+  if (transport.unitIds.length >= definition.maxUnits) {
     return false;
   }
   return true;
 };
 
 /**
- * Check if a carrier can unload a unit onto a target terrain with the unloaded unit's movement definition.
+ * Check if a transporter can unload a unit onto a target terrain with the unloaded unit's movement definition.
  *
  * An unload is valid if:
- * - The carrier has not already acted this turn
- * - The target terrain is adjacent to the carrier
+ * - The transporter has not already acted this turn
+ * - The target terrain is adjacent to the transporter
  * - The target terrain can be moved to by the unloaded unit (cost is defined)
  * - The target terrain does not contain another unit
  *
- * @param unit carrier with its position
+ * @param unit transporter with its position
  * @param target terrain with its position
  * @param definition movement of the unloaded unit that contains the fuel cost mappings
  * @param occupied `true` if another unit is on the target terrain, `false` if it is empty

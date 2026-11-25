@@ -158,6 +158,20 @@ describe.each(services)("$name", ({ scope, file, create }) => {
             const { service } = start();
             for (const [key, object] of service.loadAll()) expect(key).toBe(object.identifier);
         });
+
+        it("loadAllFromGame gives the objects whose identifier names the game, in order, keyed by their own identifiers, and none for another game", () => {
+            const { service, items } = start();
+            const fromGame = service.loadAllFromGame("game-1");
+            expect([...fromGame.values()]).toEqual(items.filter((item) => item.identifier.gameId === "game-1"));
+            for (const [key, object] of fromGame) expect(key).toBe(object.identifier);
+            expect(service.loadAllFromGame("game-99").size).toBe(0);
+        });
+
+        it("loadAllFromGame hands out copies: changing one changes nothing that is held", () => {
+            const { service, items } = start();
+            for (const object of service.loadAllFromGame("game-1").values()) object.definition.name = "changed";
+            expect(values(service)).toEqual(items);
+        });
     });
 
     describe("save", () => {

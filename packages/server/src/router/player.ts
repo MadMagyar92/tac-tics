@@ -7,7 +7,7 @@ export function playerRouter(objectService: ObjectService): Router {
 
   router.get<{ gameId: string }>("/", (req, res) => {
     const { gameId } = req.params;
-    res.json([...objectService.loadAll<PlayerObject>(Scope.Player).values()].filter((player) => player.identifier.gameId === gameId));
+    res.json([...objectService.loadAllFromGame<PlayerObject>(Scope.Player, gameId).values()]);
   });
 
   router.get<{ gameId: string; id: string }>("/:id", (req, res) => {

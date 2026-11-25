@@ -6,6 +6,7 @@ import {
   type GameObject,
   Scope,
   type TerrainObject,
+  type TransportObject,
   type UnitObject,
   type UnloadActionInput,
   type UnloadActionOutput,
@@ -16,7 +17,7 @@ import { isInGame, ObjectServiceImpl, UNLOAD_ACTION } from "@tac-tics/app";
 import { createStubActionService, realAppConfig } from "../../../test/config";
 import { unloadRouter } from "../unit";
 
-const unit = (id: string, name: string, transportIds: string[] = [], gameId = "game-1"): UnitObject => ({
+const unit = (id: string, name: string, transportId: string | undefined = undefined, gameId = "game-1"): UnitObject => ({
   identifier: { id, gameId },
   definition: { scope: Scope.Unit, name },
   position: { x: 2, y: 4 },
@@ -26,21 +27,34 @@ const unit = (id: string, name: string, transportIds: string[] = [], gameId = "g
   playerId: "player-1",
   movementId: "movement-1",
   offenseIds: [],
-  transportIds,
+  transportId,
 });
 
-/** An object service on the repo's config that also holds the carrier apc-1, the two units it transports, a unit another carrier transports, and a unit of another game whose id it transports. */
+/** The transport of the transporter `unitId`, of the transport definition `name`, holding the units `unitIds`. */
+const transportOf = (unitId: string, name: string, unitIds: string[]): TransportObject => ({
+  identifier: { id: "transport-1", gameId: "game-1", unitId },
+  definition: { scope: Scope.Transport, name },
+  unitIds,
+});
+
+/** The transport of apc-1, holding the two units it transports and a unit of another game. */
+const apcTransport = transportOf("apc-1", "apc", ["rider-1", "rider-2", "elsewhere"]);
+
+/** An object service on the repo's config that also holds the transporter apc-1, the two units its transport holds, a unit another transporter's transport holds, and a unit of another game whose id the apc's transport holds. */
 function createObjectService() {
   const objects = new ObjectServiceImpl(realAppConfig);
   for (const held of [
-    unit("apc-1", "apc", ["rider-1", "rider-2", "elsewhere"]),
+    unit("apc-1", "apc", "transport-1"),
     unit("rider-1", "infantry"),
     unit("rider-2", "mech"),
-    unit("lander-1", "lander", ["stranger"]),
+    unit("lander-1", "lander", "transport-1"),
     unit("stranger", "infantry"),
-    unit("elsewhere", "infantry", [], "game-2"),
+    unit("elsewhere", "infantry", undefined, "game-2"),
   ]) {
     objects.save<UnitObject>(Scope.Unit, held);
+  }
+  for (const held of [apcTransport, transportOf("lander-1", "lander", ["stranger"])]) {
+    objects.save<TransportObject>(Scope.Transport, held);
   }
   return objects;
 }
@@ -58,14 +72,15 @@ function createApp(unloadService: ActionService<UnloadActionInput, UnloadActionP
   );
 }
 
-/** An unload service that accepts what `accepts` says, and gives the carrier as acted, no longer transporting the unit, and the unit on the terrain. */
+/** An unload service that accepts what `accepts` says, and gives the transporter as acted, the apc's transport no longer holding the unit, and the unit on the terrain. */
 function createStubUnloadService(accepts: (unload: UnloadActionInput) => boolean = () => true) {
   const asked: UnloadActionInput[] = [];
   const previewed: UnloadActionInput[] = [];
   const executed: UnloadActionInput[] = [];
-  const resultOf = ({ unit: carrier, target, terrain }: UnloadActionInput): UnloadActionResult => ({
-    unit: { ...carrier, acted: true, transportIds: carrier.transportIds.filter((id) => id !== target.identifier.id) },
+  const resultOf = ({ unit: transporter, target, terrain }: UnloadActionInput): UnloadActionResult => ({
+    unit: { ...transporter, acted: true },
     target: { ...target, position: { ...terrain.position } },
+    transport: { ...apcTransport, unitIds: apcTransport.unitIds.filter((id) => id !== target.identifier.id) },
   });
   const outputOf = (unload: UnloadActionInput): UnloadActionOutput => ({ definition: unload.definition, ...resultOf(unload) });
   const service = createStubActionService<UnloadActionInput, UnloadActionPlan, UnloadActionResult, UnloadActionOutput>({
@@ -90,10 +105,10 @@ const only = (...pairs: [string, string][]) => (unload: UnloadActionInput) =>
 
 describe("unloadRouter", () => {
   describe("GET /game/:gameId/unit/:unitId/unload", () => {
-    it("lists an unload for each unit the carrier transports and each terrain in the game that plan accepts, built from the request's game and carrier", async () => {
+    it("lists an unload for each unit the transporter transports and each terrain in the game that plan accepts, built from the request's game and transporter", async () => {
       const objects = createObjectService();
       const { service } = createStubUnloadService(only(["rider-1", "terrain-061"], ["rider-2", "terrain-063"]));
-      const carrier = objects.load<UnitObject>(Scope.Unit, { id: "apc-1", gameId: "game-1" });
+      const transporter = objects.load<UnitObject>(Scope.Unit, { id: "apc-1", gameId: "game-1" });
 
       const res = await request(createApp(service, objects)).get("/game/game-1/unit/apc-1/unload");
 
@@ -105,7 +120,7 @@ describe("unloadRouter", () => {
       for (const unload of res.body) {
         expect(unload.definition).toEqual(UNLOAD_ACTION);
         expect(unload.game.identifier).toEqual({ id: "game-1" });
-        expect(unload.unit).toEqual(carrier);
+        expect(unload.unit).toEqual(transporter);
       }
     });
 
@@ -116,7 +131,7 @@ describe("unloadRouter", () => {
       expect(res.body).toEqual([]);
     });
 
-    it("asks plan only about the units the carrier transports in the game, for every terrain of the game", async () => {
+    it("asks plan only about the units the transporter transports in the game, for every terrain of the game", async () => {
       const { service, asked } = createStubUnloadService();
 
       await request(createApp(service, createObjectService())).get("/game/game-1/unit/apc-1/unload");
@@ -142,18 +157,18 @@ describe("unloadRouter", () => {
   });
 
   describe("GET /game/:gameId/unit/:unitId/unload/:targetId/:terrainId", () => {
-    it("gives the result of previewing the unload built from the request's game, carrier, unit and terrain", async () => {
+    it("gives the result of previewing the unload built from the request's game, transporter, unit and terrain", async () => {
       const objects = createObjectService();
       const { service, asked, previewed } = createStubUnloadService();
-      const carrier = objects.load<UnitObject>(Scope.Unit, { id: "apc-1", gameId: "game-1" })!;
+      const transporter = objects.load<UnitObject>(Scope.Unit, { id: "apc-1", gameId: "game-1" })!;
       const target = objects.load<UnitObject>(Scope.Unit, { id: "rider-1", gameId: "game-1" })!;
       const terrain = objects.load<TerrainObject>(Scope.Terrain, { id: "terrain-061", mapId: "map-1" })!;
 
       const res = await request(createApp(service, objects)).get("/game/game-1/unit/apc-1/unload/rider-1/terrain-061");
 
-      const unload = { definition: UNLOAD_ACTION, game: objects.load(Scope.Game, { id: "game-1" }), unit: carrier, target, terrain };
+      const unload = { definition: UNLOAD_ACTION, game: objects.load(Scope.Game, { id: "game-1" }), unit: transporter, target, terrain };
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ unit: { ...carrier, acted: true, transportIds: ["rider-2", "elsewhere"] }, target: { ...target, position: terrain.position } });
+      expect(res.body).toEqual({ unit: { ...transporter, acted: true }, target: { ...target, position: terrain.position }, transport: transportOf("apc-1", "apc", ["rider-2", "elsewhere"]) });
       expect(asked).toEqual([unload]);
       expect(previewed).toEqual([unload]);
     });
@@ -186,7 +201,7 @@ describe("unloadRouter", () => {
   });
 
   describe("POST /game/:gameId/unit/:unitId/unload/:targetId/:terrainId", () => {
-    it("executes the unload built from the request's game, carrier, unit and terrain, and gives the output the service returned", async () => {
+    it("executes the unload built from the request's game, transporter, unit and terrain, and gives the output the service returned", async () => {
       const { service, executed } = createStubUnloadService();
 
       const res = await request(createApp(service, createObjectService())).post("/game/game-1/unit/apc-1/unload/rider-1/terrain-061");
@@ -196,8 +211,9 @@ describe("unloadRouter", () => {
       expect([executed[0].unit.identifier.id, executed[0].target.identifier.id, executed[0].terrain.identifier.id]).toEqual(["apc-1", "rider-1", "terrain-061"]);
       expect(res.body).toEqual({
         definition: UNLOAD_ACTION,
-        unit: { ...executed[0].unit, acted: true, transportIds: ["rider-2", "elsewhere"] },
+        unit: { ...executed[0].unit, acted: true },
         target: { ...executed[0].target, position: executed[0].terrain.position },
+        transport: transportOf("apc-1", "apc", ["rider-2", "elsewhere"]),
       });
     });
 
@@ -207,14 +223,19 @@ describe("unloadRouter", () => {
       expect(previewed).toEqual([]);
     });
 
-    it("leaves saving to the unload service: it changes no stored unit itself", async () => {
+    it("leaves saving to the unload service: it changes no stored unit or transport itself", async () => {
       const objects = createObjectService();
-      const before = [objects.load<UnitObject>(Scope.Unit, { id: "apc-1", gameId: "game-1" }), objects.load<UnitObject>(Scope.Unit, { id: "rider-1", gameId: "game-1" })];
+      const stored = () => [
+        objects.load<UnitObject>(Scope.Unit, { id: "apc-1", gameId: "game-1" }),
+        objects.load<UnitObject>(Scope.Unit, { id: "rider-1", gameId: "game-1" }),
+        objects.load<TransportObject>(Scope.Transport, apcTransport.identifier),
+      ];
+      const before = stored();
       const { service } = createStubUnloadService();
 
       await request(createApp(service, objects)).post("/game/game-1/unit/apc-1/unload/rider-1/terrain-061");
 
-      expect([objects.load<UnitObject>(Scope.Unit, { id: "apc-1", gameId: "game-1" }), objects.load<UnitObject>(Scope.Unit, { id: "rider-1", gameId: "game-1" })]).toEqual(before);
+      expect(stored()).toEqual(before);
     });
 
     it("returns 409 and executes nothing when plan does not accept the unload", async () => {

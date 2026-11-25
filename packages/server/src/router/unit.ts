@@ -16,6 +16,7 @@ import {
   type ObjectService,
   type OutpostObject,
   Scope,
+  type TransportObject,
   type UnitObject,
   type UnloadActionInput,
   type UnloadActionOutput,
@@ -45,7 +46,7 @@ export function unitRouter(objectService: ObjectService): Router {
 
   router.get<{ gameId: string }>("/", (req, res) => {
     const { gameId } = req.params;
-    res.json([...objectService.loadAll<UnitObject>(Scope.Unit).values()].filter((unit) => unit.identifier.gameId === gameId));
+    res.json([...objectService.loadAllFromGame<UnitObject>(Scope.Unit, gameId).values()]);
   });
 
   router.use("/:unitId", (_req, _res, next) => next());
@@ -89,8 +90,8 @@ export function attackRouter(
 
   router.get("/", (_req, res) => {
     const { game, unit } = res.locals;
-    const actions = [...objectService.loadAll<UnitObject>(Scope.Unit).values()]
-      .filter((other) => other.identifier.gameId === game.identifier.id && other.identifier.id !== unit.identifier.id)
+    const actions = [...objectService.loadAllFromGame<UnitObject>(Scope.Unit, game.identifier.id).values()]
+      .filter((other) => other.identifier.id !== unit.identifier.id)
       .map((target): AttackActionInput => ({ definition: ATTACK_ACTION, game, unit, target }))
       .filter((input) => attackService.plan(input) !== undefined);
     res.json(actions);
@@ -119,7 +120,7 @@ export function attackRouter(
 
 /**
  * Mount this router under `/game/:gameId/unit/:unitId/move`, after the routers that load `res.locals.game` and
- * `res.locals.unit`. It loads the terrain of `/:terrainId` into `res.locals.terrain`. A move onto an ally carrier loads the unit into it.
+ * `res.locals.unit`. It loads the terrain of `/:terrainId` into `res.locals.terrain`. A move onto an ally transporter loads the unit into it.
  *
  * - `GET /` lists the moves the unit can make: one for each terrain in the game that the service can plan.
  * - `GET /:terrainId` previews the move onto that terrain, if it can be made, and returns the objects it would change. It changes nothing.
@@ -191,11 +192,8 @@ export function captureRouter(
 
   function getCaptureFromRequest(res: Response) {
     const { game, unit } = res.locals;
-    const target = [...objectService.loadAll<OutpostObject>(Scope.Outpost).values()].find(
-      (outpost) =>
-        outpost.identifier.gameId === game.identifier.id &&
-        outpost.position.x === unit.position.x &&
-        outpost.position.y === unit.position.y,
+    const target = [...objectService.loadAllFromGame<OutpostObject>(Scope.Outpost, game.identifier.id).values()].find(
+      (outpost) => outpost.position.x === unit.position.x && outpost.position.y === unit.position.y,
     );
     return target && captureService.plan({ definition: CAPTURE_ACTION, game, unit, target });
   }
@@ -223,9 +221,9 @@ export function captureRouter(
 
 /**
  * Mount this router under `/game/:gameId/unit/:unitId/unload`, after the routers that load `res.locals.game` and
- * `res.locals.unit`, the carrier. It loads the unit of `/:targetId` into `res.locals.target`, and the terrain of `/:terrainId` into `res.locals.terrain`.
+ * `res.locals.unit`, the transporter. It loads the unit of `/:targetId` into `res.locals.target`, and the terrain of `/:terrainId` into `res.locals.terrain`.
  *
- * - `GET /` lists the unloads the carrier can make: one for each unit it transports and each terrain in the game that the service can plan.
+ * - `GET /` lists the unloads the transporter can make: one for each unit it transports and each terrain in the game that the service can plan.
  * - `GET /:targetId/:terrainId` previews unloading that unit onto that terrain, if it can be done, and returns the objects it would change. It changes nothing.
  * - `POST /:targetId/:terrainId` unloads the unit and returns its output. The unload service saves what it changes.
  */
@@ -264,9 +262,9 @@ export function unloadRouter(
 
   router.get("/", (_req, res) => {
     const { game, unit } = res.locals;
-    const targets = [...objectService.loadAll<UnitObject>(Scope.Unit).values()].filter(
-      (target) => target.identifier.gameId === game.identifier.id && unit.transportIds.includes(target.identifier.id),
-    );
+    const transport = unit.transportId && objectService.load<TransportObject>(Scope.Transport, { id: unit.transportId, gameId: game.identifier.id, unitId: unit.identifier.id });
+    const unitIds: string[] = transport ? transport.unitIds : [];
+    const targets = [...objectService.loadAllFromGame<UnitObject>(Scope.Unit, game.identifier.id).values()].filter((target) => unitIds.includes(target.identifier.id));
     const terrains = loadAllTerrainFromGame(objectService, game.identifier.id);
     const unloads = targets
       .flatMap((target) => terrains.map((terrain): UnloadActionInput => ({ definition: UNLOAD_ACTION, game, unit, target, terrain })))

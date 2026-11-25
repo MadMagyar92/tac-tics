@@ -1,5 +1,5 @@
 import { Definition, DefinitionKey } from "../definition";
-import { BaseObject, GameObject, Id, OutpostObject, TerrainObject, UnitObject } from "../object";
+import { BaseObject, GameObject, Id, OutpostObject, UnitObject } from "../object";
 
 /**
  * Contains the action definition, game state, and all other parameters to
@@ -72,8 +72,8 @@ export type GameActionInput = ActionInput & {
   game: GameObject;
 };
 
-export type TerrainActionInput = GameActionInput & {
-  terrain: TerrainObject | OutpostObject;
+export type OutpostActionInput = GameActionInput & {
+  outpost: OutpostObject;
 };
 
 export type UnitActionInput = GameActionInput & {

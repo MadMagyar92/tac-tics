@@ -1,4 +1,7 @@
 import {
+  type DefinitionKey,
+  type MapOutpostDefinition,
+  type MapUnitDefinition,
   type MovementDefinition,
   type OffenseDefinition,
   type OutpostObject,
@@ -32,40 +35,15 @@ export function getMoveCost(definition: MovementDefinition, target: TerrainObjec
 };
 
 /**
- * Filter a list of units down to the units of a single game.
- * Only the id of the game is compared, so the units a carrier in the list holds are kept, since they are still in the game.
- *
- * @param units units to look through
- * @param gameId id of the game whose units to keep
- * @returns the units of the game, in the order of the list, or none if no unit is in the game
- */
-export function filterUnitsFromGame(units: UnitObject[], gameId: string): UnitObject[] {
-  return units.filter(({ identifier }) => identifier.gameId === gameId);
-};
-
-/**
  * Get the unit standing at a position from a list of units.
- * Only the position is compared, so the list should hold the units of a single game, and the units a carrier in the list holds are left out, since they are off the map.
+ * Only the position is compared, so the list should hold the units of a single game. A unit loaded in a transporter is at the off-map position, which no square has.
  * 
  * @param units units to look through
  * @param position square to look at
  * @returns the first unit at the position, or `undefined` if the square is empty
  */
 export function getUnitAtPosition(units: UnitObject[], position: Position): UnitObject | undefined {
-  const loaded = units.flatMap(({ transportIds }) => transportIds);
-  return units.find(({ identifier, position: { x, y } }) => !loaded.includes(identifier.id) && x === position.x && y === position.y);
-};
-
-/**
- * Get the units a carrier transports from a list of units, along with the units each of those transports in turn.
- * Only the ids are compared, so the list should hold the units of a single game.
- *
- * @param units units to look through
- * @param transportIds ids of the units the carrier holds
- * @returns every unit the carrier holds, directly or through another carrier, or none if it transports no units
- */
-export function getUnitsFromTransport(units: UnitObject[], transportIds: string[]): UnitObject[] {
-  return units.filter(({ identifier }) => transportIds.includes(identifier.id)).flatMap((unit) => [unit, ...getUnitsFromTransport(units, unit.transportIds)]);
+  return units.find(({ position: { x, y } }) => x === position.x && y === position.y);
 };
 
 /**
@@ -78,4 +56,15 @@ export function getUnitsFromTransport(units: UnitObject[], transportIds: string[
  */
 export function getPlayerFromTurn(players: PlayerObject[], turn: number): PlayerObject | undefined {
   return players.find(({ order }) => order === turn);
+};
+
+/**
+ * Get the player definitions that hold the outposts and units of a map, each once, in the order they first hold one.
+ * An outpost nobody holds names no player, so it adds none.
+ *
+ * @param placements outposts and units of a map definition
+ * @returns the keys of the players of the map, in the order of their turns
+ */
+export function getPlayersFromMap(placements: (MapOutpostDefinition | MapUnitDefinition)[]): DefinitionKey[] {
+  return placements.reduce<DefinitionKey[]>((players, { player }) => (player && !players.some((key) => sameKey(key, player)) ? [...players, { ...player }] : players), []);
 };

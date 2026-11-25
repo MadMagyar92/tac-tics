@@ -7,6 +7,6 @@
   { "scope": "outpost", "definition": "definition/outpost.config.json", "object": "object/outpost.json" },
   { "scope": "player", "definition": "definition/player.config.json", "object": "object/player.json" },
   { "scope": "terrain", "definition": "definition/terrain.config.json", "object": "object/terrain.json" },
-  { "scope": "transport", "definition": "definition/transport.config.json" },
+  { "scope": "transport", "definition": "definition/transport.config.json", "object": "object/transport.json" },
   { "scope": "unit", "definition": "definition/unit.config.json", "object": "object/unit.json" }
 ]

@@ -174,9 +174,9 @@ describe("DefinitionServiceImpl", () => {
         it("fails when the app config leaves a scope with neither a definition file nor an object file", () => {
             const { appConfig } = copyConfig();
             const config = JSON.parse(readFileSync(appConfig, "utf8"));
-            delete scopeItem(config, "transport").definition;
+            delete scopeItem(config, "capture").definition;
             write(appConfig, config);
-            expect(() => new DefinitionServiceImpl(appConfig)).toThrow('scope "transport" must have a definition file or an object file');
+            expect(() => new DefinitionServiceImpl(appConfig)).toThrow('scope "capture" must have a definition file or an object file');
         });
 
         it("fails when the app config maps definitions for a scope nothing handles", () => {
