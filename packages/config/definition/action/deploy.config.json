@@ -1,0 +1,35 @@
+[
+  {
+    "definition": { "scope": "deploy", "name": "airport" },
+    "allowed": [
+      { "unit": { "scope": "unit", "name": "t-copter" } },
+      { "unit": { "scope": "unit", "name": "b-copter" } },
+      { "unit": { "scope": "unit", "name": "fighter" } },
+      { "unit": { "scope": "unit", "name": "bomber" } }
+    ]
+  },
+  {
+    "definition": { "scope": "deploy", "name": "factory" },
+    "allowed": [
+      { "unit": { "scope": "unit", "name": "infantry" } },
+      { "unit": { "scope": "unit", "name": "mech" } },
+      { "unit": { "scope": "unit", "name": "recon" } },
+      { "unit": { "scope": "unit", "name": "apc" } },
+      { "unit": { "scope": "unit", "name": "anti-air" } },
+      { "unit": { "scope": "unit", "name": "tank" } },
+      { "unit": { "scope": "unit", "name": "mid-tank" } },
+      { "unit": { "scope": "unit", "name": "artillery" } },
+      { "unit": { "scope": "unit", "name": "rockets" } },
+      { "unit": { "scope": "unit", "name": "missile" } }
+    ]
+  },
+  {
+    "definition": { "scope": "deploy", "name": "port" },
+    "allowed": [
+      { "unit": { "scope": "unit", "name": "lander" } },
+      { "unit": { "scope": "unit", "name": "cruiser" } },
+      { "unit": { "scope": "unit", "name": "sub" } },
+      { "unit": { "scope": "unit", "name": "battleship" } }
+    ]
+  }
+]

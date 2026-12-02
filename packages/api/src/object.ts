@@ -1,0 +1,160 @@
+import { AppConfigService } from "./config";
+import { DefinitionKey } from "./definition";
+
+/**
+ * Unique identifier for an object. Extend this to support foreign keys.
+ */
+export type Id = {
+  id: string;
+};
+
+/**
+ * A storeable object with its {@link Id} and {@link DefinitionKey}.
+ */
+export type BaseObject<I extends Id> = {
+  identifier: I;
+  definition: DefinitionKey;
+};
+
+/**
+ * The addressable objects of a request, by their scope, such as the game and the unit of a unit. A request on the
+ * server itself has none.
+ */
+export type ObjectInput = {};
+
+/**
+ * UI tile position for an object. (-1, -1) is the default off-map position.
+ */
+export type Position = {
+  x: number;
+  y: number;
+}
+
+/**
+ * Contains a {@link BaseObject} that is shown in the UI with its {@link Position}.
+ */
+export type UiBaseObject<I extends Id>  = BaseObject<I> & {
+  position: Position;
+};
+
+/**
+ * A handler for the objects of a single scope, loaded from its object file and
+ * held in memory. Every object it gives is a copy, so changing one changes nothing
+ * it holds until it is saved.
+ *
+ * Objects are held by their whole identifier, so objects that belong to different
+ * games or units can share an id.
+ */
+export interface ObjectHandler<I extends Id, O extends BaseObject<I>> extends AppConfigService<I, O> {
+
+  /**
+   * Check if the handler holds the objects of a scope.
+   * Each handler holds exactly one scope.
+   *
+   * @param scope The scope to check.
+   * @returns `true` if the scope is the handler's, otherwise `false`.
+   */
+  accept(scope: string): boolean;
+
+  /**
+   * Load every object that belongs to a game.
+   * Objects whose identifier names no game, such as games, maps and terrain, are never given.
+   *
+   * @param gameId The id of the game the objects belong to.
+   * @returns The objects of the game, keyed by their identifiers.
+   */
+  loadAllFromGame(gameId: string): Map<I, O>;
+
+  /**
+   * Write every object held back to the object file.
+   * Until then, saving an object only changes what the handler holds in memory.
+   *
+   * @returns Every object held, keyed by its identifier.
+   */
+  saveAll(): Map<I, O>;
+
+  /**
+   * Hold an object in place of any held with the same identifier.
+   * The definition of the object must be of the handler's scope.
+   *
+   * @param object The object to hold.
+   * @returns The identifier of the object.
+   */
+  save(object: O): I;
+
+  /**
+   * Load the object of an identifier.
+   * Every field of the identifier must match, not just its id.
+   *
+   * @param identifier The identifier of the object.
+   * @returns The object if it is held, otherwise `undefined`.
+   */
+  load(identifier: I): O | undefined;
+
+  /**
+   * Stop holding the object of an identifier.
+   * Nothing that belongs to the object is deleted with it.
+   *
+   * @param identifier The identifier of the object.
+   * @returns The object that was held, otherwise `undefined`.
+   */
+  delete(identifier: I): O | undefined;
+};
+
+/**
+ * A service for loading and saving the objects of any scope. It hands each call to
+ * the {@link ObjectHandler} of the scope it names.
+ *
+ * Loading from a scope no handler holds gives nothing, while saving to one fails.
+ */
+export interface ObjectService {
+
+  /**
+   * Load every object of a scope.
+   * A scope no handler holds has no objects.
+   *
+   * @param scope The scope of the objects.
+   * @returns The objects of the scope, keyed by their identifiers.
+   */
+  loadAll<O extends BaseObject<Id>>(scope: string): Map<O["identifier"], O>;
+
+  /**
+   * Load every object of a scope that belongs to a game.
+   * Only the objects of the game are copied, so it costs less than filtering every object of the scope.
+   *
+   * @param scope The scope of the objects.
+   * @param gameId The id of the game the objects belong to.
+   * @returns The objects of the game, keyed by their identifiers.
+   */
+  loadAllFromGame<O extends BaseObject<Id>>(scope: string, gameId: string): Map<O["identifier"], O>;
+
+  /**
+   * Save an object to the handler of a scope.
+   * Saving to a scope no handler holds fails.
+   *
+   * @param scope The scope of the object.
+   * @param object The object to save.
+   * @returns The identifier of the object.
+   */
+  save<O extends BaseObject<Id>>(scope: string, object: O): O["identifier"];
+
+  /**
+   * Load the object of an identifier from a scope.
+   * A scope no handler holds has no objects.
+   *
+   * @param scope The scope of the object.
+   * @param identifier The identifier of the object.
+   * @returns The object if it is held, otherwise `undefined`.
+   */
+  load<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]): O | undefined;
+
+  /**
+   * Delete the object of an identifier from a scope.
+   * Nothing that belongs to the object is deleted with it.
+   *
+   * @param scope The scope of the object.
+   * @param identifier The identifier of the object.
+   * @returns The object that was deleted, otherwise `undefined`.
+   */
+  delete<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]): O | undefined;
+};

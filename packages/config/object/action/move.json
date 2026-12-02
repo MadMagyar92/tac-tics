@@ -1,0 +1,7 @@
+[
+  {
+    "identifier": { "id": "move-1", "gameId": "game-1", "unitId": "unit-1" },
+    "definition": { "scope": "move", "name": "tread" },
+    "fuel": 60
+  }
+]

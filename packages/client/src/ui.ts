@@ -1,4 +1,4 @@
-import type { OutpostObject, TerrainObject } from "@tac-tics/api";
+import type { OutpostObject, TerrainObject } from "@tac-tics/api-aw";
 
 const BLANK = " ";
 const UNKNOWN = "?";
@@ -21,7 +21,7 @@ const SYMBOLS = new Map([
 ]);
 
 /**
- * Renders the terrain of a game, as the response of `/game/:gameId/terrain` gives it, as one line of ASCII for each row of the map.
+ * Renders the terrain of a game, as the responses of `/map/:mapId/terrain` and `/game/:gameId/outpost` give it together, as one line of ASCII for each row of the map.
  * The grid is as wide and as tall as the farthest terrain, each square is a symbol of its definition, and a square that has no terrain is blank.
  */
 export function renderTerrain(terrain: (TerrainObject | OutpostObject)[]): string {

@@ -1,5 +1,5 @@
-import type { OutpostObject, TerrainObject } from "@tac-tics/api";
-import { ObjectServiceImpl } from "@tac-tics/app";
+import type { OutpostObject, TerrainObject } from "@tac-tics/api-aw";
+import { AWObjectServiceImpl } from "@tac-tics/app-aw";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { renderTerrain } from "../ui";
@@ -86,9 +86,9 @@ describe("renderTerrain", () => {
       sea,
     ];
 
-    /** The terrain `GET /game/game-1/terrain` responds with: the static terrain of map-1, the map of game-1, then the outposts of game-1. */
+    /** The terrain of game-1: what `GET /map/map-1/terrain` responds with, the static terrain of its map, then what `GET /game/game-1/outpost` does, its outposts. */
     const terrainOfGame = (): (TerrainObject | OutpostObject)[] => {
-      const objects = new ObjectServiceImpl(resolve(__dirname, "../../../config/app.config.json"));
+      const objects = new AWObjectServiceImpl(resolve(__dirname, "../../../config/app.config.json"));
       return [
         ...[...objects.loadAll<TerrainObject>("terrain").values()].filter((terrain) => terrain.identifier.mapId === "map-1"),
         ...[...objects.loadAll<OutpostObject>("outpost").values()].filter((outpost) => outpost.identifier.gameId === "game-1"),

@@ -12,8 +12,9 @@
     "clean": "node ../../scripts/clean.mjs dist node_modules tsconfig.tsbuildinfo"
   },
   "dependencies": {
-    "@tac-tics/api": "*",
+    "@tac-tics/api-aw": "*",
     "@tac-tics/app": "*",
+    "@tac-tics/app-aw": "*",
     "express": "^5.2.1"
   },
   "devDependencies": {

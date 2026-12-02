@@ -1,75 +1,36 @@
 export {
-  ATTACK_ACTION,
-  AttackActionService,
-  CAPTURE_ACTION,
-  CaptureActionService,
-  DEPLOY_ACTION,
-  DeployActionService,
-  END_TURN_ACTION,
-  EndTurnActionService,
-  LOAD_ACTION,
-  LoadActionService,
-  MOVE_ACTION,
-  MoveActionService,
-  MultiMoveActionService,
-  NEW_GAME_ACTION,
-  NEW_MAP_ACTION,
-  NewGameActionService,
-  NewMapActionService,
-  OFF_MAP_POSITION,
-  UNLOAD_ACTION,
-  UnloadActionService,
+  type ActionHandlerType,
+  ActionServiceImpl,
+  BaseActionHandler,
 } from "./action";
-export { loadAppConfigFile, loadScopeFile, saveObjectFile } from "./app";
 export {
-  canAttack,
-  canCapture,
-  canDeploy,
-  canLoad,
-  canMove,
-  canUnload,
-  fillNewMovement,
-  fillNewOffense,
-  fillNewUnit,
-  generateId,
-  generateMovementId,
-  generateOffenseId,
-  generateUnitId,
-  getAttackDamage,
-  getMoveCost,
-  getUnitAtPosition,
-  inAttackRange,
-  inMoveRange,
+  loadAppConfigFile,
+  loadScopeFile,
+  saveObjectFile,
+} from "./config";
+export {
+  type DefinitionHandlerType,
+  DefinitionServiceImpl,
+  MemoryDefinitionHandler,
+} from "./definition";
+export {
+  MemoryObjectHandler,
+  type ObjectHandlerType,
+  ObjectServiceImpl,
+} from "./object";
+export {
+  actionRouter,
+} from "./router/action";
+export {
+  definitionRouter,
+} from "./router/definition";
+export {
+  objectRouter,
+} from "./router/object";
+export {
   isDefinitionKey,
-  isId,
-  isInGame,
   isNonEmptyString,
   isPlainObject,
   sameKey,
-} from "./common";
-export {
-  CaptureDefinitionHandler,
-  DefinitionServiceImpl,
-  GameDefinitionHandler,
-  MapDefinitionHandler,
-  MemoryDefinitionHandler,
-  MovementDefinitionHandler,
-  OffenseDefinitionHandler,
-  OutpostDefinitionHandler,
-  PlayerDefinitionHandler,
-  TerrainDefinitionHandler,
-  TransportDefinitionHandler,
-  UnitDefinitionHandler,
-} from "./definition";
-export {
-  GameObjectHandler,
-  MapObjectHandler,
-  MemoryObjectHandler,
-  MovementObjectHandler,
-  ObjectServiceImpl,
-  OffenseObjectHandler,
-  OutpostObjectHandler,
-  PlayerObjectHandler,
-  TerrainObjectHandler,
-  UnitObjectHandler,
-} from "./object";
+  samePosition,
+} from "./validators";

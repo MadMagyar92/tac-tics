@@ -1,0 +1,123 @@
+import type { DefinitionKey, DefinitionService, ObjectService } from "@tac-tics/api";
+import {
+  AppScope,
+  type AttackDefinition,
+  type AttackObject,
+  type DeployActionInput,
+  type DeployActionPlan,
+  type DeployActionResult,
+  type DeployDefinition,
+  type DeployObject,
+  type GameObject,
+  type MoveObject,
+  type OutpostObject,
+  type PlayerObject,
+  type SupplyObject,
+  type TransportObject,
+  type UnitDefinition,
+  type UnitObject,
+} from "@tac-tics/api-aw";
+import { BaseActionHandler, sameKey } from "@tac-tics/app";
+import { fillNewUnit, generateUnitId } from "../common/fillers";
+import { getUnitAtPosition } from "../common/getters";
+
+export const DEPLOY_ACTION = "deploy";
+
+export class DeployActionHandler extends BaseActionHandler<DeployActionInput, DeployActionPlan, DeployActionResult> {
+  constructor(
+    private objectService: ObjectService,
+    private definitionService: DefinitionService,
+  ) {
+    super(DEPLOY_ACTION);
+  }
+
+  plan(input: DeployActionInput): DeployActionPlan | undefined {
+    const { game, outpost, target } = input;
+    if (outpost.identifier.gameId !== game.identifier.id) {
+      return undefined;
+    }
+    if (target.scope !== AppScope.Unit) {
+      return undefined;
+    }
+
+    const players = [...this.objectService.loadAllFromGame<PlayerObject>(AppScope.Player, game.identifier.id).values()];
+    const player = this.getPlayerFromTurn(players, game.playerTurn);
+    if (!player) {
+      return undefined;
+    }
+
+    const unitDefinition = this.definitionService.get<UnitDefinition>(target);
+    if (!unitDefinition) {
+      return undefined;
+    }
+
+    const units = [...this.objectService.loadAllFromGame<UnitObject>(AppScope.Unit, game.identifier.id).values()];
+    if (!this.canDeploy(game, player, outpost, unitDefinition)) {
+      return undefined;
+    }
+    if (getUnitAtPosition(units, outpost.position) || !outpost.deployId) {
+      return undefined;
+    }
+
+    const deploy = this.objectService.load<DeployObject>(AppScope.Deploy, { id: outpost.deployId, gameId: game.identifier.id, outpostId: outpost.identifier.id });
+    const deployDefinition = deploy && this.definitionService.get<DeployDefinition>(deploy.definition);
+    if (!deployDefinition || !deployDefinition.allowed.some(({ unit }) => sameKey(unit, target))) {
+      return undefined;
+    }
+
+    const attacks = this.getAttackDefinitions(unitDefinition.attacks);
+    if (!attacks) {
+      return undefined;
+    }
+
+    const id = generateUnitId(units.map((unit) => unit.identifier.id));
+    return {
+      name: DEPLOY_ACTION,
+      player,
+      ...fillNewUnit(game.identifier.id, player.identifier.id, id, unitDefinition, attacks, outpost.position),
+      cost: unitDefinition.fundsCost,
+    };
+  }
+
+  private getPlayerFromTurn(players: PlayerObject[], turn: number): PlayerObject | undefined {
+    return players.find(({ order }) => order === turn);
+  }
+
+  private canDeploy(game: GameObject, player: PlayerObject, outpost: OutpostObject, definition: UnitDefinition): boolean {
+    if (player.order !== game.playerTurn) {
+      return false;
+    }
+    if (outpost.playerId !== player.identifier.id) {
+      return false;
+    }
+    if (player.funds < definition.fundsCost) {
+      return false;
+    }
+    return true;
+  }
+
+  private getAttackDefinitions(keys: DefinitionKey[]): AttackDefinition[] | undefined {
+    const definitions = keys.map((key) => this.definitionService.get<AttackDefinition>(key));
+    return definitions.every((definition): definition is AttackDefinition => definition !== undefined) ? definitions : undefined;
+  }
+
+  preview({ player, unit, move, attacks, transport, supply, cost }: DeployActionPlan): DeployActionResult {
+    return { name: DEPLOY_ACTION, player: { ...player, funds: player.funds - cost }, unit, move, attacks, transport, supply };
+  }
+
+  commit({ player, unit, move, attacks, transport, supply }: DeployActionResult): boolean {
+    this.objectService.save<UnitObject>(AppScope.Unit, unit);
+    this.objectService.save<MoveObject>(AppScope.Move, move);
+    for (const attack of attacks) {
+      this.objectService.save<AttackObject>(AppScope.Attack, attack);
+    }
+    if (transport) {
+      this.objectService.save<TransportObject>(AppScope.Transport, transport);
+    }
+    if (supply) {
+      this.objectService.save<SupplyObject>(AppScope.Supply, supply);
+    }
+    this.objectService.save<PlayerObject>(AppScope.Player, player);
+    return true;
+  }
+};

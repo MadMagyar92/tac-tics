@@ -5,10 +5,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@tac-tics/api": "*"
+    "@tac-tics/api-aw": "*"
   },
   "devDependencies": {
-    "@tac-tics/app": "*",
+    "@tac-tics/app-aw": "*",
     "typescript": "^5.0.0"
   }
 }

@@ -1,0 +1,32 @@
+import { ObjectServiceImpl } from "@tac-tics/app";
+import { AttackObjectHandler } from "./action/attack";
+import { CaptureObjectHandler } from "./action/capture";
+import { DeployObjectHandler } from "./action/deploy";
+import { MoveObjectHandler } from "./action/move";
+import { SupplyObjectHandler } from "./action/supply";
+import { TransportObjectHandler } from "./action/transport";
+import { GameObjectHandler } from "./game";
+import { MapObjectHandler } from "./map";
+import { OutpostObjectHandler } from "./outpost";
+import { PlayerObjectHandler } from "./player";
+import { TerrainObjectHandler } from "./terrain";
+import { UnitObjectHandler } from "./unit";
+
+export class AWObjectServiceImpl extends ObjectServiceImpl {
+    constructor(appConfigPath: string) {
+        super(appConfigPath, [
+            AttackObjectHandler,
+            CaptureObjectHandler,
+            DeployObjectHandler,
+            GameObjectHandler,
+            MapObjectHandler,
+            MoveObjectHandler,
+            OutpostObjectHandler,
+            PlayerObjectHandler,
+            SupplyObjectHandler,
+            TerrainObjectHandler,
+            TransportObjectHandler,
+            UnitObjectHandler,
+        ]);
+    }
+};

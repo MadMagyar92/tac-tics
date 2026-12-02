@@ -1,0 +1,34 @@
+[
+  {
+    "identifier": { "id": "deploy-1", "gameId": "game-1", "outpostId": "outpost-026" },
+    "definition": { "scope": "deploy", "name": "factory" }
+  },
+  {
+    "identifier": { "id": "deploy-1", "gameId": "game-1", "outpostId": "outpost-028" },
+    "definition": { "scope": "deploy", "name": "factory" }
+  },
+  {
+    "identifier": { "id": "deploy-1", "gameId": "game-1", "outpostId": "outpost-043" },
+    "definition": { "scope": "deploy", "name": "factory" }
+  },
+  {
+    "identifier": { "id": "deploy-1", "gameId": "game-1", "outpostId": "outpost-058" },
+    "definition": { "scope": "deploy", "name": "factory" }
+  },
+  {
+    "identifier": { "id": "deploy-1", "gameId": "game-1", "outpostId": "outpost-076" },
+    "definition": { "scope": "deploy", "name": "factory" }
+  },
+  {
+    "identifier": { "id": "deploy-1", "gameId": "game-1", "outpostId": "outpost-091" },
+    "definition": { "scope": "deploy", "name": "factory" }
+  },
+  {
+    "identifier": { "id": "deploy-1", "gameId": "game-1", "outpostId": "outpost-107" },
+    "definition": { "scope": "deploy", "name": "factory" }
+  },
+  {
+    "identifier": { "id": "deploy-1", "gameId": "game-1", "outpostId": "outpost-108" },
+    "definition": { "scope": "deploy", "name": "factory" }
+  }
+]

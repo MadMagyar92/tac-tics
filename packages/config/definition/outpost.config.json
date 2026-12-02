@@ -1,7 +1,8 @@
 [
   {
     "definition": { "scope": "outpost", "name": "airport" },
-    "defense": 3
+    "defense": 3,
+    "deploy": { "scope": "deploy", "name": "airport" }
   },
   {
     "definition": { "scope": "outpost", "name": "city" },
@@ -9,7 +10,8 @@
   },
   {
     "definition": { "scope": "outpost", "name": "factory" },
-    "defense": 3
+    "defense": 3,
+    "deploy": { "scope": "deploy", "name": "factory" }
   },
   {
     "definition": { "scope": "outpost", "name": "headquarters" },
@@ -17,6 +19,7 @@
   },
   {
     "definition": { "scope": "outpost", "name": "port" },
-    "defense": 3
+    "defense": 3,
+    "deploy": { "scope": "deploy", "name": "port" }
   }
 ]

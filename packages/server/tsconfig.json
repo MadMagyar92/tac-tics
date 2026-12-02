@@ -5,6 +5,6 @@
     "outDir": "dist"
   },
   "include": ["src"],
-  "exclude": ["src/**/__test__/*.test.ts"],
-  "references": [{ "path": "../api" }, { "path": "../app" }]
+  "exclude": ["src/**/__test__"],
+  "references": [{ "path": "../api-aw" }, { "path": "../app" }, { "path": "../app-aw" }]
 }

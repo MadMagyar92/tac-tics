@@ -1,12 +1,14 @@
 [
-  { "scope": "capture", "definition": "definition/capture.config.json" },
+  { "scope": "attack", "definition": "definition/action/attack.config.json", "object": "object/action/attack.json" },
+  { "scope": "capture", "definition": "definition/action/capture.config.json", "object": "object/action/capture.json" },
+  { "scope": "deploy", "definition": "definition/action/deploy.config.json", "object": "object/action/deploy.json" },
   { "scope": "game", "definition": "definition/game.config.json", "object": "object/game.json" },
   { "scope": "map", "definition": "definition/map.config.json", "object": "object/map.json" },
-  { "scope": "movement", "definition": "definition/movement.config.json", "object": "object/movement.json" },
-  { "scope": "offense", "definition": "definition/offense.config.json", "object": "object/offense.json" },
+  { "scope": "move", "definition": "definition/action/move.config.json", "object": "object/action/move.json" },
   { "scope": "outpost", "definition": "definition/outpost.config.json", "object": "object/outpost.json" },
   { "scope": "player", "definition": "definition/player.config.json", "object": "object/player.json" },
+  { "scope": "supply", "definition": "definition/action/supply.config.json", "object": "object/action/supply.json" },
   { "scope": "terrain", "definition": "definition/terrain.config.json", "object": "object/terrain.json" },
-  { "scope": "transport", "definition": "definition/transport.config.json", "object": "object/transport.json" },
+  { "scope": "transport", "definition": "definition/action/transport.config.json", "object": "object/action/transport.json" },
   { "scope": "unit", "definition": "definition/unit.config.json", "object": "object/unit.json" }
 ]

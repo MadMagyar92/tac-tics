@@ -5,8 +5,8 @@
     "visionMax": 2,
     "fuelMax": 99,
     "moveMax": 3,
-    "movement": { "scope": "movement", "name": "foot" },
-    "offenses": [{ "scope": "offense", "name": "infantry" }],
+    "move": { "scope": "move", "name": "foot" },
+    "attacks": [{ "scope": "attack", "name": "infantry" }],
     "capture": { "scope": "capture", "name": "infantry" }
   },
   {
@@ -15,8 +15,8 @@
     "visionMax": 2,
     "fuelMax": 70,
     "moveMax": 2,
-    "movement": { "scope": "movement", "name": "mech" },
-    "offenses": [{ "scope": "offense", "name": "mech1" }, { "scope": "offense", "name": "mech2" }],
+    "move": { "scope": "move", "name": "mech" },
+    "attacks": [{ "scope": "attack", "name": "mech1" }, { "scope": "attack", "name": "mech2" }],
     "capture": { "scope": "capture", "name": "mech" }
   },
   {
@@ -25,8 +25,8 @@
     "visionMax": 5,
     "fuelMax": 80,
     "moveMax": 8,
-    "movement": { "scope": "movement", "name": "tire" },
-    "offenses": [{ "scope": "offense", "name": "recon" }]
+    "move": { "scope": "move", "name": "tire" },
+    "attacks": [{ "scope": "attack", "name": "recon" }]
   },
   {
     "definition": { "scope": "unit", "name": "apc" },
@@ -34,9 +34,10 @@
     "visionMax": 1,
     "fuelMax": 70,
     "moveMax": 6,
-    "movement": { "scope": "movement", "name": "tread" },
-    "offenses": [],
-    "transport": { "scope": "transport", "name": "apc" }
+    "move": { "scope": "move", "name": "tread" },
+    "attacks": [],
+    "transport": { "scope": "transport", "name": "apc" },
+    "supply": { "scope": "supply", "name": "apc" }
   },
   {
     "definition": { "scope": "unit", "name": "anti-air" },
@@ -44,8 +45,8 @@
     "visionMax": 2,
     "fuelMax": 60,
     "moveMax": 6,
-    "movement": { "scope": "movement", "name": "tread" },
-    "offenses": [{ "scope": "offense", "name": "anti-air" }]
+    "move": { "scope": "move", "name": "tread" },
+    "attacks": [{ "scope": "attack", "name": "anti-air" }]
   },
   {
     "definition": { "scope": "unit", "name": "tank" },
@@ -53,8 +54,8 @@
     "visionMax": 3,
     "fuelMax": 60,
     "moveMax": 6,
-    "movement": { "scope": "movement", "name": "tread" },
-    "offenses": [{ "scope": "offense", "name": "tank1" }, { "scope": "offense", "name": "tank2" }]
+    "move": { "scope": "move", "name": "tread" },
+    "attacks": [{ "scope": "attack", "name": "tank1" }, { "scope": "attack", "name": "tank2" }]
   },
   {
     "definition": { "scope": "unit", "name": "mid-tank" },
@@ -62,8 +63,8 @@
     "visionMax": 1,
     "fuelMax": 50,
     "moveMax": 5,
-    "movement": { "scope": "movement", "name": "tread" },
-    "offenses": [{ "scope": "offense", "name": "mid-tank1" }, { "scope": "offense", "name": "mid-tank2" }]
+    "move": { "scope": "move", "name": "tread" },
+    "attacks": [{ "scope": "attack", "name": "mid-tank1" }, { "scope": "attack", "name": "mid-tank2" }]
   },
   {
     "definition": { "scope": "unit", "name": "artillery" },
@@ -71,8 +72,8 @@
     "visionMax": 1,
     "fuelMax": 50,
     "moveMax": 5,
-    "movement": { "scope": "movement", "name": "tread" },
-    "offenses": [{ "scope": "offense", "name": "artillery" }]
+    "move": { "scope": "move", "name": "tread" },
+    "attacks": [{ "scope": "attack", "name": "artillery" }]
   },
   {
     "definition": { "scope": "unit", "name": "rockets" },
@@ -80,8 +81,8 @@
     "visionMax": 1,
     "fuelMax": 50,
     "moveMax": 5,
-    "movement": { "scope": "movement", "name": "tire" },
-    "offenses": [{ "scope": "offense", "name": "rockets" }]
+    "move": { "scope": "move", "name": "tire" },
+    "attacks": [{ "scope": "attack", "name": "rockets" }]
   },
   {
     "definition": { "scope": "unit", "name": "missile" },
@@ -89,8 +90,8 @@
     "visionMax": 5,
     "fuelMax": 50,
     "moveMax": 4,
-    "movement": { "scope": "movement", "name": "tire" },
-    "offenses": [{ "scope": "offense", "name": "missile" }]
+    "move": { "scope": "move", "name": "tire" },
+    "attacks": [{ "scope": "attack", "name": "missile" }]
   },
   {
     "definition": { "scope": "unit", "name": "t-copter" },
@@ -98,8 +99,8 @@
     "visionMax": 2,
     "fuelMax": 99,
     "moveMax": 6,
-    "movement": { "scope": "movement", "name": "air" },
-    "offenses": [],
+    "move": { "scope": "move", "name": "air" },
+    "attacks": [],
     "transport": { "scope": "transport", "name": "t-copter" }
   },
   {
@@ -108,8 +109,8 @@
     "visionMax": 3,
     "fuelMax": 99,
     "moveMax": 6,
-    "movement": { "scope": "movement", "name": "air" },
-    "offenses": [{ "scope": "offense", "name": "b-copter1" }, { "scope": "offense", "name": "b-copter2" }]
+    "move": { "scope": "move", "name": "air" },
+    "attacks": [{ "scope": "attack", "name": "b-copter1" }, { "scope": "attack", "name": "b-copter2" }]
   },
   {
     "definition": { "scope": "unit", "name": "fighter" },
@@ -117,8 +118,8 @@
     "visionMax": 2,
     "fuelMax": 99,
     "moveMax": 9,
-    "movement": { "scope": "movement", "name": "air" },
-    "offenses": [{ "scope": "offense", "name": "fighter" }]
+    "move": { "scope": "move", "name": "air" },
+    "attacks": [{ "scope": "attack", "name": "fighter" }]
   },
   {
     "definition": { "scope": "unit", "name": "bomber" },
@@ -126,8 +127,8 @@
     "visionMax": 2,
     "fuelMax": 99,
     "moveMax": 7,
-    "movement": { "scope": "movement", "name": "air" },
-    "offenses": [{ "scope": "offense", "name": "bomber" }]
+    "move": { "scope": "move", "name": "air" },
+    "attacks": [{ "scope": "attack", "name": "bomber" }]
   },
   {
     "definition": { "scope": "unit", "name": "lander" },
@@ -135,8 +136,8 @@
     "visionMax": 1,
     "fuelMax": 99,
     "moveMax": 7,
-    "movement": { "scope": "movement", "name": "transport" },
-    "offenses": [],
+    "move": { "scope": "move", "name": "transport" },
+    "attacks": [],
     "transport": { "scope": "transport", "name": "lander" }
   },
   {
@@ -145,8 +146,8 @@
     "visionMax": 3,
     "fuelMax": 99,
     "moveMax": 7,
-    "movement": { "scope": "movement", "name": "sea" },
-    "offenses": [{ "scope": "offense", "name": "cruiser1" }, { "scope": "offense", "name": "cruiser2" }],
+    "move": { "scope": "move", "name": "sea" },
+    "attacks": [{ "scope": "attack", "name": "cruiser1" }, { "scope": "attack", "name": "cruiser2" }],
     "transport": { "scope": "transport", "name": "cruiser" }
   },
   {
@@ -155,8 +156,8 @@
     "visionMax": 5,
     "fuelMax": 60,
     "moveMax": 6,
-    "movement": { "scope": "movement", "name": "sea" },
-    "offenses": [{ "scope": "offense", "name": "sub" }]
+    "move": { "scope": "move", "name": "sea" },
+    "attacks": [{ "scope": "attack", "name": "sub" }]
   },
   {
     "definition": { "scope": "unit", "name": "battleship" },
@@ -164,7 +165,7 @@
     "visionMax": 2,
     "fuelMax": 99,
     "moveMax": 6,
-    "movement": { "scope": "movement", "name": "sea" },
-    "offenses": [{ "scope": "offense", "name": "battleship" }]
+    "move": { "scope": "move", "name": "sea" },
+    "attacks": [{ "scope": "attack", "name": "battleship" }]
   }
 ]
