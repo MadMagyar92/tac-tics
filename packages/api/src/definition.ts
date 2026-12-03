@@ -27,13 +27,13 @@ export type Definition = {
 export interface DefinitionHandler<D extends Definition> extends AppConfigService<DefinitionKey, D> {
 
     /**
-     * Check if the handler holds the definitions of a key's scope.
-     * Only the scope is compared, so the name may still not be defined.
+     * Check if the handler holds the definitions of a scope.
+     * Each handler holds exactly one scope.
      *
-     * @param key The definition key to check.
-     * @returns `true` if the key is of the handler's scope, otherwise `false`.
+     * @param scope The scope to check.
+     * @returns `true` if the scope is the handler's, otherwise `false`.
      */
-    accept(key: DefinitionKey): boolean;
+    accept(scope: string): boolean;
 
     /**
      * Get the definition of a key.
@@ -56,7 +56,7 @@ export interface DefinitionService {
 
     /**
      * Load every definition of a scope from the handler of the scope.
-     * A scope no handler holds has no definitions.
+     * Loading a scope no handler holds throws an error.
      *
      * @param scope The scope of the definitions.
      * @returns The definitions of the scope, keyed by their definition keys.
@@ -65,7 +65,7 @@ export interface DefinitionService {
 
     /**
      * Get the definition of a key from the handler of its scope.
-     * A key whose scope no handler holds is not defined.
+     * Getting a key whose scope no handler holds throws an error.
      *
      * @param key The definition key to look up.
      * @returns The definition if it exists, otherwise `undefined`.

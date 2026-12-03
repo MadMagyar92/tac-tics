@@ -84,20 +84,27 @@ function createRoute({ name = act, args = [textOf("mode"), targetOf("target")], 
   return { route, handler, planned, previewed, committed };
 }
 
-/** An action service that hands each call to the first of `handlers` that accepts the name of the action, and gives nothing for any other. */
+/** An action service that hands each call to the first of `handlers` that accepts the name of the action, and throws for any other. */
 function createService(handlers: ActionHandler<ActionInput & GameObjectInput, ActionPlan, ActionResult>[]): ActionService {
+  const getHandlerFromName = (name: string): ActionHandler<ActionInput & GameObjectInput, ActionPlan, ActionResult> => {
+    const handler = handlers.find((handler) => handler.accept(name));
+    if (!handler) {
+      throw new Error(`No action handler accepts the action "${name}"`);
+    }
+    return handler;
+  };
   return {
     plan<I extends ActionInput, P extends ActionPlan>(input: I) {
-      return handlers.find((handler) => handler.accept(input.name))?.plan(input as ActionInput as ActionInput & GameObjectInput) as P | undefined;
+      return getHandlerFromName(input.name).plan(input as ActionInput as ActionInput & GameObjectInput) as P | undefined;
     },
     preview<P extends ActionPlan, R extends ActionResult>(plan: P) {
-      return handlers.find((handler) => handler.accept(plan.name))?.preview(plan) as R | undefined;
+      return getHandlerFromName(plan.name).preview(plan) as R;
     },
     commit<R extends ActionResult>(result: R) {
-      return handlers.find((handler) => handler.accept(result.name))?.commit(result) ?? false;
+      return getHandlerFromName(result.name).commit(result);
     },
     execute<P extends ActionPlan, R extends ActionResult>(plan: P) {
-      return handlers.find((handler) => handler.accept(plan.name))?.execute(plan) as R | undefined;
+      return getHandlerFromName(plan.name).execute(plan) as R;
     },
   };
 }

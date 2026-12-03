@@ -105,13 +105,13 @@ export interface ObjectHandler<I extends Id, O extends BaseObject<I>> extends Ap
  * A service for loading and saving the objects of any scope. It hands each call to
  * the {@link ObjectHandler} of the scope it names.
  *
- * Loading from a scope no handler holds gives nothing, while saving to one fails.
+ * Every call on a scope no handler holds throws an error.
  */
 export interface ObjectService {
 
   /**
    * Load every object of a scope.
-   * A scope no handler holds has no objects.
+   * Loading a scope no handler holds throws an error.
    *
    * @param scope The scope of the objects.
    * @returns The objects of the scope, keyed by their identifiers.
@@ -130,7 +130,7 @@ export interface ObjectService {
 
   /**
    * Save an object to the handler of a scope.
-   * Saving to a scope no handler holds fails.
+   * Saving to a scope no handler holds throws an error.
    *
    * @param scope The scope of the object.
    * @param object The object to save.
@@ -140,7 +140,7 @@ export interface ObjectService {
 
   /**
    * Load the object of an identifier from a scope.
-   * A scope no handler holds has no objects.
+   * Loading from a scope no handler holds throws an error.
    *
    * @param scope The scope of the object.
    * @param identifier The identifier of the object.

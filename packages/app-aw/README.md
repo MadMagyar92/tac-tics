@@ -1,0 +1,107 @@
+# @tac-tics/app-aw
+
+The Advance Wars implementation of the tac-tics engine. This checklist compares it with the Advance Wars games, mostly the first two (the 18 units here are the first game's), with Dual Strike noted where it adds something. Checked items are in place; unchecked items are what is left to build.
+
+Names in this repo differ from the game's in a few places: an **outpost** is a property, a **factory** is a base, **health** runs 0–100 (the game shows it as 1–10), and a **deploy** is what a property can build.
+
+## In place
+
+- [x] The 18 units of the first game, with cost, move, vision, fuel, ammo and range
+- [x] Terrain with defense stars: plain, woods, mountain, road, bridge, river, sea, shoal, reef
+- [x] Properties with defense stars: city, factory, airport, port, HQ
+- [x] Move costs for foot, mech, tire, tread, air, sea and lander moves
+- [x] Moves spend fuel, cannot pass enemies, and load the unit when they end on an ally transporter
+- [x] Direct and indirect attacks, with indirect attacks unable to fire after moving
+- [x] Primary and secondary weapons, with ammo for each
+- [x] The damage chart, scaled by the attacker's health and the target's terrain defense
+- [x] Destroyed units take their cargo, capture, move, attacks and supply with them
+- [x] Capture: 20 points, less the capturing unit's shown health each turn, starting over when the unit leaves or is destroyed
+- [x] Building units at factories, airports and ports, paid from funds
+- [x] Load and unload for the APC, T-copter, lander and cruiser
+- [x] Income of 1000 per property at the start of each turn
+- [x] Repair of 20 health and a free refill on the player's own factories, airports and ports at the start of the turn, at a tenth of the unit's cost per 10 health
+- [x] APC supply, as an action and at the start of the turn
+- [x] Days and turns for 2–4 players
+- [x] Eight maps converted from `resources/`
+
+## Fixes to rules already in place
+
+- [ ] Counterattacks: a target that survives a direct attack, and has a weapon that can damage the attacker, fires back.
+- [ ] Damage uses shown health (rounded up to tens) for the attacker's strength and the target's terrain defense, not exact health.
+- [ ] Luck: each attack adds a random 0–9% to its damage.
+- [ ] Air units get no defense from the terrain under them.
+- [ ] Secondary weapons (machine guns) need no ammo. Today they hold 99 rounds as a stand-in.
+- [ ] Cities and HQs repair and refill ground units. Today only properties that can build repair anything.
+- [ ] A unit built this turn cannot move or act until the next turn. Today it is ready at once.
+- [ ] The first player gets the start of their first turn (income, repair, supply). Today every player starts with 0 funds and nothing runs until the first end-turn.
+- [ ] Only the player whose turn it is can move or act with their units. Today move, attack, capture, transport and supply never check the turn. Deploy does.
+- [ ] Moving and acting are one command: a unit picks its action (fire, capture, wait, …) right after it moves, and cannot come back to act later in the turn. A wait action ends a unit's turn without acting.
+- [ ] Naval moves: the lander and cruiser move 6 and the sub and battleship 5, not 7, 7, 6 and 6.
+- [ ] Funds stop at the player definition's `fundsMax`, which is defined but never checked.
+
+## Missing rules
+
+### Winning and losing
+
+- [ ] Capturing a player's HQ defeats them.
+- [ ] A player whose last unit is destroyed is defeated.
+- [ ] A defeated player's units leave the map. Where their properties go in games of three or four is still to decide: Days of Ruin gives them to whoever captured the HQ.
+- [ ] A player can resign.
+- [ ] The game ends at the game definition's `turnsMax`, which is defined but never checked.
+- [ ] A game records that it is over, and who won.
+
+### Units
+
+- [ ] Join: two units of the same kind, one damaged, merge into one, with health, fuel and ammo combined up to full.
+- [ ] Daily fuel: copters burn 2 a day, fighters and bombers 5, and ships 1. Air units crash and ships sink at 0 fuel.
+- [ ] Subs dive and surface. A dived sub burns 5 fuel a day, and only cruisers and subs can attack it.
+- [ ] An army can have at most 50 units.
+
+### Fog of war
+
+- [ ] Fog is a setting of a game.
+- [ ] Units see as far as their `visionMax`, which is defined but never used, and players see what their properties stand on.
+- [ ] Infantry and mechs on mountains see 3 farther.
+- [ ] Units in woods and reefs stay hidden unless an enemy is next to them.
+- [ ] Objects a player cannot see are left out of what the server gives that player.
+- [ ] A move runs into a hidden enemy and stops. The move handler already stops at an enemy on the path, but no enemy is ever hidden yet.
+
+### Weather
+
+- [ ] Clear, rain and snow, with Dual Strike's sandstorm, and their effects on move costs, vision and range.
+
+### Commanding officers
+
+- [ ] Each player picks a CO.
+- [ ] Each CO's everyday strengths and weaknesses: attack, defense, move, range, luck and unit cost.
+- [ ] A power meter that fills from the damage a player deals and takes.
+- [ ] CO Powers and Super CO Powers, and their effects.
+- [ ] Tag powers, from Dual Strike.
+
+### Teams
+
+- [ ] Players on the same team share victory and cannot attack each other.
+
+### Advance Wars 2 and Dual Strike content
+
+- [ ] Units: Neotank, Megatank, Piperunner, Oozium, Stealth, Black Bomb, Carrier, Black Boat. Triple Front's three Neotanks are Md tanks for now.
+- [ ] Unit abilities: Stealth hides, Black Bomb explodes, Black Boat repairs.
+- [ ] Pipes and pipe seams. Triple Front's and The Circle's pipes are sea for now.
+- [ ] Missile silos, which fire once. Black Hole's, Meridian's and The Circle's silos are cities for now.
+- [ ] Comm towers, which raise the attack of their owner's units.
+- [ ] Labs.
+- [ ] The maps in `resources/` that need the content above: Devil Lake, Devil Lake DS, Red Sand Desert, Ripple Wave, Spanned Island and Trapped.
+
+## Server
+
+- [ ] Games are saved. Today the server keeps every change in memory only, and nothing calls the object handlers' `saveAll`.
+- [ ] The server knows which player is calling, so a player can only act on their own turn and see only what they should.
+- [ ] A computer opponent.
+
+## UI
+
+The text UI (`renderTerrain` in the client package) stays. Alongside it:
+
+- [ ] Add React to the client package for web components.
+- [ ] A game component: one overarching game object that holds its terrain, outposts, units and the rest.
+- [ ] Render the terrain, outposts and units of the game as components on a grid, each at its position coordinates.

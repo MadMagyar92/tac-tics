@@ -97,8 +97,8 @@ describe("AWDefinitionServiceImpl", () => {
             expect(new AWDefinitionServiceImpl(realAppConfig).get({ scope: "unit", name: "battle-mech" })).toBeUndefined();
         });
 
-        it("gives nothing for a scope that has no definitions", () => {
-            expect(new AWDefinitionServiceImpl(realAppConfig).get({ scope: "weather", name: "rain" })).toBeUndefined();
+        it("refuses to get a key of a scope that has no definitions", () => {
+            expect(() => new AWDefinitionServiceImpl(realAppConfig).get({ scope: "weather", name: "rain" })).toThrow('No definition handler accepts the scope "weather"');
         });
 
         it("gives nothing for a name that is defined, but in another scope", () => {
@@ -113,8 +113,8 @@ describe("AWDefinitionServiceImpl", () => {
             for (const [key, definition] of definitions) expect(key).toEqual(definition.definition);
         });
 
-        it("loads no definitions for a scope that has none", () => {
-            expect(new AWDefinitionServiceImpl(realAppConfig).loadAll("weather").size).toBe(0);
+        it("refuses to load a scope that has no definitions", () => {
+            expect(() => new AWDefinitionServiceImpl(realAppConfig).loadAll("weather")).toThrow('No definition handler accepts the scope "weather"');
         });
 
         it("serves definitions that nobody can change", () => {

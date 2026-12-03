@@ -31,9 +31,9 @@ const actionOn = (name: string, scope: string | undefined): ActionRoute<ObjectIn
 /** An action service whose plan of any action, and its result, is the input of the action, and which commits nothing. */
 const actionService: ActionService = {
   plan: <I extends ActionInput, P extends ActionPlan>(input: I): P | undefined => input as ActionInput as P,
-  preview: <P extends ActionPlan, R extends ActionResult>(plan: P): R | undefined => plan as ActionPlan as R,
+  preview: <P extends ActionPlan, R extends ActionResult>(plan: P): R => plan as ActionPlan as R,
   commit: () => true,
-  execute: <P extends ActionPlan, R extends ActionResult>(plan: P): R | undefined => plan as ActionPlan as R,
+  execute: <P extends ActionPlan, R extends ActionResult>(plan: P): R => plan as ActionPlan as R,
 };
 
 const player = (id: string, gameId: string): PlayerObject => ({ identifier: { id, gameId }, definition: { scope: "player", name: "orange-star" }, order: 5, funds: 0 });

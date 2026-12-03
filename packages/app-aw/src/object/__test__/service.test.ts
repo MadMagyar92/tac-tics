@@ -61,8 +61,8 @@ describe("AWObjectServiceImpl", () => {
             expect(service.load("player", { id: "unit-1", gameId: "game-1" } as Id)).toBeUndefined();
         });
 
-        it.each(["action", "weather", "", "constructor", "toString", "__proto__"])("gives nothing for the scope %j, which has no objects", (scope) => {
-            expect(new AWObjectServiceImpl(realAppConfig).load(scope, { id: "unit-1", gameId: "game-1" } as Id)).toBeUndefined();
+        it.each(["action", "weather", "", "constructor", "toString", "__proto__"])("refuses to load from the scope %j, which has no objects", (scope) => {
+            expect(() => new AWObjectServiceImpl(realAppConfig).load(scope, { id: "unit-1", gameId: "game-1" } as Id)).toThrow(`No object handler accepts the scope "${scope}"`);
         });
 
         it("hands out copies, so that a change reaches the service only through the handler of the scope", () => {
@@ -88,8 +88,8 @@ describe("AWObjectServiceImpl", () => {
             expect(service.load("outpost", { id: "outpost-026", mapId: "map-1" } as Id)).toBeUndefined();
         });
 
-        it.each(["action", "weather", "", "constructor", "__proto__"])("gives no objects with loadAll for the scope %j", (scope) => {
-            expect(new AWObjectServiceImpl(realAppConfig).loadAll(scope).size).toBe(0);
+        it.each(["action", "weather", "", "constructor", "__proto__"])("refuses to loadAll the scope %j, which has no objects", (scope) => {
+            expect(() => new AWObjectServiceImpl(realAppConfig).loadAll(scope)).toThrow(`No object handler accepts the scope "${scope}"`);
         });
 
         it.each(scopes)("gives the %s objects of its file that are in the game, by their identifiers, with loadAllFromGame", (scope) => {
@@ -107,8 +107,8 @@ describe("AWObjectServiceImpl", () => {
             expect([...service.loadAllFromGame<UnitObject>("unit", "game-2").values()].map(({ identifier }) => identifier)).toEqual([{ id: "unit-1", gameId: "game-2" }]);
         });
 
-        it.each(["action", "weather", "", "constructor", "__proto__"])("gives no objects with loadAllFromGame for the scope %j", (scope) => {
-            expect(new AWObjectServiceImpl(realAppConfig).loadAllFromGame(scope, "game-1").size).toBe(0);
+        it.each(["action", "weather", "", "constructor", "__proto__"])("refuses to loadAllFromGame the scope %j, which has no objects", (scope) => {
+            expect(() => new AWObjectServiceImpl(realAppConfig).loadAllFromGame(scope, "game-1")).toThrow(`No object handler accepts the scope "${scope}"`);
         });
 
         it("serves what it is given to save: the saved object is seen by load and loadAll", () => {
@@ -151,9 +151,14 @@ describe("AWObjectServiceImpl", () => {
             expect(service.delete("unit", identifier)).toBeUndefined();
         });
 
-        it("gives nothing when it deletes from a scope without objects, or an object it does not hold", () => {
+        it("refuses to delete from a scope without objects", () => {
             const service = new AWObjectServiceImpl(realAppConfig);
-            expect(service.delete("action", { id: "unit-1", gameId: "game-1" } as Id)).toBeUndefined();
+            expect(() => service.delete("action", { id: "unit-1", gameId: "game-1" } as Id)).toThrow('No object handler accepts the scope "action"');
+            expect(service.loadAll("unit").size).toBe(1);
+        });
+
+        it("gives nothing when it deletes an object it does not hold", () => {
+            const service = new AWObjectServiceImpl(realAppConfig);
             expect(service.delete("unit", { id: "nope", gameId: "game-1" } as Id)).toBeUndefined();
             expect(service.loadAll("unit").size).toBe(1);
         });

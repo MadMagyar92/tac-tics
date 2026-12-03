@@ -25,7 +25,7 @@ export type ActionHandlerType = new (objectService: ObjectService, definitionSer
 
 /**
  * Carries out any action, by handing each call to the first of its handlers that accepts the name of the action.
- * Planning, previewing or executing an action no handler accepts gives nothing, and committing one saves nothing.
+ * Every call on an action no handler accepts throws an error.
  *
  * Each handler is made once, from the type given when the service is made, so every call for an action reaches the same
  * handler.
@@ -38,22 +38,26 @@ export class ActionServiceImpl implements ActionService {
   }
 
   plan<I extends ActionInput, P extends ActionPlan>(input: I): P | undefined {
-    const { name } = input;
-    return this.handlers.find((handler) => handler.accept(name))?.plan(input) as P | undefined;
+    return this.getHandlerFromName(input.name).plan(input) as P | undefined;
   }
 
-  preview<P extends ActionPlan, R extends ActionResult>(plan: P): R | undefined {
-    const { name } = plan;
-    return this.handlers.find((handler) => handler.accept(name))?.preview(plan) as R | undefined;
+  preview<P extends ActionPlan, R extends ActionResult>(plan: P): R {
+    return this.getHandlerFromName(plan.name).preview(plan) as R;
   }
 
   commit<R extends ActionResult>(result: R): boolean {
-    const { name } = result;
-    return this.handlers.find((handler) => handler.accept(name))?.commit(result) ?? false;
+    return this.getHandlerFromName(result.name).commit(result);
   }
 
-  execute<P extends ActionPlan, R extends ActionResult>(plan: P): R | undefined {
-    const { name } = plan;
-    return this.handlers.find((handler) => handler.accept(name))?.execute(plan) as R | undefined;
+  execute<P extends ActionPlan, R extends ActionResult>(plan: P): R {
+    return this.getHandlerFromName(plan.name).execute(plan) as R;
+  }
+
+  private getHandlerFromName(name: string): ActionHandler<ActionInput, ActionPlan, ActionResult> {
+    const handler = this.handlers.find((handler) => handler.accept(name));
+    if (!handler) {
+      throw new Error(`No action handler accepts the action "${name}"`);
+    }
+    return handler;
   }
 };

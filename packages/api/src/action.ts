@@ -82,14 +82,13 @@ export interface ActionHandler<I extends ActionInput, P extends ActionPlan, R ex
  * A service for executing any action. It hands each call to the
  * {@link ActionHandler} that accepts the name of the action.
  *
- * Planning, previewing or executing an action no handler accepts gives nothing, and
- * committing one saves nothing.
+ * Every call on an action no handler accepts throws an error.
  */
 export interface ActionService {
 
   /**
    * Formulate the {@link ActionPlan} of an action with the handler of its name.
-   * An input whose name no handler accepts has no plan.
+   * Planning an input whose name no handler accepts throws an error.
    *
    * @param input The action name and properties to formulate a plan.
    * @returns An {@link ActionPlan} if the action is possible, otherwise `undefined`.
@@ -101,25 +100,25 @@ export interface ActionService {
    * Nothing is saved, so the same plan always gives the same result.
    *
    * @param plan The action plan to preview.
-   * @returns The result of the action, or `undefined` if no handler accepts the name of the plan.
+   * @returns The result of the action.
    */
-  preview<P extends ActionPlan, R extends ActionResult>(plan: P): R | undefined;
+  preview<P extends ActionPlan, R extends ActionResult>(plan: P): R;
 
   /**
    * Save the transformed objects of an {@link ActionResult} with the handler of the name the result holds.
    * This is the only step of an action that changes anything.
    *
    * @param result The action result to commit.
-   * @returns `true` if the commit was successfully saved, otherwise `false`, as when no handler accepts the name of the result.
+   * @returns `true` if the commit was successfully saved, otherwise `false`.
    */
   commit<R extends ActionResult>(result: R): boolean;
 
   /**
    * Preview and then commit an {@link ActionPlan} with the handler of the name the plan holds.
-   * A plan whose name no handler accepts is neither previewed nor committed.
+   * Executing a plan whose name no handler accepts throws an error.
    *
    * @param plan The action plan to commit.
-   * @returns The committed result of the action, or `undefined` if no handler accepts the name of the plan.
+   * @returns The committed result of the action.
    */
-  execute<P extends ActionPlan, R extends ActionResult>(plan: P): R | undefined;
+  execute<P extends ActionPlan, R extends ActionResult>(plan: P): R;
 };

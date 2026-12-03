@@ -97,7 +97,7 @@ export type ObjectHandlerType = new (appConfigPath: string, appConfig: AppConfig
 
 /**
  * Loads and saves the objects of every scope its handlers hold, by handing each call to the handler of the scope.
- * Loading from a scope no handler holds gives nothing, while saving to one fails.
+ * Every call on a scope no handler holds throws an error.
  *
  * The app config is read once, when the service is made, and each handler is made from it then. A config that maps
  * objects for a scope no handler holds is rejected.
@@ -116,31 +116,27 @@ export class ObjectServiceImpl implements ObjectService {
     }
 
     loadAll<O extends BaseObject<Id>>(scope: string): Map<O["identifier"], O> {
-        return (this.find(scope)?.loadAll() ?? new Map()) as Map<O["identifier"], O>;
+        return this.getHandlerFromScope(scope).loadAll() as Map<O["identifier"], O>;
     }
 
     loadAllFromGame<O extends BaseObject<Id>>(scope: string, gameId: string): Map<O["identifier"], O> {
-        return (this.find(scope)?.loadAllFromGame(gameId) ?? new Map()) as Map<O["identifier"], O>;
+        return this.getHandlerFromScope(scope).loadAllFromGame(gameId) as Map<O["identifier"], O>;
     }
 
     save<O extends BaseObject<Id>>(scope: string, object: O): O["identifier"] {
-        return this.handlerOf(scope).save(object) as O["identifier"];
+        return this.getHandlerFromScope(scope).save(object) as O["identifier"];
     }
 
     load<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]): O | undefined {
-        return this.find(scope)?.load(identifier) as O | undefined;
+        return this.getHandlerFromScope(scope).load(identifier) as O | undefined;
     }
 
     delete<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]): O | undefined {
-        return this.find(scope)?.delete(identifier) as O | undefined;
+        return this.getHandlerFromScope(scope).delete(identifier) as O | undefined;
     }
 
-    private find(scope: string): ObjectHandler<Id, BaseObject<Id>> | undefined {
-        return this.handlers.find((handler) => handler.accept(scope));
-    }
-
-    private handlerOf(scope: string): ObjectHandler<Id, BaseObject<Id>> {
-        const handler = this.find(scope);
+    private getHandlerFromScope(scope: string): ObjectHandler<Id, BaseObject<Id>> {
+        const handler = this.handlers.find((handler) => handler.accept(scope));
         if (!handler) {
             throw new Error(`No object handler accepts the scope "${scope}"`);
         }

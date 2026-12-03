@@ -63,7 +63,7 @@ export function actionRouter<I extends ObjectInput, J extends ActionInput & I, P
         return;
       }
       const result = actionService.execute<P, R>(plan);
-      res.json(action.chain && result ? [result, ...executeChain(action.chain, result)] : result);
+      res.json(action.chain ? [result, ...executeChain(action.chain, result)] : result);
     });
   }
 
@@ -105,8 +105,7 @@ export function actionRouter<I extends ObjectInput, J extends ActionInput & I, P
     );
     return combinations.flatMap((combination) => {
       const plan = getActionPlan(input, combination);
-      const result = plan && actionService.preview<P, R>(plan);
-      return result ? [result] : [];
+      return plan ? [actionService.preview<P, R>(plan)] : [];
     });
   }
 
@@ -119,8 +118,7 @@ export function actionRouter<I extends ObjectInput, J extends ActionInput & I, P
     return chain.flatMap((link) => {
       const input = link.buildInput(result);
       const plan = input && actionService.plan<ActionInput, ActionPlan>(input);
-      const executed = plan && actionService.execute<ActionPlan, ActionResult>(plan);
-      return executed ? [executed] : [];
+      return plan ? [actionService.execute<ActionPlan, ActionResult>(plan)] : [];
     });
   }
 

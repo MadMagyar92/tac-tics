@@ -50,19 +50,19 @@ describe("AWActionServiceImpl", () => {
     expect(objectService.load<GameObject>(AppScope.Game, { id: "game-1" })).toEqual((result as EndTurnActionResult).game);
   });
 
-  it("plans nothing for an action that is not carried out on its own, such as a load, nor for an action of no handler", () => {
+  it("refuses to plan an action that is not carried out on its own, such as a load, or an action of no handler", () => {
     const { service } = createWorld();
 
-    expect(service.plan({ name: LOAD_ACTION })).toBeUndefined();
-    expect(service.plan({ name: "unknown" })).toBeUndefined();
+    expect(() => service.plan({ name: LOAD_ACTION })).toThrow(`No action handler accepts the action "${LOAD_ACTION}"`);
+    expect(() => service.plan({ name: "unknown" })).toThrow('No action handler accepts the action "unknown"');
   });
 
-  it("previews and executes nothing for an action no handler accepts, and commits nothing of it", () => {
+  it("refuses to preview, commit or execute an action no handler accepts", () => {
     const { service } = createWorld();
     const plan = { name: LOAD_ACTION };
 
-    expect(service.preview(plan)).toBeUndefined();
-    expect(service.commit({ name: LOAD_ACTION })).toBe(false);
-    expect(service.execute(plan)).toBeUndefined();
+    expect(() => service.preview(plan)).toThrow(`No action handler accepts the action "${LOAD_ACTION}"`);
+    expect(() => service.commit({ name: LOAD_ACTION })).toThrow(`No action handler accepts the action "${LOAD_ACTION}"`);
+    expect(() => service.execute(plan)).toThrow(`No action handler accepts the action "${LOAD_ACTION}"`);
   });
 });

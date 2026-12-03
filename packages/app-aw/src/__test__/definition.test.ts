@@ -42,11 +42,11 @@ describe.each([
         expect(create(realAppConfig).scope).toBe(scope);
     });
 
-    it("accepts keys of its scope and no others", () => {
+    it("accepts its scope and no others", () => {
         const handler = create(realAppConfig);
-        expect(handler.accept({ scope, name: "anything" })).toBe(true);
-        expect(handler.accept({ scope: `${scope}s`, name: "anything" })).toBe(false);
-        expect(handler.accept({ scope: "action", name: "anything" })).toBe(false);
+        expect(handler.accept(scope)).toBe(true);
+        expect(handler.accept(`${scope}s`)).toBe(false);
+        expect(handler.accept("action")).toBe(false);
     });
 
     it("holds the definitions of its file, and no others", () => {
