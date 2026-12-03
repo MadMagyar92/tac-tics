@@ -27,17 +27,25 @@ Names in this repo differ from the game's in a few places: an **outpost** is a p
 ## Fixes to rules already in place
 
 - [ ] Counterattacks: a target that survives a direct attack, and has a weapon that can damage the attacker, fires back.
-- [ ] Damage uses shown health (rounded up to tens) for the attacker's strength and the target's terrain defense, not exact health.
-- [ ] Luck: each attack adds a random 0–9% to its damage.
+- [ ] ~~Damage uses shown health (rounded up to tens) for the attacker's strength and the target's terrain defense, not exact health.~~ Not wanted: this is a balanced, competitive implementation, so damage and health stay exact percents. The UI can show health its own way.
+- [ ] ~~Luck: each attack adds a random 0–9% to its damage.~~ Not wanted, for the same reason.
 - [ ] Air units get no defense from the terrain under them.
 - [ ] Secondary weapons (machine guns) need no ammo. Today they hold 99 rounds as a stand-in.
-- [ ] Cities and HQs repair and refill ground units. Today only properties that can build repair anything.
 - [ ] A unit built this turn cannot move or act until the next turn. Today it is ready at once.
-- [ ] The first player gets the start of their first turn (income, repair, supply). Today every player starts with 0 funds and nothing runs until the first end-turn.
 - [ ] Only the player whose turn it is can move or act with their units. Today move, attack, capture, transport and supply never check the turn. Deploy does.
 - [ ] Moving and acting are one command: a unit picks its action (fire, capture, wait, …) right after it moves, and cannot come back to act later in the turn. A wait action ends a unit's turn without acting.
 - [ ] Naval moves: the lander and cruiser move 6 and the sub and battleship 5, not 7, 7, 6 and 6.
+
+## Ending a turn
+
+What end-turn, and the start of the next player's turn that follows it (add-funds, repair-all and supply-all), still has to do.
+
+- [ ] Cities and HQs repair and refill ground units. Today only properties that can build repair anything.
+- [ ] The first player gets the start of their first turn (income, repair, supply). Today every player starts with 0 funds and nothing runs until the first end-turn.
 - [ ] Funds stop at the player definition's `fundsMax`, which is defined but never checked.
+- [ ] Daily fuel: copters burn 2 a day, fighters and bombers 5, and ships 1, or 5 for a dived sub once subs can dive.
+- [ ] Air units crash and ships sink when their fuel runs out.
+- [ ] The game ends at the game definition's `turnsMax`, which is defined but never checked.
 
 ## Missing rules
 
@@ -46,15 +54,13 @@ Names in this repo differ from the game's in a few places: an **outpost** is a p
 - [ ] Capturing a player's HQ defeats them.
 - [ ] A player whose last unit is destroyed is defeated.
 - [ ] A defeated player's units leave the map. Where their properties go in games of three or four is still to decide: Days of Ruin gives them to whoever captured the HQ.
-- [ ] A player can resign.
-- [ ] The game ends at the game definition's `turnsMax`, which is defined but never checked.
+- [x] The player whose turn it is can resign: they leave the game with their units, their properties are left to no player, and the turn passes.
 - [ ] A game records that it is over, and who won.
 
 ### Units
 
 - [ ] Join: two units of the same kind, one damaged, merge into one, with health, fuel and ammo combined up to full.
-- [ ] Daily fuel: copters burn 2 a day, fighters and bombers 5, and ships 1. Air units crash and ships sink at 0 fuel.
-- [ ] Subs dive and surface. A dived sub burns 5 fuel a day, and only cruisers and subs can attack it.
+- [ ] Subs dive and surface, and only cruisers and subs can attack a dived sub.
 - [ ] An army can have at most 50 units.
 
 ### Fog of war

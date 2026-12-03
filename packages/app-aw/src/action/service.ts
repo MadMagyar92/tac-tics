@@ -9,6 +9,7 @@ import { MoveActionHandler } from "./move";
 import { NewGameActionHandler } from "./new-game";
 import { NewMapActionHandler } from "./new-map";
 import { RepairAllActionHandler } from "./repair-all";
+import { ResignActionHandler } from "./resign";
 import { SupplyActionHandler } from "./supply";
 import { SupplyAllActionHandler } from "./supply-all";
 import { TransportActionHandler } from "./transport";
@@ -32,6 +33,7 @@ export class AWActionServiceImpl extends ActionServiceImpl {
       NewGameActionHandler,
       NewMapActionHandler,
       RepairAllActionHandler,
+      ResignActionHandler,
       SupplyActionHandler,
       SupplyAllActionHandler,
       TransportActionHandler,

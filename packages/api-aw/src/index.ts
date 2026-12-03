@@ -49,6 +49,11 @@ export {
   type RepairAllActionResult,
 } from "./action/repair-all";
 export {
+  type ResignActionInput,
+  type ResignActionPlan,
+  type ResignActionResult,
+} from "./action/resign";
+export {
   type SupplyActionInput,
   type SupplyActionPlan,
   type SupplyActionResult,

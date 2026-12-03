@@ -49,7 +49,7 @@ describe("createApp with the repo's config", () => {
     });
 
     it("returns 404 for any /game/:gameId/* request when the game does not exist", async () => {
-      for (const path of ["player", "player/player-1", "outpost", "outpost/outpost-076", "outpost/outpost-076/deploy", "outpost/outpost-076/action/deploy", "unit", "unit/unit-1", "unit/unit-1/move", "unit/unit-1/capture", "unit/unit-1/supply", "unit/unit-1/action/attack", "unit/unit-1/action/transport", "unit/unit-1/action/supply", "action/end-turn"]) {
+      for (const path of ["player", "player/player-1", "outpost", "outpost/outpost-076", "outpost/outpost-076/deploy", "outpost/outpost-076/action/deploy", "unit", "unit/unit-1", "unit/unit-1/move", "unit/unit-1/capture", "unit/unit-1/supply", "unit/unit-1/action/attack", "unit/unit-1/action/transport", "unit/unit-1/action/supply", "action/end-turn", "action/resign"]) {
         const res = await request(app).get(`/game/nope/${path}`);
         expect(res.status, path).toBe(404);
         expect(res.body, path).toEqual({ error: "Game nope not found" });
@@ -532,6 +532,32 @@ describe("createApp with a unit on a city", () => {
       { name: supplyAll, moves: [], attacks: [] },
     ]);
     expect((await request(app).get("/game/game-1")).body).toMatchObject({ turn: 1, playerTurn: 0 });
+  });
+
+  it("resigns the player who has the turn: they leave the game with their units, their outposts are left to no player, and the next player starts their turn", async () => {
+    const app = start();
+
+    expect((await request(app).get("/game/game-1/action/resign")).body).toMatchObject({ name: "resign", player: { identifier: { id: "player-1" } }, endTurn: { game: { turn: 0, playerTurn: 1 } } });
+    expect((await request(app).get("/game/game-1/player/player-1")).status).toBe(200);
+    expect((await request(app).post("/game/game-1/action/resign")).body).toMatchObject([
+      { name: "resign", player: { identifier: { id: "player-1" } }, units: [{ identifier: { id: "unit-1" } }, { identifier: { id: "infantry-1" } }], endTurn: { game: { turn: 0, playerTurn: 1 } } },
+      { name: "add-funds", player: { identifier: { id: "player-2" }, funds: 5000 } },
+      { name: "repair-all", player: { identifier: { id: "player-2" } } },
+      { name: "supply-all", moves: [], attacks: [] },
+    ]);
+    expect((await request(app).get("/game/game-1/player/player-1")).status).toBe(404);
+    expect((await request(app).get("/game/game-1/unit/unit-1")).status).toBe(404);
+    expect((await request(app).get("/game/game-1/unit/infantry-1")).status).toBe(404);
+    expect((await request(app).get("/game/game-1/outpost")).body.filter(({ playerId }: { playerId?: string }) => playerId === "player-1")).toEqual([]);
+    expect((await request(app).get("/game/game-1")).body).toMatchObject({ turn: 0, playerTurn: 1 });
+  });
+
+  it("refuses the resignation of the last player of a game", async () => {
+    const app = start();
+    await request(app).post("/game/game-1/action/resign");
+
+    expect((await request(app).get("/game/game-1/action/resign")).status).toBe(404);
+    expect((await request(app).post("/game/game-1/action/resign")).status).toBe(409);
   });
 
   it("has no route to add funds, repair all units or supply all units: only the end of the turn before them carries them out", async () => {

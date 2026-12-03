@@ -16,6 +16,7 @@ describe("ACTION_ROUTES", () => {
     ["new-map", undefined, ["mapName"]],
     ["new-game", "map", ["gameName"]],
     ["end-turn", "game", []],
+    ["resign", "game", []],
     ["deploy", "outpost", ["unitName"]],
     ["attack", "unit", ["targetId"]],
     ["capture", "unit", []],
@@ -37,11 +38,11 @@ describe("ACTION_ROUTES", () => {
     expect(ACTION_ROUTES.map(({ name }) => name)).not.toContain("load");
   });
 
-  it("has no route for adding funds, repairing all units or supplying all units: the end of the turn before them is followed by them, and no other action is followed by anything", () => {
+  it("has no route for adding funds, repairing all units or supplying all units: the end of the turn before them, or a resignation, is followed by them, and no other action is followed by anything", () => {
     expect(ACTION_ROUTES.map(({ name }) => name)).not.toContain("add-funds");
     expect(ACTION_ROUTES.map(({ name }) => name)).not.toContain("repair-all");
     expect(ACTION_ROUTES.map(({ name }) => name)).not.toContain("supply-all");
-    expect(ACTION_ROUTES.filter(({ chain }) => chain).map(({ name }) => name)).toEqual(["end-turn"]);
+    expect(ACTION_ROUTES.filter(({ chain }) => chain).map(({ name }) => name)).toEqual(["end-turn", "resign"]);
   });
 
   it("lists the targets of an attack, the terrain of a move, and the units and terrain of a transport, but nothing to create or deploy", () => {
@@ -99,6 +100,17 @@ describe("ACTION_ROUTES", () => {
       const { chain } = routeOf("end-turn");
       const ended = { ...game(), playerTurn: 1 };
       const result = { name: "end-turn", game: ended, units: [] };
+      expect(chain!.map(({ buildInput }) => buildInput(result))).toEqual([
+        { name: "add-funds", game: ended },
+        { name: "repair-all", game: ended },
+        { name: "supply-all", game: ended },
+      ]);
+    });
+
+    it("build the funds, then the repair of all units, then the supply of all units, that follow a resignation, each on the game the end of the turn it gives", () => {
+      const { chain } = routeOf("resign");
+      const ended = { ...game(), playerTurn: 1 };
+      const result = { name: "resign", player: {}, units: [], outposts: [], endTurn: { name: "end-turn", game: ended, units: [] } };
       expect(chain!.map(({ buildInput }) => buildInput(result))).toEqual([
         { name: "add-funds", game: ended },
         { name: "repair-all", game: ended },

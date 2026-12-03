@@ -40,6 +40,10 @@ export {
   RepairAllActionHandler,
 } from "./action/repair-all";
 export {
+  RESIGN_ACTION,
+  ResignActionHandler,
+} from "./action/resign";
+export {
   AWActionServiceImpl,
 } from "./action/service";
 export {

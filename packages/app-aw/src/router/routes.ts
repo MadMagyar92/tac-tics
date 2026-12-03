@@ -30,6 +30,8 @@ import {
   type NewMapActionResult,
   type OutpostObject,
   type OutpostObjectInput,
+  type ResignActionInput,
+  type ResignActionResult,
   type SupplyActionInput,
   type SupplyActionResult,
   type TerrainObject,
@@ -49,6 +51,7 @@ import { MOVE_ACTION } from "../action/move";
 import { NEW_GAME_ACTION } from "../action/new-game";
 import { NEW_MAP_ACTION } from "../action/new-map";
 import { REPAIR_ALL_ACTION } from "../action/repair-all";
+import { RESIGN_ACTION } from "../action/resign";
 import { SUPPLY_ACTION } from "../action/supply";
 import { SUPPLY_ALL_ACTION } from "../action/supply-all";
 import { TRANSPORT_ACTION } from "../action/transport";
@@ -76,8 +79,8 @@ export const OBJECT_ROUTES: ObjectRoute[] = [
 
 /**
  * The routes of every action, each linked to the route of the objects it acts on, with the arguments it reads from the sections of its path.
- * New maps are server actions, new games act on a map, ending the turn on a game, deploying on an outpost, and attacking, capturing, moving, transporting (unloading) and supplying on a unit.
- * The end of a turn is followed by the funds of the next player, then by the repair of all their units, then by the supply of all their units, each on the game the end of the turn gives.
+ * New maps are server actions, new games act on a map, ending the turn and resigning on a game, deploying on an outpost, and attacking, capturing, moving, transporting (unloading) and supplying on a unit.
+ * The end of a turn, and a resignation, which ends the turn of the player who resigns, is followed by the funds of the next player, then by the repair of all their units, then by the supply of all their units, each on the game the end of the turn gives.
  */
 export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[] = [
   defineAction<ObjectInput, NewMapActionInput, NewMapActionResult>({
@@ -117,6 +120,17 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
       { buildInput: ({ game }) => ({ name: ADD_FUNDS_ACTION, game }) },
       { buildInput: ({ game }) => ({ name: REPAIR_ALL_ACTION, game }) },
       { buildInput: ({ game }) => ({ name: SUPPLY_ALL_ACTION, game }) },
+    ],
+  }),
+  defineAction<GameObjectInput, ResignActionInput, ResignActionResult>({
+    name: RESIGN_ACTION,
+    scope: AppScope.Game,
+    arguments: [],
+    buildInput: (_objectService, name, input) => ({ name, ...input }),
+    chain: [
+      { buildInput: ({ endTurn }) => ({ name: ADD_FUNDS_ACTION, game: endTurn.game }) },
+      { buildInput: ({ endTurn }) => ({ name: REPAIR_ALL_ACTION, game: endTurn.game }) },
+      { buildInput: ({ endTurn }) => ({ name: SUPPLY_ALL_ACTION, game: endTurn.game }) },
     ],
   }),
   defineAction<OutpostObjectInput, DeployActionInput, DeployActionResult>({
