@@ -38,7 +38,7 @@ describe("ACTION_ROUTES", () => {
     expect(ACTION_ROUTES.map(({ name }) => name)).not.toContain("load");
   });
 
-  it("has no route for adding funds, repairing all units or supplying all units: the end of the turn before them, or a resignation, is followed by them, and no other action is followed by anything", () => {
+  it("has no route for adding funds, repairing all units or supplying all units: the end of the turn before them, or a resignation, is followed by them, and no other action by anything", () => {
     expect(ACTION_ROUTES.map(({ name }) => name)).not.toContain("add-funds");
     expect(ACTION_ROUTES.map(({ name }) => name)).not.toContain("repair-all");
     expect(ACTION_ROUTES.map(({ name }) => name)).not.toContain("supply-all");
@@ -96,26 +96,33 @@ describe("ACTION_ROUTES", () => {
       expect(routeOf("supply").buildInput(objects(), "supply", objectsOfUnit, [])).toEqual({ name: "supply", ...objectsOfUnit });
     });
 
-    it("build the funds, then the repair of all units, then the supply of all units, that follow the end of a turn, each on the game the end of the turn gives, by its own name", () => {
+    it("build the funds, then the repair of all units, then the supply of all units, that follow the end of a turn, each by its own name, on the game as it is saved, not as the result holds it", () => {
       const { chain } = routeOf("end-turn");
-      const ended = { ...game(), playerTurn: 1 };
-      const result = { name: "end-turn", game: ended, units: [] };
-      expect(chain!.map(({ buildInput }) => buildInput(result))).toEqual([
-        { name: "add-funds", game: ended },
-        { name: "repair-all", game: ended },
-        { name: "supply-all", game: ended },
+      const result = { name: "end-turn", game: { ...game(), playerTurn: 1 }, units: [] };
+      expect(chain!.map(({ buildInput }) => buildInput(objects(), result))).toEqual([
+        { name: "add-funds", game: game() },
+        { name: "repair-all", game: game() },
+        { name: "supply-all", game: game() },
       ]);
     });
 
-    it("build the funds, then the repair of all units, then the supply of all units, that follow a resignation, each on the game the end of the turn it gives", () => {
+    it("build the end of the turn, then the funds, then the repair of all units, then the supply of all units, that follow a resignation, each on the game as it is saved", () => {
       const { chain } = routeOf("resign");
-      const ended = { ...game(), playerTurn: 1 };
-      const result = { name: "resign", player: {}, units: [], outposts: [], endTurn: { name: "end-turn", game: ended, units: [] } };
-      expect(chain!.map(({ buildInput }) => buildInput(result))).toEqual([
-        { name: "add-funds", game: ended },
-        { name: "repair-all", game: ended },
-        { name: "supply-all", game: ended },
+      const result = { name: "resign", game: { ...game(), turn: 9 }, player: {}, units: [], outposts: [] };
+      expect(chain!.map(({ buildInput }) => buildInput(objects(), result))).toEqual([
+        { name: "end-turn", game: game() },
+        { name: "add-funds", game: game() },
+        { name: "repair-all", game: game() },
+        { name: "supply-all", game: game() },
       ]);
+    });
+
+    it("build nothing to follow the end of a turn or a resignation on a game that is not saved", () => {
+      const missing = { ...game(), identifier: { id: "nope" } };
+      const ended = { name: "end-turn", game: missing, units: [] };
+      const resigned = { name: "resign", game: missing, player: {}, units: [], outposts: [] };
+      expect(routeOf("end-turn").chain!.map(({ buildInput }) => buildInput(objects(), ended))).toEqual([undefined, undefined, undefined]);
+      expect(routeOf("resign").chain!.map(({ buildInput }) => buildInput(objects(), resigned))).toEqual([undefined, undefined, undefined, undefined]);
     });
 
     it("build a capture on the outpost under the unit, and none for a unit on static terrain", () => {

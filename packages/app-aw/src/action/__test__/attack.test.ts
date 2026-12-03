@@ -51,7 +51,7 @@ const definitions: Definition[] = [
   ),
 ];
 
-/** The attack objects that exist: id, attack definition, and ammo when full. "orphan" has no definition. */
+/** The attack objects that the attacker and the target each have: id, attack definition, and ammo when full. "orphan" has no definition. */
 const attackObjects: [id: string, definition: string, fullAmmo: number][] = [
   ["cannon", "tank1", 9],
   ["mg", "tank2", 99],
@@ -88,8 +88,8 @@ const loadouts: Record<string, string[]> = {
 const storeKey = (id: UnitReferenceId) => `${id.gameId}:${id.unitId}:${id.id}`;
 
 /**
- * A definition service and an object service, holding attack objects, `units`, `transports` and the `squares` of terrain and outposts, that remember
- * what they were asked for. Units can be saved too, but are only remembered: `savedUnits`.
+ * A definition service and an object service, holding the attack objects of the attacker and the target, `units`, `transports` and the `squares` of
+ * terrain and outposts, that remember what they were asked for. Units can be saved too, but are only remembered: `savedUnits`.
  */
 function createWorld(ammo: Record<string, number> = {}, units: UnitObject[] = [], transports: TransportObject[] = [], squares: (TerrainObject | OutpostObject)[] = []) {
   const known = new Map(definitions.map((definition) => [`${definition.definition.scope}:${definition.definition.name}`, definition]));
@@ -105,10 +105,12 @@ function createWorld(ammo: Record<string, number> = {}, units: UnitObject[] = []
   };
 
   const stored = new Map<string, AttackObject>(
-    attackObjects.map(([id, definition, fullAmmo]) => [
-      `g1:attacker:${id}`,
-      { identifier: { id, gameId: "g1", unitId: "attacker" }, definition: attackKey(definition), ammo: ammo[id] ?? fullAmmo },
-    ]),
+    ["attacker", "target"].flatMap((unitId) =>
+      attackObjects.map(([id, definition, fullAmmo]): [string, AttackObject] => [
+        `g1:${unitId}:${id}`,
+        { identifier: { id, gameId: "g1", unitId }, definition: attackKey(definition), ammo: ammo[id] ?? fullAmmo },
+      ]),
+    ),
   );
   const loaded: UnitReferenceId[] = [];
   const saved: AttackObject[] = [];
@@ -246,6 +248,11 @@ const attack = (from: UnitObject, to: UnitObject, gameId = "g1"): AttackActionIn
   unit: from,
   target: to,
 });
+
+/** The static terrain of the kind `name` at (`x`, 0) of the map `mapId`. */
+const terrainAt = (name: string, x = 1, mapId = "m1"): TerrainObject => ({ identifier: { id: `${name}-${x}`, mapId }, definition: key("terrain", name), position: { x, y: 0 } });
+/** The outpost of the kind `name` at (`x`, 0) of the game `gameId`. */
+const outpostAt = (name: string, x = 1, gameId = "g1"): OutpostObject => ({ identifier: { id: `${name}-${x}`, gameId }, definition: key("outpost", name), position: { x, y: 0 }, playerId: undefined, deployId: undefined });
 
 /** The saved units that are the target, leaving out the attacker. */
 const savedTargets = (savedUnits: UnitObject[]) => savedUnits.filter((unit) => unit.identifier.id === "target");
@@ -448,11 +455,6 @@ describe("AttackActionHandler", () => {
     });
 
     describe("damage", () => {
-      /** The static terrain of the kind `name` at (`x`, 0) of the map `mapId`. */
-      const terrainAt = (name: string, x = 1, mapId = "m1"): TerrainObject => ({ identifier: { id: `${name}-${x}`, mapId }, definition: key("terrain", name), position: { x, y: 0 } });
-      /** The outpost of the kind `name` at (`x`, 0) of the game `gameId`. */
-      const outpostAt = (name: string, x = 1, gameId = "g1"): OutpostObject => ({ identifier: { id: `${name}-${x}`, gameId }, definition: key("outpost", name), position: { x, y: 0 }, playerId: undefined, deployId: undefined });
-
       const damageOf = (world: ReturnType<typeof createWorld>, from: UnitObject, to: UnitObject) => world.handler.plan(attack(from, to))?.damage;
 
       it("is the whole damage of the attack from an attacker at full health, on a square of no defense", () => {
@@ -541,13 +543,13 @@ describe("AttackActionHandler", () => {
         const { handler, loaded, requested } = createWorld();
         handler.plan(attack(attacker("tank"), target("recon")));
         expect(loaded.map((id) => id.id)).toEqual(["cannon"]);
-        expect(requested).toEqual([attackKey("tank1")]);
+        expect(requested).toEqual([attackKey("tank1"), attackKey("tank1")]); // to choose the cannon, then to work out its damage
       });
 
-      it("looks up each attack object's definition through the definition service", () => {
+      it("looks up each attack object's definition through the definition service, then the definition of the attack it uses again", () => {
         const { handler, requested } = createWorld();
         handler.plan(attack(attacker("tank"), target("infantry")));
-        expect(requested).toEqual([attackKey("tank1"), attackKey("tank2")]);
+        expect(requested).toEqual([attackKey("tank1"), attackKey("tank2"), attackKey("tank2")]);
       });
 
       it("loads nothing when the units cannot fight at all", () => {
@@ -585,6 +587,8 @@ describe("AttackActionHandler", () => {
       ["the attack that reaches a close target", {}, () => attack(attacker("mixed"), target("infantry", { x: 1 }))],
       ["an entry that does 1 damage", {}, () => attack(attacker("pinprick"), target("infantry"))],
       ["a target with little health left", {}, () => attack(attacker("tank"), target("recon", { health: 30 }))],
+      ["a target that counterattacks", {}, () => attack(attacker("tank"), target("tank", { attack: loadouts.tank }))],
+      ["a counterattack that destroys the attacker", {}, () => attack(attacker("tank", { health: 10 }), target("tank", { attack: loadouts.tank }))],
     ])("gives the result that execute commits, for %s", (_name, ammo, build) => {
       const { handler } = createWorld(ammo);
       expect(handler.preview(handler.plan(build())!)).toEqual(createWorld(ammo).handler.execute(createWorld(ammo).handler.plan(build())!));
@@ -957,6 +961,132 @@ describe("AttackActionHandler", () => {
       const actionInput = build();
       expect(handler.plan(actionInput)).toBeUndefined();
       expect(calls).toEqual([]);
+    });
+  });
+
+  describe("counterattack", () => {
+    /** A tank next to the attacking tank, armed as a tank is: the cannon does 55 to the attacker, and the attacker's cannon does 55 to it. */
+    const enemyTank = (options: UnitOptions = {}) => target("tank", { attack: loadouts.tank, ...options });
+
+    it("is made by a target that survives a direct attack, with the first of its attacks that can damage the attacker, reaches it and has a round left", () => {
+      const { handler } = createWorld();
+      expect(handler.plan(attack(attacker("tank"), enemyTank()))).toMatchObject({
+        damage: 55,
+        counterAttack: { identifier: { id: "cannon", gameId: "g1", unitId: "target" }, ammo: 9 },
+        counterDamage: 24, // the cannon's 55, scaled by the 45 health the target has left
+      });
+    });
+
+    it("is not made by a target that has no attack that can damage the attacker", () => {
+      const { handler } = createWorld();
+      expect(handler.plan(attack(attacker("tank"), target("recon")))).toMatchObject({ counterAttack: undefined, counterDamage: 0 });
+      expect(handler.plan(attack(attacker("infantry"), target("infantry", { attack: ["cannon"] })))).toMatchObject({ counterAttack: undefined, counterDamage: 0 });
+    });
+
+    it("is less a tenth for each star of defense of the square under the attacker, scaled by the attacker's health", () => {
+      const { handler } = createWorld({}, [], [], [terrainAt("woods", 0)]);
+      expect(handler.plan(attack(attacker("tank"), enemyTank()))).toMatchObject({ damage: 55, counterDamage: 19 });
+      expect(createWorld({}, [], [], [outpostAt("city", 0)]).handler.plan(attack(attacker("tank", { health: 50 }), enemyTank()))).toMatchObject({ damage: 27, counterDamage: 34 });
+    });
+
+    it("skips an attack of the target that cannot damage the attacker, and uses the next", () => {
+      const { handler } = createWorld();
+      expect(handler.plan(attack(attacker("infantry"), target("infantry", { attack: loadouts.tank })))).toMatchObject({
+        damage: 55,
+        counterAttack: { identifier: { id: "mg", unitId: "target" } },
+        counterDamage: 33, // the machine gun's 75, scaled by the 45 health the target has left
+      });
+    });
+
+    it("skips an attack of the target that has no round left, and uses the next", () => {
+      const { handler } = createWorld({ cannon: 0 });
+      expect(handler.plan(attack(attacker("recon", { attack: loadouts.tank }), target("recon", { attack: loadouts.tank })))).toMatchObject({
+        attack: { identifier: { id: "mg", unitId: "attacker" } },
+        damage: 40,
+        counterAttack: { identifier: { id: "mg", unitId: "target" } },
+        counterDamage: 24, // the machine gun's 40, scaled by the 60 health the target has left
+      });
+    });
+
+    it("is not made with an attack that has no round left", () => {
+      const { handler } = createWorld({ mg: 0 });
+      expect(handler.plan(attack(attacker("infantry"), target("infantry", { attack: ["mg"] })))).toMatchObject({ damage: 55, counterAttack: undefined, counterDamage: 0 });
+    });
+
+    it("is not made with an attack that cannot reach the attacker, such as an indirect attack next to it", () => {
+      const { handler } = createWorld();
+      expect(handler.plan(attack(attacker("infantry"), target("infantry", { attack: ["gun"] })))).toMatchObject({ damage: 55, counterAttack: undefined, counterDamage: 0 });
+    });
+
+    it("is not made against an indirect attack, which reaches beyond 1, even by a target whose attack reaches the attacker", () => {
+      const { handler } = createWorld();
+      const plan = handler.plan(attack(attacker("tank", { attack: ["gun"] }), target("tank", { attack: ["gun"], x: 2 })));
+      expect(plan).toMatchObject({ attack: { identifier: { id: "gun" } }, damage: 70, counterAttack: undefined, counterDamage: 0 });
+    });
+
+    it("is not made by a target the attack destroys, whose attacks are not even loaded", () => {
+      const { handler, loaded } = createWorld();
+      expect(handler.plan(attack(attacker("tank"), enemyTank({ health: 55 })))).toMatchObject({ damage: 55, counterAttack: undefined, counterDamage: 0 });
+      expect(loaded.map(({ unitId, id }) => `${unitId}:${id}`)).toEqual(["attacker:cannon"]);
+    });
+
+    it("is not made with an attack past one of the target that does not exist", () => {
+      const { handler } = createWorld();
+      expect(handler.plan(attack(attacker("infantry"), target("infantry", { attack: ["nope", "mg"] })))).toMatchObject({ damage: 55, counterAttack: undefined, counterDamage: 0 });
+    });
+
+    it("is made whether or not the target has moved or acted", () => {
+      const { handler } = createWorld();
+      expect(handler.plan(attack(attacker("tank"), { ...enemyTank(), moved: true, acted: true }))).toMatchObject({ counterAttack: { identifier: { id: "cannon" } }, counterDamage: 24 });
+    });
+
+    it("can do no damage, from a target with too little health left, and is still made", () => {
+      const world = createWorld();
+      const result = world.handler.execute(world.handler.plan(attack(attacker("tank"), enemyTank({ health: 56 })))!);
+      expect(result).toMatchObject({ unit: { health: 100 }, target: { health: 1 }, counterAttack: { identifier: { id: "cannon" }, ammo: 8 } });
+    });
+
+    it("is previewed: the attacker with the damage taken, and the attack of the target with a round spent, saving nothing", () => {
+      const { handler, saves } = createWorld();
+      expect(handler.preview(handler.plan(attack(attacker("tank"), enemyTank()))!)).toMatchObject({
+        unit: { identifier: { id: "attacker" }, acted: true, health: 76 },
+        target: { identifier: { id: "target" }, health: 45 },
+        attack: { identifier: { id: "cannon", unitId: "attacker" }, ammo: 8 },
+        counterAttack: { identifier: { id: "cannon", unitId: "target" }, ammo: 8 },
+      });
+      expect(saves).toEqual([]);
+    });
+
+    it("saves the attack and the attacker, then the attack of the target with a round spent, then the target", () => {
+      const { handler, calls, saved, savedUnits, stored } = createWorld();
+      handler.execute(handler.plan(attack(attacker("tank"), enemyTank()))!);
+      expect(calls).toEqual(["save attack", "save unit", "save attack", "save unit"]);
+      expect(saved.map(({ identifier, ammo }) => [identifier.unitId, identifier.id, ammo])).toEqual([["attacker", "cannon", 8], ["target", "cannon", 8]]);
+      expect(savedUnits.map(({ identifier, health }) => [identifier.id, health])).toEqual([["attacker", 76], ["target", 45]]);
+      expect(stored.get("g1:target:cannon")?.ammo).toBe(8);
+    });
+
+    describe("an attacker the counterattack takes to zero health or below", () => {
+      it("is deleted, with its move and its attacks, instead of being saved with the round it spent", () => {
+        const { handler, calls, deletedUnits, deletedAttacks, saved, savedUnits } = createWorld();
+        const result = handler.execute(handler.plan(attack(attacker("tank", { health: 10 }), enemyTank()))!);
+        expect(result).toMatchObject({ unit: { health: -42 }, target: { health: 95 } }); // the attack does 5, and the counterattack 52
+        expect(calls).toEqual(["delete unit", "delete move", "delete attack", "delete attack", "save attack", "save unit"]);
+        expect(deletedUnits).toEqual([{ id: "attacker", gameId: "g1" }]);
+        expect(deletedAttacks).toEqual([
+          { id: "cannon", gameId: "g1", unitId: "attacker" },
+          { id: "mg", gameId: "g1", unitId: "attacker" },
+        ]);
+        expect(saved.map(({ identifier }) => identifier.unitId)).toEqual(["target"]);
+        expect(savedUnits.map(({ identifier }) => identifier.id)).toEqual(["target"]);
+      });
+
+      it("takes the units its transport holds with it", () => {
+        const { handler, deletedUnits, deletedTransports } = createWorld({}, [unit("rider", "infantry", { playerId: "p1" })], [transportOf("attacker", ["rider"])]);
+        handler.execute(handler.plan(attack(attacker("tank", { health: 10, transportId: "transport-1" }), enemyTank()))!);
+        expect(deletedUnits.map(({ id }) => id)).toEqual(["attacker", "rider"]);
+        expect(deletedTransports.map(({ unitId }) => unitId)).toEqual(["attacker"]);
+      });
     });
   });
 });

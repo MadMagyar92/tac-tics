@@ -116,7 +116,7 @@ export function actionRouter<I extends ObjectInput, J extends ActionInput & I, P
 
   function executeChain(chain: ActionRouteChain<R>[], result: R): ActionResult[] {
     return chain.flatMap((link) => {
-      const input = link.buildInput(result);
+      const input = link.buildInput(objectService, result);
       const plan = input && actionService.plan<ActionInput, ActionPlan>(input);
       return plan ? [actionService.execute<ActionPlan, ActionResult>(plan)] : [];
     });

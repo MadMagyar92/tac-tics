@@ -11,10 +11,13 @@ export type AttackActionPlan = ActionPlan & {
   target: UnitObject;
   attack: AttackObject;
   damage: number;
+  counterAttack: AttackObject | undefined;
+  counterDamage: number;
 };
 
 export type AttackActionResult = ActionResult & {
   unit: UnitObject;
   target: UnitObject;
   attack: AttackObject;
+  counterAttack: AttackObject | undefined;
 };

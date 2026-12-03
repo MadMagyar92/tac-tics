@@ -40,6 +40,13 @@ export type ActionRoute<I extends ObjectInput, J extends ActionInput & I, R exte
   chain?: ActionRouteChain<R>[];
 };
 
+/**
+ * Describes an action carried out after another, on a POST, with the input it builds from the result of the other. It is skipped when its
+ * input cannot be built or it cannot be carried out.
+ *
+ * Every action of a chain is given the result of the action the chain follows, not of the action of the chain before it, so what the actions
+ * before it changed is read from the object service, which holds every change they saved.
+ */
 export interface ActionRouteChain<R extends ActionResult> {
-  buildInput(result: R): ActionInput | undefined;
+  buildInput(objectService: ObjectService, result: R): ActionInput | undefined;
 };

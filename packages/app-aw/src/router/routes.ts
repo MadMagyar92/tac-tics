@@ -2,6 +2,7 @@ import type {
   ActionInput,
   ActionResult,
   ActionRoute,
+  ActionRouteChain,
   ActionRouteValue,
   ActionRouteValueEntry,
   DefinitionKey,
@@ -80,7 +81,8 @@ export const OBJECT_ROUTES: ObjectRoute[] = [
 /**
  * The routes of every action, each linked to the route of the objects it acts on, with the arguments it reads from the sections of its path.
  * New maps are server actions, new games act on a map, ending the turn and resigning on a game, deploying on an outpost, and attacking, capturing, moving, transporting (unloading) and supplying on a unit.
- * The end of a turn, and a resignation, which ends the turn of the player who resigns, is followed by the funds of the next player, then by the repair of all their units, then by the supply of all their units, each on the game the end of the turn gives.
+ * The end of a turn is followed by the funds of the next player, then by the repair of all their units, then by the supply of all their units, and a resignation by the end of the turn of the player who resigns, then by the same three.
+ * Each action that follows another is carried out on the game as it is saved once the actions before it are carried out.
  */
 export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[] = [
   defineAction<ObjectInput, NewMapActionInput, NewMapActionResult>({
@@ -116,22 +118,14 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
     scope: AppScope.Game,
     arguments: [],
     buildInput: (_objectService, name, input) => ({ name, ...input }),
-    chain: [
-      { buildInput: ({ game }) => ({ name: ADD_FUNDS_ACTION, game }) },
-      { buildInput: ({ game }) => ({ name: REPAIR_ALL_ACTION, game }) },
-      { buildInput: ({ game }) => ({ name: SUPPLY_ALL_ACTION, game }) },
-    ],
+    chain: [getChainFromName(ADD_FUNDS_ACTION), getChainFromName(REPAIR_ALL_ACTION), getChainFromName(SUPPLY_ALL_ACTION)],
   }),
   defineAction<GameObjectInput, ResignActionInput, ResignActionResult>({
     name: RESIGN_ACTION,
     scope: AppScope.Game,
     arguments: [],
     buildInput: (_objectService, name, input) => ({ name, ...input }),
-    chain: [
-      { buildInput: ({ endTurn }) => ({ name: ADD_FUNDS_ACTION, game: endTurn.game }) },
-      { buildInput: ({ endTurn }) => ({ name: REPAIR_ALL_ACTION, game: endTurn.game }) },
-      { buildInput: ({ endTurn }) => ({ name: SUPPLY_ALL_ACTION, game: endTurn.game }) },
-    ],
+    chain: [getChainFromName(END_TURN_ACTION), getChainFromName(ADD_FUNDS_ACTION), getChainFromName(REPAIR_ALL_ACTION), getChainFromName(SUPPLY_ALL_ACTION)],
   }),
   defineAction<OutpostObjectInput, DeployActionInput, DeployActionResult>({
     name: DEPLOY_ACTION,
@@ -224,6 +218,15 @@ function defineAction<I extends ObjectInput, J extends ActionInput & I, R extend
 
 function getValueFromKey<O extends ActionRouteValue>(values: ActionRouteValueEntry<any>[], key: string): O {
   return values.find((value) => value.key === key)!.value;
+}
+
+function getChainFromName(name: string): ActionRouteChain<ActionResult & GameObjectInput> {
+  return {
+    buildInput: (objectService, { game }) => {
+      const saved = objectService.load<GameObject>(AppScope.Game, game.identifier);
+      return saved && { name, game: saved };
+    },
+  };
 }
 
 function loadUnitFromGame(objectService: ObjectService, gameId: string, id: string): UnitObject | undefined {

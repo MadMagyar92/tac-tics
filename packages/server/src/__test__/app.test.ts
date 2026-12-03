@@ -393,6 +393,24 @@ describe("createApp with units to attack", () => {
     expect(await healthOf(app, "far-recon")).toBe(100);
   });
 
+  it("takes the damage of the counterattack of a target that survives off the attacker, and spends a round of the target's weapon", async () => {
+    const { directory, appConfig } = copyConfig();
+    addObjects(directory, "unit", [{ ...unit("enemy-tank", "tank", 4, 2), attackIds: ["attack-3", "attack-4"] }]);
+    addObjects(directory, "attack", [
+      { identifier: { id: "attack-3", gameId: "game-1", unitId: "enemy-tank" }, definition: { scope: "attack", name: "tank1" }, ammo: 9 },
+      { identifier: { id: "attack-4", gameId: "game-1", unitId: "enemy-tank" }, definition: { scope: "attack", name: "tank2" }, ammo: 99 },
+    ]);
+    const app = createApp({ appConfigPath: appConfig });
+
+    const res = await request(app).post(attackPath("enemy-tank"));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ unit: { health: 81 }, target: { health: 45 }, counterAttack: { identifier: { id: "attack-3", unitId: "enemy-tank" }, ammo: 8 } }); // each cannon does 55; the counterattack is scaled by the 45 health left, less a fifth for the woods under the tank
+    expect(await healthOf(app, "unit-1")).toBe(81);
+    expect(await healthOf(app, "enemy-tank")).toBe(45);
+    expect((await request(app).get("/game/game-1/unit/enemy-tank/attack/attack-3")).body.ammo).toBe(8);
+  });
+
   it("refuses an attack only a weapon with no ammo left could make", async () => {
     const { directory, appConfig } = copyConfig();
     addObjects(directory, "unit", [unit("enemy-lander", "lander", 2, 2), unit("enemy-recon", "recon", 4, 2)]);
@@ -537,10 +555,11 @@ describe("createApp with a unit on a city", () => {
   it("resigns the player who has the turn: they leave the game with their units, their outposts are left to no player, and the next player starts their turn", async () => {
     const app = start();
 
-    expect((await request(app).get("/game/game-1/action/resign")).body).toMatchObject({ name: "resign", player: { identifier: { id: "player-1" } }, endTurn: { game: { turn: 0, playerTurn: 1 } } });
+    expect((await request(app).get("/game/game-1/action/resign")).body).toMatchObject({ name: "resign", game: { turn: 0, playerTurn: 0 }, player: { identifier: { id: "player-1" } } });
     expect((await request(app).get("/game/game-1/player/player-1")).status).toBe(200);
     expect((await request(app).post("/game/game-1/action/resign")).body).toMatchObject([
-      { name: "resign", player: { identifier: { id: "player-1" } }, units: [{ identifier: { id: "unit-1" } }, { identifier: { id: "infantry-1" } }], endTurn: { game: { turn: 0, playerTurn: 1 } } },
+      { name: "resign", game: { turn: 0, playerTurn: 0 }, player: { identifier: { id: "player-1" } }, units: [{ identifier: { id: "unit-1" } }, { identifier: { id: "infantry-1" } }] },
+      { name: "end-turn", game: { turn: 0, playerTurn: 1 } },
       { name: "add-funds", player: { identifier: { id: "player-2" }, funds: 5000 } },
       { name: "repair-all", player: { identifier: { id: "player-2" } } },
       { name: "supply-all", moves: [], attacks: [] },

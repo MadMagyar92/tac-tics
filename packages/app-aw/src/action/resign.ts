@@ -14,23 +14,20 @@ import {
   type UnitObject,
 } from "@tac-tics/api-aw";
 import { BaseActionHandler } from "@tac-tics/app";
-import { END_TURN_ACTION, EndTurnActionHandler } from "./end-turn";
 
 export const RESIGN_ACTION = "resign";
 
 /**
  * Resigns the player whose order the game has the turn of, who leaves the game: their units go, along with the move, the attacks, the capture, the supply
- * and the transport of each, their outposts are left to no player, and the turn passes to the next player, as the end of the turn would pass it.
+ * and the transport of each, and their outposts are left to no player. A game in which no player has the order of the turn has no one to resign, and the
+ * last player of a game cannot resign, since no one would be left to take the turn.
  *
- * Like the end of a turn, it is followed by the funds, the repair of all units and the supply of all units of the next player. A game in which no player
- * has the order of the turn has no one to resign, and the last player of a game cannot resign, since no one would be left to take the turn.
+ * Resigning does not pass the turn: the end of the turn does, and is carried out right after it, followed as always by the funds, the repair of all units
+ * and the supply of all units of the next player.
  */
 export class ResignActionHandler extends BaseActionHandler<ResignActionInput, ResignActionPlan, ResignActionResult> {
-  private readonly endTurnHandler: EndTurnActionHandler;
-
   constructor(private objectService: ObjectService) {
     super(RESIGN_ACTION);
-    this.endTurnHandler = new EndTurnActionHandler(objectService);
   }
 
   plan(input: ResignActionInput): ResignActionPlan | undefined {
@@ -41,27 +38,22 @@ export class ResignActionHandler extends BaseActionHandler<ResignActionInput, Re
       return undefined;
     }
 
-    const endTurn = this.endTurnHandler.plan({ name: END_TURN_ACTION, game });
-    if (!endTurn) {
-      return undefined;
-    }
-
     const units = [...this.objectService.loadAllFromGame<UnitObject>(AppScope.Unit, game.identifier.id).values()].filter(({ playerId }) => playerId === player.identifier.id);
     const outposts = [...this.objectService.loadAllFromGame<OutpostObject>(AppScope.Outpost, game.identifier.id).values()].filter(({ playerId }) => playerId === player.identifier.id);
-    return { name: RESIGN_ACTION, player, units, outposts, endTurn };
+    return { name: RESIGN_ACTION, game, player, units, outposts };
   }
 
-  preview({ player, units, outposts, endTurn }: ResignActionPlan): ResignActionResult {
+  preview({ game, player, units, outposts }: ResignActionPlan): ResignActionResult {
     return {
       name: RESIGN_ACTION,
+      game,
       player,
       units,
       outposts: outposts.map((outpost) => ({ ...outpost, playerId: undefined })),
-      endTurn: this.endTurnHandler.preview(endTurn),
     };
   }
 
-  commit({ player, units, outposts, endTurn }: ResignActionResult): boolean {
+  commit({ player, units, outposts }: ResignActionResult): boolean {
     for (const unit of units) {
       this.deleteUnit(unit);
     }
@@ -69,7 +61,7 @@ export class ResignActionHandler extends BaseActionHandler<ResignActionInput, Re
       this.objectService.save<OutpostObject>(AppScope.Outpost, outpost);
     }
     this.objectService.delete<PlayerObject>(AppScope.Player, player.identifier);
-    return this.endTurnHandler.commit(endTurn);
+    return true;
   }
 
   private deleteUnit(unit: UnitObject): void {

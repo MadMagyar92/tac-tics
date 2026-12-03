@@ -252,7 +252,7 @@ describe("actionRouter", () => {
   describe("an action with a chain", () => {
     /** An action of a chain, of the name of the route `follower`, whose input holds the result of `act`, unless `builds` is false. */
     const chainOf = (follower: ReturnType<typeof createRoute>, builds = true): ActionRouteChain<ActionResult> => ({
-      buildInput: (result) => (builds ? { name: follower.route.name, after: result } : undefined),
+      buildInput: (_objectService, result) => (builds ? { name: follower.route.name, after: result } : undefined),
     });
 
     const plan = { name: act, game, values: fastA, planned: true };

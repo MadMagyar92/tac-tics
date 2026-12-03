@@ -26,7 +26,7 @@ Names in this repo differ from the game's in a few places: an **outpost** is a p
 
 ## Fixes to rules already in place
 
-- [ ] Counterattacks: a target that survives a direct attack, and has a weapon that can damage the attacker, fires back.
+- [x] Counterattacks: a target that survives a direct attack, and has a weapon that can damage the attacker, fires back.
 - [ ] ~~Damage uses shown health (rounded up to tens) for the attacker's strength and the target's terrain defense, not exact health.~~ Not wanted: this is a balanced, competitive implementation, so damage and health stay exact percents. The UI can show health its own way.
 - [ ] ~~Luck: each attack adds a random 0–9% to its damage.~~ Not wanted, for the same reason.
 - [ ] Air units get no defense from the terrain under them.
