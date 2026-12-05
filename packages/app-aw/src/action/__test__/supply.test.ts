@@ -11,6 +11,7 @@ import type {
   AttackObject,
   GameObject,
   MoveObject,
+  PlayerObject,
   SupplyActionInput,
   SupplyDefinition,
   SupplyObject,
@@ -47,10 +48,16 @@ const definitions: Definition[] = [
 
 const storeKey = ({ id, gameId, unitId }: UnitReferenceId) => `${gameId}:${unitId}:${id}`;
 
+/** The players of the game: p1, whose turn it is, and p2. */
+const players: PlayerObject[] = [
+  { identifier: { id: "p1", gameId: "g1" }, definition: key("player", "orange-star"), order: 0, funds: 0 },
+  { identifier: { id: "p2", gameId: "g1" }, definition: key("player", "blue-moon"), order: 1, funds: 0 },
+];
+
 type World = { units?: UnitObject[]; transports?: TransportObject[]; supplies?: SupplyObject[]; moves?: MoveObject[]; attacks?: AttackObject[] };
 
 /**
- * A supply handler on a definition service that knows `definitions`, and an object service that holds `units`, `transports`, `supplies`, `moves`
+ * A supply handler on a definition service that knows `definitions`, and an object service that holds the `players`, `units`, `transports`, `supplies`, `moves`
  * and `attacks`, by default the supply "supply-1" of the APC "apc", and a move of 10 fuel and a rifle of 2 ammo for every unit. It remembers every save, in order.
  */
 function createWorld({ units = [], transports = [], supplies = [supplyOf("apc")], moves = units.map(({ identifier }) => moveOf(identifier.id)), attacks = units.map(({ identifier }) => attackOf(identifier.id)) }: World = {}) {
@@ -75,7 +82,7 @@ function createWorld({ units = [], transports = [], supplies = [supplyOf("apc")]
   const objectService: ObjectService = {
     loadAll: () => unexpected("loadAll"),
     loadAllFromGame<O extends BaseObject<Id>>(scope: string, gameId: string) {
-      const objects: BaseObject<Id>[] = scope === "unit" ? units : scope === "transport" ? transports : unexpected(`loadAllFromGame in the scope "${scope}"`);
+      const objects: BaseObject<Id>[] = scope === "unit" ? units : scope === "transport" ? transports : scope === "player" ? players : unexpected(`loadAllFromGame in the scope "${scope}"`);
       return new Map(objects.filter(({ identifier }) => "gameId" in identifier && identifier.gameId === gameId).map((object) => [object.identifier, object])) as unknown as Map<O["identifier"], O>;
     },
     load<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]) {
@@ -188,6 +195,11 @@ describe("SupplyActionHandler", () => {
       expect(handler.plan(supply({ ...apc(), moved: true }))).toBeDefined();
     });
 
+    it("supplies from where the unit is given, before a move there is saved, and not itself on the square it is saved on", () => {
+      const world = createWorld({ units: [apc(), unitAt("u1", 7, 5), unitAt("u2", 4, 5)] });
+      expect(targetsOf(world, { ...apc(), position: { x: 6, y: 5 } })).toEqual(["u1"]);
+    });
+
     it("skips the move or the attack of a unit that is not held, and supplies the rest", () => {
       const units = [apc(), unitAt("u1", 6, 5), unitAt("u2", 4, 5)];
       const plan = createWorld({ units, moves: [moveOf("u2")], attacks: [attackOf("u1")] }).handler.plan(supply(apc()));
@@ -205,9 +217,14 @@ describe("SupplyActionHandler", () => {
       })],
       ["the unit is not in the game", () => ({ world: createWorld({ units: [apc("g2"), unitAt("u1", 6, 5)] }), unit: apc("g2") })],
       ["the unit has acted", () => ({ world: createWorld({ units: [apc(), unitAt("u1", 6, 5)] }), unit: { ...apc(), acted: true } })],
+      ["the unit's player is not in the game", () => ({ world: createWorld({ units: [apc(), unitAt("u1", 6, 5, "p3")] }), unit: { ...apc(), playerId: "p3" } })],
     ])("is refused when %s", (_reason, build) => {
       const { world, unit } = build();
       expect(world.handler.plan(supply(unit))).toBeUndefined();
+    });
+
+    it("is refused when it is not the turn of the unit's player", () => {
+      expect(createWorld({ units: [apc(), unitAt("u1", 6, 5)] }).handler.plan({ ...supply(apc()), game: { ...game(), playerTurn: 1 } })).toBeUndefined();
     });
 
     it("saves nothing", () => {

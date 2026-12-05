@@ -9,6 +9,7 @@ import type {
   ActionRoute,
   ActionRouteArgument,
   ActionRouteChain,
+  ActionRouteMove,
   ActionRouteValueEntry,
   ActionService,
   BaseObject,
@@ -43,18 +44,23 @@ const targetValueOf = (key: string, id: string): ActionRouteValueEntry<BaseObjec
 /** The values of the path `/fast/a`: the definition of the mode fast and the target a. */
 const fastA: ActionRouteValueEntry<any>[] = [{ key: "mode", value: { scope: "mode", name: "fast" } }, targetValueOf("target", "a")];
 
-type Options = { name?: string; args?: ActionRouteArgument<GameObjectInput, any>[]; accepts?: (input: any) => boolean; builds?: (values: ActionRouteValueEntry<any>[]) => boolean };
+type Options = {
+  name?: string;
+  args?: ActionRouteArgument<GameObjectInput, any>[];
+  accepts?: (input: any) => boolean;
+  builds?: (values: ActionRouteValueEntry<any>[]) => boolean;
+  committed?: ActionResult[];
+};
 
 /**
  * The route of the action `name`, `act` by default, on a game, with the arguments `args`, and the handler of the action, which plans the
  * inputs `accepts` says, as the input with `planned`, and previews a plan as the result `{ name, previewed: plan }`.
  * Its input is the input of its route with the values, in order, unless `builds` says it cannot be built. It remembers every input planned,
- * every plan previewed and every result committed.
+ * every plan previewed and every result committed, in `committed` when it is given, so that routes can share it.
  */
-function createRoute({ name = act, args = [textOf("mode"), targetOf("target")], accepts = () => true, builds = () => true }: Options = {}) {
+function createRoute({ name = act, args = [textOf("mode"), targetOf("target")], accepts = () => true, builds = () => true, committed = [] }: Options = {}) {
   const planned: ActionInput[] = [];
   const previewed: ActionPlan[] = [];
-  const committed: ActionResult[] = [];
   const handler: ActionHandler<ActionInput & GameObjectInput, ActionPlan, ActionResult> = {
     accept: (other) => other === name,
     plan(input) {
@@ -319,6 +325,94 @@ describe("actionRouter", () => {
     });
   });
 
+  describe("an action with a move", () => {
+    /**
+     * The move of the route `mover`, whose input holds the values of the action, unless `builds` is false, and which gives the action its game
+     * with the result of the move as `moved`, unless `gives` is false.
+     */
+    const moveOf = (mover: ReturnType<typeof createRoute>, builds = true, gives = true): ActionRouteMove<GameObjectInput, ActionResult> => ({
+      buildInput: (_objectService, input, values) => (builds ? { name: mover.route.name, ...input, values } : undefined),
+      buildObjectInput: (input, moved) => (gives ? { ...input, game: { ...input.game, moved } as BaseObject<Id> } : undefined),
+    });
+
+    const moveResult = { name: "move", previewed: { name: "move", game, values: fastA, planned: true } };
+    const plan = { name: act, game: { ...game, moved: moveResult }, values: fastA, planned: true };
+    const result = { name: act, previewed: plan };
+
+    it("previews the move on a GET, then the action on the objects the preview of the move gives it, gives both results, and commits nothing", async () => {
+      const committed: ActionResult[] = [];
+      const move = createRoute({ name: "move", committed });
+      const { route, handler, planned } = createRoute({ committed });
+
+      const res = await request(createApp({ ...route, move: moveOf(move) }, handler, move.handler)).get("/game/g1/act/fast/a");
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ move: moveResult, action: result });
+      expect(planned).toEqual([{ name: act, game: { ...game, moved: moveResult }, values: fastA }]);
+      expect(committed).toEqual([]);
+    });
+
+    it("carries out the move on a POST, then the action, both planned before either is carried out, and gives both results", async () => {
+      const committed: ActionResult[] = [];
+      const move = createRoute({ name: "move", committed });
+      const { route, handler } = createRoute({ committed, accepts: () => committed.length === 0 });
+
+      const res = await request(createApp({ ...route, move: moveOf(move) }, handler, move.handler)).post("/game/g1/act/fast/a");
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ move: moveResult, action: result });
+      expect(committed).toEqual([moveResult, result]);
+    });
+
+    it.each(["get", "post"] as const)("skips the move on a %s when its input cannot be built, and carries the action out on the objects of its route alone", async (method) => {
+      const move = createRoute({ name: "move" });
+      const { route, handler } = createRoute();
+
+      const res = await request(createApp({ ...route, move: moveOf(move, false) }, handler, move.handler))[method]("/game/g1/act/fast/a");
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ action: { name: act, previewed: { name: act, game, values: fastA, planned: true } } });
+      expect(move.planned).toEqual([]);
+    });
+
+    it.each([
+      ["the move cannot be planned", false, true, true],
+      ["the move gives the action no objects", true, false, true],
+      ["the action cannot be planned after the move", true, true, false],
+    ])("carries nothing out when %s: a GET is a 404, and a POST a 409", async (_why, moves, gives, acts) => {
+      const committed: ActionResult[] = [];
+      const move = createRoute({ name: "move", committed, accepts: () => moves });
+      const { route, handler, planned } = createRoute({ committed, accepts: () => acts });
+      const app = createApp({ ...route, move: moveOf(move, true, gives) }, handler, move.handler);
+
+      expect((await request(app).get("/game/g1/act/fast/a")).status).toBe(404);
+      expect((await request(app).post("/game/g1/act/fast/a")).status).toBe(409);
+      expect(planned).toHaveLength(moves && gives ? 2 : 0);
+      expect(committed).toEqual([]);
+    });
+
+    it("lists each candidate with its own move, both results together", async () => {
+      const move = createRoute({ name: "move" });
+      const { route, handler } = createRoute();
+
+      const res = await request(createApp({ ...route, move: moveOf(move) }, handler, move.handler)).get("/game/g1/act/fast");
+
+      const idsOf = ({ previewed }: any) => previewed.values[1].value.identifier.id;
+      expect(res.body.map(({ move, action }: any) => [idsOf(move), idsOf(action)])).toEqual([["a", "a"], ["b", "b"], ["c", "c"]]);
+    });
+
+    it("follows both with the chain of the action, built from the result of the action, not of the move", async () => {
+      const move = createRoute({ name: "move" });
+      const { route, handler } = createRoute();
+      const second = createRoute({ name: "second" });
+      const chain: ActionRouteChain<ActionResult> = { buildInput: (_objectService, after) => ({ name: second.route.name, after }) };
+
+      const res = await request(createApp({ ...route, move: moveOf(move), chain: [chain] }, handler, move.handler, second.handler)).post("/game/g1/act/fast/a");
+
+      expect(res.body).toEqual([{ move: moveResult, action: result }, { name: "second", previewed: { name: "second", after: result, planned: true } }]);
+    });
+  });
+
   describe("the values of the arguments", () => {
     it.each(["get", "post"] as const)("are resolved before anything is planned: on a %s, a value that resolves to nothing is a 404", async (method) => {
       const { route, handler, planned } = createRoute();
@@ -361,6 +455,48 @@ describe("actionRouter", () => {
       it("are a 404 when any of them resolves to nothing", async () => {
         const { route, handler, planned } = many();
         expect((await request(createApp(route, handler)).get("/game/g1/act/fast/a/z/b")).body).toEqual({ error: "z not found" });
+        expect(planned).toEqual([]);
+      });
+    });
+
+    describe("of an optional argument", () => {
+      const optional = () => createRoute({ args: [targetOf("target"), { ...targetOf("path"), many: true, optional: true }] });
+      /** The one value of the key `path` of the targets `ids` of `known`, in order. */
+      const pathValueOf = (...ids: string[]): ActionRouteValueEntry<BaseObject<Id>[]> => ({ key: "path", value: ids.map((id) => known.get(id)!) });
+
+      it.each(["get", "post"] as const)("are an empty list when it is left off the end of the path: a %s carries the action out with it", async (method) => {
+        const { route, handler } = optional();
+        const res = await request(createApp(route, handler))[method]("/game/g1/act/a");
+        expect(res.status).toBe(200);
+        expect(res.body.previewed.values).toEqual([targetValueOf("target", "a"), pathValueOf()]);
+      });
+
+      it("are every section left of the path, as for any argument of many values", async () => {
+        const { route, handler } = optional();
+        expect((await request(createApp(route, handler)).post("/game/g1/act/a/c/b")).body.previewed.values).toEqual([targetValueOf("target", "a"), pathValueOf("c", "b")]);
+      });
+
+      it("are an empty list in each plan listed: only the candidates of the arguments before it are listed", async () => {
+        const { route, handler } = optional();
+        const res = await request(createApp(route, handler)).get("/game/g1/act");
+        expect(res.body.map(({ previewed }: any) => previewed.values)).toEqual(["a", "b", "c"].map((id) => [targetValueOf("target", id), pathValueOf()]));
+      });
+
+      it("are an empty list for each optional argument left off along with it", async () => {
+        const { route, handler } = createRoute({ args: [{ ...targetOf("path"), many: true, optional: true }, { ...targetOf("other"), many: true, optional: true }] });
+        expect((await request(createApp(route, handler)).post("/game/g1/act")).body.previewed.values).toEqual([pathValueOf(), { key: "other", value: [] }]);
+      });
+
+      it("do not let a POST leave off an argument before it that is not optional", async () => {
+        const { route, handler, planned } = optional();
+        const res = await request(createApp(route, handler)).post("/game/g1/act");
+        expect(res.status).toBe(400);
+        expect(planned).toEqual([]);
+      });
+
+      it("cannot be left off before an argument that is not optional", async () => {
+        const { route, handler, planned } = createRoute({ args: [{ ...targetOf("path"), many: true, optional: true }, textOf("mode")] });
+        expect((await request(createApp(route, handler)).post("/game/g1/act")).status).toBe(400);
         expect(planned).toEqual([]);
       });
     });

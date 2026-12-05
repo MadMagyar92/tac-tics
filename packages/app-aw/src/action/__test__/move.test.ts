@@ -15,7 +15,6 @@ import type {
   MoveObject,
   OutpostObject,
   TerrainObject,
-  TransportDefinition,
   TransportObject,
   UnitDefinition,
   UnitObject,
@@ -48,25 +47,12 @@ const infantry: UnitDefinition = {
   supply: undefined,
 };
 
-/** A transporter of the kind `name`, which names the transport definition of its own name. */
-const transporterDefinition = (name: string): UnitDefinition => ({ ...infantry, definition: key("unit", name), transport: key("transport", name) });
-
-const transportDefinition = (name: string, maxUnits: number, allowed: string[]): TransportDefinition => ({
-  definition: key("transport", name),
-  maxUnits,
-  allowed: allowed.map((unit) => ({ unit: key("unit", unit) })),
-});
-
 const definitions: Definition[] = [
   moveDefinition("foot", { plain: 1, woods: 2, mountain: 3 }, { city: 1 }),
   moveDefinition("tread", { plain: 1, woods: 3 }),
   moveDefinition("free", { plain: 0 }),
   moveDefinition("refund", { plain: -1 }),
   infantry,
-  transporterDefinition("apc"),
-  transporterDefinition("lander"),
-  transportDefinition("apc", 1, ["infantry"]),
-  transportDefinition("lander", 2, ["infantry", "apc"]),
 ];
 
 const terrain = (name: string, x: number, y = 0, mapId = "m1"): TerrainObject => ({
@@ -92,10 +78,9 @@ const move = (fuel = 10, walks = "foot"): MoveObject => ({
 });
 
 /**
- * A move handler on a real load handler, a definition service that knows `definitions` and remembers what it was asked for,
- * and an object service that holds `units` and `transports`, by default an empty transport for each unit that holds one,
- * which a saved unit or transport joins or replaces, the move `loaded` of the mover, and `captures`. It remembers the scope of every load,
- * every unit, move and transport saved, and every capture deleted, in order.
+ * A move handler on a definition service that knows `definitions` and remembers what it was asked for, and an object service that holds `units`,
+ * which a saved unit joins or replaces, `transports`, by default an empty transport for each unit that holds one, the move `loaded` of the mover,
+ * and `captures`. It remembers the scope of every load, every unit and move saved, and every capture deleted, in order.
  */
 function createWorld(
   units: UnitObject[] = [],
@@ -116,11 +101,9 @@ function createWorld(
   };
 
   const stored = [...units];
-  const storedTransports = [...transports];
   const saves: string[] = [];
   const savedUnits: UnitObject[] = [];
   const savedMoves: MoveObject[] = [];
-  const savedTransports: TransportObject[] = [];
   const deletedCaptures: UnitReferenceId[] = [];
   const loads: string[] = [];
   /** Every save and delete, as "save unit", "delete capture" and so on, in order. */
@@ -133,7 +116,7 @@ function createWorld(
     loadAll: () => unexpected("loadAll"),
     loadAllFromGame<O extends BaseObject<Id>>(scope: string, gameId: string) {
       loads.push(scope);
-      const objects: BaseObject<Id>[] = scope === "unit" ? stored : scope === "transport" ? storedTransports : unexpected(`loadAllFromGame in the scope "${scope}"`);
+      const objects: BaseObject<Id>[] = scope === "unit" ? stored : scope === "transport" ? transports : unexpected(`loadAllFromGame in the scope "${scope}"`);
       return new Map(objects.filter(({ identifier }) => "gameId" in identifier && identifier.gameId === gameId).map((object) => [object.identifier, structuredClone(object)])) as unknown as Map<O["identifier"], O>;
     },
     load<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]) {
@@ -141,9 +124,6 @@ function createWorld(
       const { id, gameId, unitId } = identifier as UnitReferenceId;
       if (scope === "unit") {
         return structuredClone(stored.find((unit) => unit.identifier.id === id && unit.identifier.gameId === gameId)) as O | undefined;
-      }
-      if (scope === "transport") {
-        return structuredClone(storedTransports.find((transport) => transport.identifier.id === id && transport.identifier.gameId === gameId && transport.identifier.unitId === unitId)) as O | undefined;
       }
       if (scope === "capture") {
         return structuredClone(captures.find((capture) => capture.identifier.id === id && capture.identifier.gameId === gameId && capture.identifier.unitId === unitId)) as O | undefined;
@@ -172,11 +152,6 @@ function createWorld(
         savedUnits.push(unit);
         const index = stored.findIndex(({ identifier }) => identifier.id === unit.identifier.id && identifier.gameId === unit.identifier.gameId);
         stored.splice(index < 0 ? stored.length : index, 1, unit);
-      } else if (scope === "transport") {
-        const transport = object as unknown as TransportObject;
-        savedTransports.push(transport);
-        const index = storedTransports.findIndex(({ identifier }) => identifier.unitId === transport.identifier.unitId && identifier.id === transport.identifier.id);
-        storedTransports.splice(index < 0 ? storedTransports.length : index, 1, transport);
       } else {
         unexpected(`save in the scope "${scope}"`);
       }
@@ -184,7 +159,7 @@ function createWorld(
     },
   };
 
-  return { handler: new MoveActionHandler(objectService, definitionService), requested, loads, saves, savedUnits, savedMoves, savedTransports, deletedCaptures, calls };
+  return { handler: new MoveActionHandler(objectService, definitionService), requested, loads, saves, savedUnits, savedMoves, deletedCaptures, calls };
 }
 
 const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1" });
@@ -219,7 +194,11 @@ const multiMove = (who: UnitObject, targets: (TerrainObject | OutpostObject)[], 
   game: game(gameId),
   unit: who,
   targets,
+  canEndOnAlly: false,
 });
+
+/** The move of `who` through `targets`, which may end on an ally. */
+const moveOntoAlly = (who: UnitObject, targets: (TerrainObject | OutpostObject)[]): MoveActionInput => ({ ...multiMove(who, targets), canEndOnAlly: true });
 
 /** The plan of `actionInput` in `world`, holding those of `units` on the squares of the path in place of the units there. */
 const planWithOthers = ({ handler }: ReturnType<typeof createWorld>, actionInput: MoveActionInput, units: UnitObject[]): MoveActionPlan => ({
@@ -237,8 +216,9 @@ const refused: [reason: string, build: () => { world: ReturnType<typeof createWo
   ["a square is not next to the one before it", () => ({ world: createWorld(), actionInput: multiMove(mover(), [plain(1), plain(3)]) })],
   ["the whole path costs more than the move range", () => ({ world: createWorld(), actionInput: multiMove(mover(), [terrain("woods", 1), terrain("woods", 2)]) })],
   ["an enemy is on the path", () => ({ world: createWorld([enemy(2)]), actionInput: multiMove(mover(), [plain(1), plain(2)]) })],
-  ["the path ends on an ally that is not a transporter", () => ({ world: createWorld([ally(2)]), actionInput: multiMove(mover(), [plain(1), plain(2)]) })],
-  ["the path ends on a transporter that cannot load the unit", () => ({ world: createWorld([transporter("apc", 2)], move(), [transportOf("apc", ["rider"])]), actionInput: multiMove(mover(), [plain(1), plain(2)]) })],
+  ["the path ends on an ally, for a move that may not end on one", () => ({ world: createWorld([ally(2)]), actionInput: multiMove(mover(), [plain(1), plain(2)]) })],
+  ["the path ends on a transporter, for a move that may not end on an ally", () => ({ world: createWorld([transporter("apc", 2)]), actionInput: multiMove(mover(), [plain(1), plain(2)]) })],
+  ["the path ends on an enemy, even for a move that may end on an ally", () => ({ world: createWorld([enemy(2)]), actionInput: moveOntoAlly(mover(), [plain(1), plain(2)]) })],
   ["the unit runs out of fuel partway", () => ({ world: createWorld([], move(2)), actionInput: multiMove(mover(), [plain(1), plain(2), plain(3)]) })],
   ["a square costs more than the unit has fuel", () => ({ world: createWorld([], move(1)), actionInput: multiMove(mover(), [terrain("woods", 1)]) })],
   ["the unit's move cannot enter a square", () => ({ world: createWorld([], move(10, "tread")), actionInput: multiMove(mover(), [terrain("mountain", 1)]) })],
@@ -289,7 +269,7 @@ describe("MoveActionHandler", () => {
         move: move(),
         others: [other],
         costs: [1, 2],
-        transport: undefined,
+        capture: undefined,
       });
     });
 
@@ -307,7 +287,7 @@ describe("MoveActionHandler", () => {
 
     it("holds the transporter at the end of the path, not a unit it holds, which is off the map", () => {
       const lander = transporter("lander", 1);
-      expect(createWorld([rider(), lander], move(), [transportOf("lander", ["rider"])]).handler.plan(multiMove(mover(), [plain(1)]))?.others).toEqual([lander]);
+      expect(createWorld([rider(), lander], move(), [transportOf("lander", ["rider"])]).handler.plan(moveOntoAlly(mover(), [plain(1)]))?.others).toEqual([lander]);
     });
 
     it("is true when only a transport of another game holds a unit with the unit's id", () => {
@@ -391,7 +371,7 @@ describe("MoveActionHandler", () => {
         unit: { ...mover(), position: { x: 2, y: 0 }, moved: true },
         move: move(7),
         interrupted: false,
-        transport: undefined,
+        capture: undefined,
       });
     });
 
@@ -402,19 +382,19 @@ describe("MoveActionHandler", () => {
         unit: { ...mover(), position: { x: 1, y: 0 }, moved: true },
         move: move(9),
         interrupted: true,
-        transport: undefined,
+        capture: undefined,
       });
     });
 
     it("finds the unit on each square by its position, whatever the order of the units the plan holds", () => {
       const { handler } = createWorld();
       const plan = { ...handler.plan(multiMove(mover(), [plain(1), plain(2), plain(3)]))!, others: [enemy(3), ally(1)] };
-      expect(handler.preview(plan)).toEqual({ name: MOVE_ACTION, unit: { ...mover(), position: { x: 2, y: 0 }, moved: true }, move: move(8), interrupted: true, transport: undefined });
+      expect(handler.preview(plan)).toEqual({ name: MOVE_ACTION, unit: { ...mover(), position: { x: 2, y: 0 }, moved: true }, move: move(8), interrupted: true, capture: undefined });
     });
 
     it("gives the unit on its own square, as moved, with all its fuel, as interrupted, when the plan holds an enemy on the first square", () => {
       const world = createWorld();
-      expect(world.handler.preview(planWithOthers(world, multiMove(mover(), [plain(1), plain(2)]), [enemy(1)]))).toEqual({ name: MOVE_ACTION, unit: { ...mover(), moved: true }, move: move(), interrupted: true, transport: undefined });
+      expect(world.handler.preview(planWithOthers(world, multiMove(mover(), [plain(1), plain(2)]), [enemy(1)]))).toEqual({ name: MOVE_ACTION, unit: { ...mover(), moved: true }, move: move(), interrupted: true, capture: undefined });
     });
 
     it.each([
@@ -464,7 +444,7 @@ describe("MoveActionHandler", () => {
         unit: { ...mover(), position: { x: 2, y: 0 }, moved: true },
         move: move(8),
         interrupted: false,
-        transport: undefined,
+        capture: undefined,
       });
     });
 
@@ -537,67 +517,43 @@ describe("MoveActionHandler", () => {
     });
   });
 
-  describe("being transported", () => {
-    it("plans a path that ends on an ally transporter that can load the unit, holding the transporter with the other units on the path, and its transport", () => {
+  describe("a move that may end on an ally", () => {
+    it("plans a path that ends on an ally, holding it with the other units on the path", () => {
       const apc = transporter("apc", 2);
-      const plan = createWorld([apc]).handler.plan(multiMove(mover(), [plain(1), plain(2)]));
-      expect(plan?.others).toEqual([apc]);
-      expect(plan?.transport).toEqual(transportOf("apc"));
+      expect(createWorld([apc]).handler.plan(moveOntoAlly(mover(), [plain(1), plain(2)]))?.others).toEqual([apc]);
     });
 
-    it("previews the unit off the map, as moved, and the transporter's transport with the unit added to the units it holds", () => {
+    it("ends on any ally, transporter or not: what the ally does with the unit is left to the action after the move", () => {
+      expect(createWorld([ally(2)]).handler.plan(moveOntoAlly(mover(), [plain(1), plain(2)]))).toBeDefined();
+    });
+
+    it("may end on an empty square all the same, past an ally, for the action after the move to refuse", () => {
+      const { handler } = createWorld([ally(1)]);
+      expect(handler.preview(handler.plan(moveOntoAlly(mover(), [plain(1), plain(2)]))!).unit.position).toEqual({ x: 2, y: 0 });
+    });
+
+    it("previews the unit on the ally's square, as moved, still on the map: the load is left to the action after the move", () => {
       const { handler } = createWorld([transporter("apc", 2)]);
-      expect(handler.preview(handler.plan(multiMove(mover(), [plain(1), plain(2)]))!)).toEqual({
+      expect(handler.preview(handler.plan(moveOntoAlly(mover(), [plain(1), plain(2)]))!)).toEqual({
         name: MOVE_ACTION,
-        unit: { ...mover(), position: OFF_MAP_POSITION, moved: true },
+        unit: { ...mover(), position: { x: 2, y: 0 }, moved: true },
         move: move(8),
         interrupted: false,
-        transport: transportOf("apc", ["mover"]),
+        capture: undefined,
       });
     });
 
-    it("adds the unit after the units the transporter's transport already holds", () => {
-      const { handler } = createWorld([transporter("lander", 1)], move(), [transportOf("lander", ["rider"])]);
-      expect(handler.preview(handler.plan(multiMove(mover(), [plain(1)]))!).transport?.unitIds).toEqual(["rider", "mover"]);
+    it("saves the move, then the unit on the ally's square, and nothing of the ally", () => {
+      const { handler, saves, savedUnits } = createWorld([transporter("apc", 2)]);
+      handler.execute(handler.plan(moveOntoAlly(mover(), [plain(1), plain(2)]))!);
+      expect(saves).toEqual(["move", "unit"]);
+      expect(savedUnits).toEqual([{ ...mover(), position: { x: 2, y: 0 }, moved: true }]);
     });
 
-    it("is transported by nothing for a path that only passes a transporter on the way", () => {
-      const { handler } = createWorld([transporter("apc", 1)]);
-      expect(handler.preview(handler.plan(multiMove(mover(), [plain(1), plain(2)]))!).transport).toBeUndefined();
-    });
-
-    it("is transported by nothing when an enemy the plan holds interrupts the move before the transporter", () => {
+    it("leaves the unit short of the ally's square when an enemy the plan holds interrupts the move", () => {
       const world = createWorld([transporter("apc", 2)]);
-      expect(world.handler.preview(planWithOthers(world, multiMove(mover(), [plain(1), plain(2)]), [enemy(1), transporter("apc", 2)])).transport).toBeUndefined();
-    });
-
-    it("is transported by nothing when an enemy the plan holds on the next square stops the unit on a transporter's square", () => {
-      const world = createWorld([transporter("apc", 1)]);
-      const result = world.handler.preview(planWithOthers(world, multiMove(mover(), [plain(1), plain(2)]), [transporter("apc", 1), enemy(2)]));
-      expect(result.unit.position).toEqual({ x: 1, y: 0 });
-      expect(result.transport).toBeUndefined();
-    });
-
-    it("saves the move, the unit, then the transporter's transport holding the unit, and gives that transport", () => {
-      const { handler, saves, savedUnits, savedTransports } = createWorld([transporter("apc", 2)]);
-      const result = handler.execute(handler.plan(multiMove(mover(), [plain(1), plain(2)]))!);
-      expect(saves).toEqual(["move", "unit", "transport"]);
-      expect(savedUnits).toEqual([{ ...mover(), position: OFF_MAP_POSITION, moved: true }]);
-      expect(savedTransports).toEqual([transportOf("apc", ["mover"])]);
-      expect(result.transport).toEqual(transportOf("apc", ["mover"]));
-    });
-
-    it("cannot move the unit once it is transported, even when it may move again", () => {
-      const { handler, savedUnits } = createWorld([transporter("apc", 1)]);
-      handler.execute(handler.plan(multiMove(mover(), [plain(1)]))!);
-      expect(handler.plan(multiMove({ ...savedUnits[0], moved: false }, [plain(2)]))).toBeUndefined();
-    });
-
-    it("loads a unit that holds units itself, which stay in its transport, off the map", () => {
-      const { handler, savedUnits, savedTransports } = createWorld([rider(), transporter("lander", 1)], move(), [transportOf("mover", ["rider"]), transportOf("lander")]);
-      handler.execute(handler.plan(multiMove(mover({ definition: "apc", transportId: "transport-1" }), [plain(1)]))!);
-      expect(savedUnits.map(({ identifier, position }) => [identifier.id, position])).toEqual([["mover", OFF_MAP_POSITION]]);
-      expect(savedTransports).toEqual([transportOf("lander", ["mover"])]);
+      const result = world.handler.preview(planWithOthers(world, moveOntoAlly(mover(), [plain(1), plain(2)]), [enemy(1), transporter("apc", 2)]));
+      expect(result).toMatchObject({ interrupted: true, unit: { position: { x: 0, y: 0 } } });
     });
   });
 
@@ -630,9 +586,9 @@ describe("MoveActionHandler", () => {
       expect(calls).toEqual(["save move", "save unit", "delete capture"]);
     });
 
-    it("is given up when the unit leaves the outpost by moving onto a transporter that loads it", () => {
+    it("is given up when the unit leaves the outpost for the square of an ally, on a move that may end on one", () => {
       const { handler, deletedCaptures, savedUnits } = createWorld([transporter("apc", 1)], move(), [transportOf("apc")], [capture()]);
-      handler.execute(handler.plan(multiMove(capturer(), [plain(1)]))!);
+      handler.execute(handler.plan(moveOntoAlly(capturer(), [plain(1)]))!);
       expect(deletedCaptures).toEqual([capture().identifier]);
       expect(savedUnits.find(({ identifier }) => identifier.id === "mover")?.captureId).toBeUndefined();
     });

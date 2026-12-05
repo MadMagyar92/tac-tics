@@ -24,6 +24,11 @@ export {
   type EndTurnActionResult,
 } from "./action/end-turn";
 export {
+  type JoinActionInput,
+  type JoinActionPlan,
+  type JoinActionResult,
+} from "./action/join";
+export {
   type LoadActionInput,
   type LoadActionPlan,
   type LoadActionResult,
@@ -68,6 +73,11 @@ export {
   type TransportActionPlan,
   type TransportActionResult,
 } from "./action/transport";
+export {
+  type WaitActionInput,
+  type WaitActionPlan,
+  type WaitActionResult,
+} from "./action/wait";
 export {
   type AttackDamageDefinition,
   type AttackDefinition,

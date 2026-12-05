@@ -10,7 +10,7 @@ Names in this repo differ from the game's in a few places: an **outpost** is a p
 - [x] Terrain with defense stars: plain, woods, mountain, road, bridge, river, sea, shoal, reef
 - [x] Properties with defense stars: city, factory, airport, port, HQ
 - [x] Move costs for foot, mech, tire, tread, air, sea and lander moves
-- [x] Moves spend fuel, cannot pass enemies, and load the unit when they end on an ally transporter
+- [x] Moves spend fuel, cannot pass enemies, and end on no other unit but the ally of a join or the transporter of a load
 - [x] Direct and indirect attacks, with indirect attacks unable to fire after moving
 - [x] Primary and secondary weapons, with ammo for each
 - [x] The damage chart, scaled by the attacker's health and the target's terrain defense
@@ -30,10 +30,10 @@ Names in this repo differ from the game's in a few places: an **outpost** is a p
 - [ ] ~~Damage uses shown health (rounded up to tens) for the attacker's strength and the target's terrain defense, not exact health.~~ Not wanted: this is a balanced, competitive implementation, so damage and health stay exact percents. The UI can show health its own way.
 - [ ] ~~Luck: each attack adds a random 0–9% to its damage.~~ Not wanted, for the same reason.
 - [ ] Air units get no defense from the terrain under them.
-- [ ] Secondary weapons (machine guns) need no ammo. Today they hold 99 rounds as a stand-in.
-- [ ] A unit built this turn cannot move or act until the next turn. Today it is ready at once.
-- [ ] Only the player whose turn it is can move or act with their units. Today move, attack, capture, transport and supply never check the turn. Deploy does.
-- [ ] Moving and acting are one command: a unit picks its action (fire, capture, wait, …) right after it moves, and cannot come back to act later in the turn. A wait action ends a unit's turn without acting.
+- [ ] ~~Secondary weapons (machine guns) need no ammo. Today they hold 99 rounds as a stand-in.~~ 99 is basically inifinity.
+- [x] A unit built this turn cannot move or act until the next turn: it is deployed as moved and acted.
+- [x] Only the player whose turn it is can move or act with their units: attack, capture, join, load, transport, supply and wait check the turn, as deploy does.
+- [x] Moving and acting are one command: each action of a unit (attack, capture, join, load, unload, supply, wait) takes the path the unit moves along first, and leaving the path off acts where the unit stands. The route plans the move, then the action on the unit where the move leaves it, saves both or neither, and returns both results. A unit cannot come back to act later in the turn. A wait action ends a unit's turn without acting. A join or a load action, the only ones whose path can end on another unit, joins the unit into the damaged ally of its kind there, or loads it into the ally transporter there.
 - [ ] Naval moves: the lander and cruiser move 6 and the sub and battleship 5, not 7, 7, 6 and 6.
 
 ## Ending a turn
@@ -59,7 +59,7 @@ What end-turn, and the start of the next player's turn that follows it (add-fund
 
 ### Units
 
-- [ ] Join: two units of the same kind, one damaged, merge into one, with health, fuel and ammo combined up to full.
+- [x] Join: a unit moves onto a damaged ally of its kind and merges into it, with health, fuel and ammo combined up to full. The ally keeps its square and its capture, and is marked as acted. Neither may hold units in its transport.
 - [ ] Subs dive and surface, and only cruisers and subs can attack a dived sub.
 - [ ] An army can have at most 50 units.
 
@@ -70,7 +70,7 @@ What end-turn, and the start of the next player's turn that follows it (add-fund
 - [ ] Infantry and mechs on mountains see 3 farther.
 - [ ] Units in woods and reefs stay hidden unless an enemy is next to them.
 - [ ] Objects a player cannot see are left out of what the server gives that player.
-- [ ] A move runs into a hidden enemy and stops. The move handler already stops at an enemy on the path, but no enemy is ever hidden yet.
+- [ ] A move runs into a hidden enemy and stops. The move handler already stops at an enemy on the path, but no enemy is ever hidden yet. The action after an interrupted move must then give way to a wait, with the move still saved: today the action is planned where the move stops, and an action that cannot be carried out saves nothing of the move. A join or a load refuses an interrupted move outright, since the unit may stop on another ally's square.
 
 ### Weather
 

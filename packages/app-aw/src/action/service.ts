@@ -5,6 +5,8 @@ import { AttackActionHandler } from "./attack";
 import { CaptureActionHandler } from "./capture";
 import { DeployActionHandler } from "./deploy";
 import { EndTurnActionHandler } from "./end-turn";
+import { JoinActionHandler } from "./join";
+import { LoadActionHandler } from "./load";
 import { MoveActionHandler } from "./move";
 import { NewGameActionHandler } from "./new-game";
 import { NewMapActionHandler } from "./new-map";
@@ -13,13 +15,14 @@ import { ResignActionHandler } from "./resign";
 import { SupplyActionHandler } from "./supply";
 import { SupplyAllActionHandler } from "./supply-all";
 import { TransportActionHandler } from "./transport";
+import { WaitActionHandler } from "./wait";
 
 /**
  * Carries out the actions of the game, with handlers that are each made once, on the object and definition services it
  * is given.
  *
- * Only the actions that are carried out on their own have a handler here: the load that a move is made with is not among
- * them.
+ * The move that each action of a unit can be carried out after has a handler here, though no route of its own, since the route of the action
+ * plans it first.
  */
 export class AWActionServiceImpl extends ActionServiceImpl {
   constructor(objectService: ObjectService, definitionService: DefinitionService) {
@@ -29,6 +32,8 @@ export class AWActionServiceImpl extends ActionServiceImpl {
       CaptureActionHandler,
       DeployActionHandler,
       EndTurnActionHandler,
+      JoinActionHandler,
+      LoadActionHandler,
       MoveActionHandler,
       NewGameActionHandler,
       NewMapActionHandler,
@@ -37,6 +42,7 @@ export class AWActionServiceImpl extends ActionServiceImpl {
       SupplyActionHandler,
       SupplyAllActionHandler,
       TransportActionHandler,
+      WaitActionHandler,
     ]);
   }
 };

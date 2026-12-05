@@ -19,6 +19,10 @@ export {
   EndTurnActionHandler,
 } from "./action/end-turn";
 export {
+  JOIN_ACTION,
+  JoinActionHandler,
+} from "./action/join";
+export {
   LOAD_ACTION,
   LoadActionHandler,
   OFF_MAP_POSITION,
@@ -58,6 +62,10 @@ export {
   TRANSPORT_ACTION,
   TransportActionHandler,
 } from "./action/transport";
+export {
+  WAIT_ACTION,
+  WaitActionHandler,
+} from "./action/wait";
 export {
   fillNewAttack,
   fillNewMove,

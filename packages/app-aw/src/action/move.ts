@@ -13,35 +13,32 @@ import {
 } from "@tac-tics/api-aw";
 import { BaseActionHandler, samePosition } from "@tac-tics/app";
 import { getMoveCost, getUnitAtPosition } from "../common/getters";
-import { inMoveRange, isLoaded, sameGame } from "../common/validators";
-import { LOAD_ACTION, LoadActionHandler } from "./load";
+import { inMoveRange, isTransported, sameGame } from "../common/validators";
 
 export const MOVE_ACTION = "move";
 
 /**
- * Moves a unit along a path of terrain, one square at a time. Each square must be next to the one before it, on the map or an outpost of
+ * Moves a unit along a path of terrain, one square at a time, for the action the unit takes at the end of it: the route of the action plans the move
+ * first, then the action on the unit the move leaves, so a move has no route of its own. Each square must be next to the one before it, on the map or an outpost of
  * the game, and one the unit's move can enter for no more than its fuel. The whole path must fit within the unit's move range and its fuel,
- * no square of it may hold an enemy, its last square may hold no other unit but an ally transporter the load handler can load the unit into,
+ * no square of it may hold an enemy, its last square may hold no other unit but an ally, and only for a move that may end on one, such as the move of a join or a load,
  * and a unit that has moved or acted, or that a transporter holds, cannot move again.
  *
  * An enemy on the next square of the path interrupts the move: the unit stops where it is, spends only the fuel of the
- * squares it moved through, and still counts as moved, even when it never left its square. A move that ends on a
- * transporter loads the unit into it, off the map, unless the move is interrupted, and the units the unit holds go with it.
- * A unit that leaves the outpost it is capturing gives up its capture, which is deleted, so the capture starts over.
+ * squares it moved through, and still counts as moved, even when it never left its square. A move that ends on an ally leaves the unit on the ally's
+ * square, for the action after it to take the unit off, as a join or a load does. A unit that leaves the outpost it is capturing gives up its capture, which is
+ * deleted, so the capture starts over.
  */
 export class MoveActionHandler extends BaseActionHandler<MoveActionInput, MoveActionPlan, MoveActionResult> {
-  private readonly loadHandler: LoadActionHandler;
-
   constructor(
     private objectService: ObjectService,
     private definitionService: DefinitionService,
   ) {
     super(MOVE_ACTION);
-    this.loadHandler = new LoadActionHandler(objectService, definitionService);
   }
 
   plan(input: MoveActionInput): MoveActionPlan | undefined {
-    const { game, unit, targets } = input;
+    const { game, unit, targets, canEndOnAlly } = input;
     if (targets.length === 0) {
       return undefined;
     }
@@ -51,7 +48,7 @@ export class MoveActionHandler extends BaseActionHandler<MoveActionInput, MoveAc
     }
 
     const transports = [...this.objectService.loadAllFromGame<TransportObject>(AppScope.Transport, game.identifier.id).values()];
-    if (isLoaded(transports, unit.identifier.id)) {
+    if (isTransported(transports, unit.identifier.id)) {
       return undefined;
     }
 
@@ -92,14 +89,12 @@ export class MoveActionHandler extends BaseActionHandler<MoveActionInput, MoveAc
       return undefined;
     }
 
-    const transporter = getUnitAtPosition(units, walker.position);
-    const loadPlan = transporter && this.loadHandler.plan({ name: LOAD_ACTION, game, unit: walker, target: transporter });
-    if (transporter && !loadPlan) {
+    if (!canEndOnAlly && getUnitAtPosition(units, walker.position)) {
       return undefined;
     }
 
     const capture = unit.captureId ? this.objectService.load<CaptureObject>(AppScope.Capture, { id: unit.captureId, gameId: game.identifier.id, unitId: unit.identifier.id }) : undefined;
-    return { name: MOVE_ACTION, unit, targets, move, others, costs, transport: loadPlan?.transport, capture };
+    return { name: MOVE_ACTION, unit, targets, move, others, costs, capture };
   }
 
   private getOthersFromGame(gameId: string, unitId: string): UnitObject[] {
@@ -114,7 +109,7 @@ export class MoveActionHandler extends BaseActionHandler<MoveActionInput, MoveAc
     return costs.reduce((total, cost) => total + cost, 0);
   }
 
-  preview({ unit, targets, move, others, costs, transport, capture }: MoveActionPlan): MoveActionResult {
+  preview({ unit, targets, move, others, costs, capture }: MoveActionPlan): MoveActionResult {
     let walker = unit;
     let fuel = move.fuel;
     let interrupted = false;
@@ -128,26 +123,19 @@ export class MoveActionHandler extends BaseActionHandler<MoveActionInput, MoveAc
       fuel -= costs[index];
     }
     const moved = { ...walker, moved: true };
-    const transporter = interrupted ? undefined : getUnitAtPosition(others, moved.position);
-    const loadResult = transporter && transport && this.loadHandler.preview({ name: LOAD_ACTION, unit: moved, target: transporter, transport });
-    const result = loadResult?.unit ?? moved;
-    const left = !samePosition(result.position, unit.position);
+    const left = !samePosition(moved.position, unit.position);
     return {
       name: MOVE_ACTION,
-      unit: left ? { ...result, captureId: undefined } : result,
+      unit: left ? { ...moved, captureId: undefined } : moved,
       move: { ...move, fuel },
       interrupted,
-      transport: loadResult?.transport,
       capture: left ? capture : undefined,
     };
   }
 
-  commit({ unit, move, transport, capture }: MoveActionResult): boolean {
+  commit({ unit, move, capture }: MoveActionResult): boolean {
     this.objectService.save<MoveObject>(AppScope.Move, move);
     this.objectService.save<UnitObject>(AppScope.Unit, unit);
-    if (transport) {
-      this.objectService.save<TransportObject>(AppScope.Transport, transport);
-    }
     if (capture) {
       this.objectService.delete<CaptureObject>(AppScope.Capture, capture.identifier);
     }

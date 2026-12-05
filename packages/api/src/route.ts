@@ -16,9 +16,17 @@ export type ObjectRoute = {
 
 export type ActionRouteValue = BaseObject<any> | BaseObject<any>[] | DefinitionKey;
 
+/**
+ * Describes an argument of the route of an action: the section of the path at its place, or with `many`, every section left of the path, each resolved
+ * to an object or a definition. A `GET` that leaves the argument off the end of the path lists the result of each of the candidates of `resolveAll`.
+ *
+ * An `optional` argument holds many sections, and can be left off the end of the path, along with the arguments after it, which must be optional too.
+ * It then holds no sections, and is never listed, so leaving it off carries the action out.
+ */
 export type ActionRouteArgument<I extends ObjectInput, O extends ActionRouteValue> = {
   key: string;
   many?: boolean;
+  optional?: boolean;
   resolve(objectService: ObjectService, input: I, id: string): O | undefined;
   resolveAll?(objectService: ObjectService, input: I): O[];
 };
@@ -30,14 +38,28 @@ export type ActionRouteValueEntry<O extends ActionRouteValue> = {
 
 /**
  * Describes the route of an action. The action is mounted at a certain object {@link Scope},
- * with resolvers that load the objects to be passed as arguments.
+ * with resolvers that load the objects to be passed as arguments. It can be carried out after a `move`, and followed by a `chain`.
  */
 export type ActionRoute<I extends ObjectInput, J extends ActionInput & I, R extends ActionResult> = {
   scope: string | undefined;
   name: string;
   arguments: ActionRouteArgument<I, any>[];
   buildInput(objectService: ObjectService, name: string, input: I, values: ActionRouteValueEntry<any>[]): J | undefined;
+  move?: ActionRouteMove<I, ActionResult>;
   chain?: ActionRouteChain<R>[];
+};
+
+/**
+ * Describes the move an action is carried out after, as one with it: the move is planned and previewed first, with the input it builds from the objects and the values of
+ * the route, then the action is planned on the objects the move gives it from its preview, so neither is saved unless both can be carried out. The move is skipped when its
+ * input cannot be built, and the action is planned on the objects of the route, but when the move cannot be carried out, or gives no objects, neither can the action.
+ *
+ * Nothing the move changes is saved until both are planned, so the action reads every object the move does not give it from the object service, as it was before the move.
+ * The results of the move, if it is carried out, and of the action are returned together, under `move` and `action`.
+ */
+export interface ActionRouteMove<I extends ObjectInput, R extends ActionResult> {
+  buildInput(objectService: ObjectService, input: I, values: ActionRouteValueEntry<any>[]): ActionInput | undefined;
+  buildObjectInput(input: I, result: R): I | undefined;
 };
 
 /**

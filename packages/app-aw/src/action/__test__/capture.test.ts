@@ -12,6 +12,7 @@ import type {
   CaptureObject,
   GameObject,
   OutpostObject,
+  PlayerObject,
   TransportObject,
   UnitDefinition,
   UnitObject,
@@ -50,8 +51,14 @@ const definitions: Definition[] = [
 
 const captureKey = ({ id, gameId, unitId }: UnitReferenceId) => `${gameId}:${unitId}:${id}`;
 
+/** The players of the game: p1, whose turn it is, and p2. */
+const players: PlayerObject[] = [
+  { identifier: { id: "p1", gameId: "g1" }, definition: key("player", "orange-star"), order: 0, funds: 0 },
+  { identifier: { id: "p2", gameId: "g1" }, definition: key("player", "blue-moon"), order: 1, funds: 0 },
+];
+
 /**
- * A capture handler on a definition service that knows `definitions`, and an object service that holds `transports` and `captures`.
+ * A capture handler on a definition service that knows `definitions`, and an object service that holds the `players`, `transports` and `captures`.
  * It remembers every save and delete, in order, and a saved capture is held from then on, so a later capture goes on with it.
  */
 function createWorld(transports: TransportObject[] = [], captures: CaptureObject[] = []) {
@@ -79,7 +86,7 @@ function createWorld(transports: TransportObject[] = [], captures: CaptureObject
   const objectService: ObjectService = {
     loadAll: () => unexpected("loadAll"),
     loadAllFromGame<O extends BaseObject<Id>>(scope: string, gameId: string) {
-      const objects = scope === "transport" ? transports : unexpected(`loadAllFromGame in the scope "${scope}"`);
+      const objects: BaseObject<Id>[] = scope === "transport" ? transports : scope === "player" ? players : unexpected(`loadAllFromGame in the scope "${scope}"`);
       return new Map(objects.filter(({ identifier }) => "gameId" in identifier && identifier.gameId === gameId).map((object) => [object.identifier, object])) as unknown as Map<O["identifier"], O>;
     },
     load<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]) {
@@ -177,6 +184,8 @@ const refused: [reason: string, actionInput: CaptureActionInput][] = [
   ["the outpost is in another game", capture(capturer(), city({ gameId: "g2" }))],
   ["the unit is not defined", capture(capturer({ definition: "ghost" }), city())],
   ["the capture the unit names is not held", capture(capturer({ captureId: "capture-9" }), city())],
+  ["it is not the turn of the unit's player", { ...capture(capturer(), city()), game: { ...game(), playerTurn: 1 } }],
+  ["no player has the order of the turn", { ...capture(capturer(), city()), game: { ...game(), playerTurn: 2 } }],
 ];
 
 describe("CaptureActionHandler", () => {

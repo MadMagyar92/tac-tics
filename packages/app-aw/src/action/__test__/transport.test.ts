@@ -10,6 +10,7 @@ import type {
   GameObject,
   MoveDefinition,
   MoveObject,
+  PlayerObject,
   TerrainObject,
   TransportActionInput,
   TransportObject,
@@ -57,8 +58,14 @@ const transportOf = (unitId: string, unitIds: string[] = []): TransportObject =>
   unitIds,
 });
 
+/** The players of the game: p1, whose turn it is, and p2. */
+const players: PlayerObject[] = [
+  { identifier: { id: "p1", gameId: "g1" }, definition: key("player", "orange-star"), order: 0, funds: 0 },
+  { identifier: { id: "p2", gameId: "g1" }, definition: key("player", "blue-moon"), order: 1, funds: 0 },
+];
+
 /**
- * A transport handler on a definition service that knows `definitions`, and an object service that holds `units` and
+ * A transport handler on a definition service that knows `definitions`, and an object service that holds the `players`, `units` and
  * `transports`, by default the apc's transport holding the rider, which a saved unit or transport joins or replaces, and
  * the `moves` of the units. It remembers every save, in order.
  */
@@ -85,7 +92,7 @@ function createWorld(units: UnitObject[] = [], transports: TransportObject[] = [
   const objectService: ObjectService = {
     loadAll: () => unexpected("loadAll"),
     loadAllFromGame<O extends BaseObject<Id>>(scope: string, gameId: string) {
-      const objects: BaseObject<Id>[] = scope === "unit" ? stored : scope === "transport" ? storedTransports : unexpected(`loadAllFromGame in the scope "${scope}"`);
+      const objects: BaseObject<Id>[] = scope === "unit" ? stored : scope === "transport" ? storedTransports : scope === "player" ? players : unexpected(`loadAllFromGame in the scope "${scope}"`);
       return new Map(objects.filter(({ identifier }) => "gameId" in identifier && identifier.gameId === gameId).map((object) => [object.identifier, structuredClone(object)])) as unknown as Map<O["identifier"], O>;
     },
     load<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]) {
@@ -168,6 +175,7 @@ const refused: [reason: string, build: () => { world: ReturnType<typeof createWo
   ["the terrain is on the map of another game", () => ({ world: createWorld([apc(), rider()]), actionInput: transport(apc(), rider(), terrain("plain", 2, 1, "m2")) })],
   ["the unit's move is not held", () => ({ world: createWorld([apc(), rider()], undefined, []), actionInput: transport(apc(), rider(), terrain("plain", 2)) })],
   ["the unit's move is not defined", () => ({ world: createWorld([apc(), rider()], undefined, [move("rider", "ghost")]), actionInput: transport(apc(), rider(), terrain("plain", 2)) })],
+  ["it is not the turn of the transporter's player", () => ({ world: createWorld([apc(), rider()]), actionInput: { ...transport(apc(), rider(), terrain("plain", 2)), game: { ...game(), playerTurn: 1 } } })],
 ];
 
 describe("TRANSPORT_ACTION", () => {
@@ -210,6 +218,11 @@ describe("TransportActionHandler", () => {
   it("lets the transporter move before it unloads", () => {
     const { handler } = createWorld([apc({ moved: true }), rider()]);
     expect(handler.plan(transport(apc({ moved: true }), rider(), terrain("plain", 2)))).toBeDefined();
+  });
+
+  it("unloads onto the square the transporter is saved on, when it is given where a move not yet saved leaves it", () => {
+    const { handler } = createWorld([apc(), rider()]);
+    expect(handler.plan(transport(apc({ x: 2, moved: true }), rider(), terrain("plain", 1)))).toBeDefined();
   });
 
   it("unloads a unit that has neither moved nor acted this turn as moved and acted all the same", () => {

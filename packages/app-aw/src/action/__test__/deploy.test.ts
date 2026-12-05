@@ -346,6 +346,13 @@ describe("DeployActionHandler", () => {
       });
     });
 
+    it("gives the new unit as moved and acted, so it can neither move nor act until its player's next turn", () => {
+      const { handler } = createWorld();
+      const plan = handler.plan(deploy())!;
+      expect(plan.unit).toMatchObject({ moved: false, acted: false });
+      expect(handler.preview(plan).unit).toMatchObject({ moved: true, acted: true });
+    });
+
     it("spends no funds: it saves no player", () => {
       const { handler, saved } = createWorld();
       handler.preview(handler.plan(deploy())!);
@@ -437,13 +444,13 @@ describe("DeployActionHandler", () => {
         expect(deployed(createWorld([], [player("p9", 0, 10000, "g2"), player("p1", 0)]), deploy()).playerId).toBe("p1");
       });
 
-      it("is of the kind asked for, with the health a new unit has", () => {
+      it("is of the kind asked for, with the health a new unit has, as moved and acted", () => {
         expect(deployed(createWorld(), deploy())).toEqual({
           identifier: { id: "unit-1", gameId: "g1" },
           definition: key("unit", "tank"),
           position: { x: 3, y: 4 },
-          moved: false,
-          acted: false,
+          moved: true,
+          acted: true,
           health: 100,
           playerId: "p1",
           moveId: "move-1",

@@ -8,19 +8,21 @@ import {
   type CaptureDefinition,
   type CaptureObject,
   type OutpostObject,
+  type PlayerObject,
   type TransportObject,
   type UnitDefinition,
   type UnitObject,
 } from "@tac-tics/api-aw";
 import { BaseActionHandler, sameKey, samePosition } from "@tac-tics/app";
 import { fillNewCapture, generateCaptureId } from "../common/fillers";
-import { isLoaded } from "../common/validators";
+import { isTransported, isPlayerTurn } from "../common/validators";
 
 export const CAPTURE_ACTION = "capture";
 
 /**
  * Captures the outpost a unit stands on for the unit's player, by starting or going on with a capture of it. The unit's capture definition must allow the outpost,
- * the outpost cannot already be held by the unit's player, the unit cannot be transported by a transporter, and a unit that has acted cannot capture.
+ * the outpost cannot already be held by the unit's player, the unit cannot be transported by a transporter, only the player whose turn it is can capture, and a
+ * unit that has acted cannot capture.
  *
  * Each capture takes a tenth of the unit's health, rounded up, off the capture object, which starts at 20 health and lasts from turn to turn while
  * the unit stays on the outpost, so the capture is always of the outpost under the unit. A capture brought to 0 health or below is over: the outpost
@@ -40,6 +42,11 @@ export class CaptureActionHandler extends BaseActionHandler<CaptureActionInput, 
       return undefined;
     }
 
+    const players = [...this.objectService.loadAllFromGame<PlayerObject>(AppScope.Player, game.identifier.id).values()];
+    if (!isPlayerTurn(players, unit.playerId, game.playerTurn)) {
+      return undefined;
+    }
+
     const unitDefinition = this.definitionService.get<UnitDefinition>(unit.definition);
     if (!unitDefinition?.capture) {
       return undefined;
@@ -51,7 +58,7 @@ export class CaptureActionHandler extends BaseActionHandler<CaptureActionInput, 
     }
 
     const transports = [...this.objectService.loadAllFromGame<TransportObject>(AppScope.Transport, game.identifier.id).values()];
-    if (isLoaded(transports, unit.identifier.id)) {
+    if (isTransported(transports, unit.identifier.id)) {
       return undefined;
     }
 

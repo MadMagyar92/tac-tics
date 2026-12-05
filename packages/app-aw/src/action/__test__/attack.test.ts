@@ -12,6 +12,7 @@ import type {
   AttackObject,
   GameObject,
   OutpostObject,
+  PlayerObject,
   TerrainObject,
   TransportObject,
   UnitObject,
@@ -87,8 +88,14 @@ const loadouts: Record<string, string[]> = {
 
 const storeKey = (id: UnitReferenceId) => `${id.gameId}:${id.unitId}:${id.id}`;
 
+/** The players of the game: p1, whose turn it is, and p2. */
+const players: PlayerObject[] = [
+  { identifier: { id: "p1", gameId: "g1" }, definition: key("player", "orange-star"), order: 0, funds: 0 },
+  { identifier: { id: "p2", gameId: "g1" }, definition: key("player", "blue-moon"), order: 1, funds: 0 },
+];
+
 /**
- * A definition service and an object service, holding the attack objects of the attacker and the target, `units`, `transports` and the `squares` of
+ * A definition service and an object service, holding the attack objects of the attacker and the target, `players`, `units`, `transports` and the `squares` of
  * terrain and outposts, that remember what they were asked for. Units can be saved too, but are only remembered: `savedUnits`.
  */
 function createWorld(ammo: Record<string, number> = {}, units: UnitObject[] = [], transports: TransportObject[] = [], squares: (TerrainObject | OutpostObject)[] = []) {
@@ -142,6 +149,9 @@ function createWorld(ammo: Record<string, number> = {}, units: UnitObject[] = []
       return new Map([...stored.values()].map((object) => [object.identifier, object])) as unknown as Map<O["identifier"], O>;
     },
     loadAllFromGame<O extends BaseObject<Id>>(scope: string, gameId: string) {
+      if (scope === "player") {
+        return new Map(players.filter(({ identifier }) => identifier.gameId === gameId).map((player) => [player.identifier, player])) as unknown as Map<O["identifier"], O>;
+      }
       if (scope === "transport") {
         return new Map(transports.filter(({ identifier }) => identifier.gameId === gameId).map((transport) => [transport.identifier, transport])) as unknown as Map<O["identifier"], O>;
       }
@@ -249,6 +259,9 @@ const attack = (from: UnitObject, to: UnitObject, gameId = "g1"): AttackActionIn
   target: to,
 });
 
+/** The attack of `from` on `to` on the turn of the player of the order `playerTurn`. */
+const attackOnTurn = (from: UnitObject, to: UnitObject, playerTurn: number): AttackActionInput => ({ ...attack(from, to), game: { ...game(), playerTurn } });
+
 /** The static terrain of the kind `name` at (`x`, 0) of the map `mapId`. */
 const terrainAt = (name: string, x = 1, mapId = "m1"): TerrainObject => ({ identifier: { id: `${name}-${x}`, mapId }, definition: key("terrain", name), position: { x, y: 0 } });
 /** The outpost of the kind `name` at (`x`, 0) of the game `gameId`. */
@@ -270,7 +283,17 @@ describe("AttackActionHandler", () => {
       expect(handler.plan(attack(attacker("infantry"), target("infantry")))).toBeDefined();
     });
 
-    describe("teams and game", () => {
+    describe("teams, turn and game", () => {
+      it("is false when it is not the turn of the attacker's player", () => {
+        const { handler } = createWorld();
+        expect(handler.plan(attackOnTurn(attacker("infantry"), target("infantry"), 1))).toBeUndefined();
+      });
+
+      it("is false when no player has the order of the turn", () => {
+        const { handler } = createWorld();
+        expect(handler.plan(attackOnTurn(attacker("infantry"), target("infantry"), 2))).toBeUndefined();
+      });
+
       it("is false when the target belongs to the same player", () => {
         const { handler } = createWorld();
         expect(handler.plan(attack(attacker("infantry", { playerId: "p1" }), target("infantry", { playerId: "p1" })))).toBeUndefined();
@@ -646,6 +669,7 @@ describe("AttackActionHandler", () => {
       ["the attack has no ammo", () => attack(attacker("artillery"), target("infantry", { x: 2 }))],
       ["no attack has an entry for the target", () => attack(attacker("unarmed"), target("infantry"))],
       ["the attacker has already acted", () => attack({ ...attacker("infantry"), acted: true }, target("infantry"))],
+      ["it is not the turn of the attacker's player", () => attackOnTurn(attacker("infantry"), target("infantry"), 1)],
     ])("gives nothing when %s", (_reason, build) => {
       const { handler, saves } = createWorld({ gun: 0 });
       const actionInput = build();
@@ -956,6 +980,7 @@ describe("AttackActionHandler", () => {
       ["the attack has no ammo", () => attack(attacker("artillery"), target("infantry", { x: 2 }))],
       ["no attack has an entry for the target", () => attack(attacker("unarmed"), target("infantry"))],
       ["the attacker has already acted", () => attack({ ...attacker("infantry"), acted: true }, target("infantry"))],
+      ["it is not the turn of the attacker's player", () => attackOnTurn(attacker("infantry"), target("infantry"), 1)],
     ])("gives nothing and saves and deletes nothing when %s", (_reason, build) => {
       const { handler, calls } = createWorld({ gun: 0 });
       const actionInput = build();

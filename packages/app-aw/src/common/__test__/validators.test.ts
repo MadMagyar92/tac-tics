@@ -7,7 +7,7 @@ import type {
   UnitObject,
 } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
-import { inMoveRange, isLoaded, sameGame } from "../validators";
+import { inMoveRange, isTransported, sameGame } from "../validators";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
@@ -79,10 +79,10 @@ const transportOf = (...unitIds: string[]): TransportObject => ({
   unitIds,
 });
 
-describe("isLoaded", () => {
+describe("isTransported", () => {
   it("is true for a unit that a transport in the list holds", () => {
-    expect(isLoaded([transportOf("rider")], "rider")).toBe(true);
-    expect(isLoaded([transportOf(), transportOf("other", "rider")], "rider")).toBe(true);
+    expect(isTransported([transportOf("rider")], "rider")).toBe(true);
+    expect(isTransported([transportOf(), transportOf("other", "rider")], "rider")).toBe(true);
   });
 
   it.each([
@@ -90,11 +90,11 @@ describe("isLoaded", () => {
     ["only transports that hold nothing", [transportOf(), transportOf()]],
     ["only transports that hold other units", [transportOf("other")]],
   ])("is false with %s", (_name, transports) => {
-    expect(isLoaded(transports, "rider")).toBe(false);
+    expect(isTransported(transports, "rider")).toBe(false);
   });
 
   it("is false for a transporter itself, whose transport holds units but which is not held", () => {
-    expect(isLoaded([transportOf("rider")], "transporter")).toBe(false);
+    expect(isTransported([transportOf("rider")], "transporter")).toBe(false);
   });
 });
 

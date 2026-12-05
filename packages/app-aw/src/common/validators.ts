@@ -2,6 +2,7 @@ import {
   AppScope,
   type GameObject,
   type OutpostObject,
+  type PlayerObject,
   type TerrainObject,
   type TransportObject,
   type UnitObject,
@@ -36,14 +37,26 @@ export function inMoveRange(unit: UnitObject, target: TerrainObject | OutpostObj
 }
 
 /**
- * Check if a unit is loaded in any transporter, by the ids of the units every transport in a list holds.
+ * Check if a unit is transported by any transporter, by the ids of the units every transport in a list holds.
  * Only the ids are compared, so the list should hold the transports of a single game.
  *
  * @param transports transports to look through for the unit
- * @param unitId id of the unit that may be loaded
+ * @param unitId id of the unit that may be transported
  * @returns `true` if a transport in the list holds the unit, `false` otherwise
  */
-export function isLoaded(transports: TransportObject[], unitId: string): boolean {
+export function isTransported(transports: TransportObject[], unitId: string): boolean {
   return transports.flatMap(({ unitIds }) => unitIds).includes(unitId);
 };
 
+/**
+ * Check if it is the turn of a player, by the order of the player among the players of a game.
+ * Only the ids are compared, so the list should hold the players of a single game.
+ *
+ * @param players players to look through for the player
+ * @param playerId id of the player whose turn it may be
+ * @param playerTurn order of the player whose turn it is
+ * @returns `true` if a player in the list has the id and the order of the turn, `false` otherwise
+ */
+export function isPlayerTurn(players: PlayerObject[], playerId: string, playerTurn: number): boolean {
+  return players.some(({ identifier, order }) => identifier.id === playerId && order === playerTurn);
+};

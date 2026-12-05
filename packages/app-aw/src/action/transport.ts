@@ -4,6 +4,7 @@ import {
   type MoveDefinition,
   type MoveObject,
   type OutpostObject,
+  type PlayerObject,
   type TerrainObject,
   type TransportActionInput,
   type TransportActionPlan,
@@ -14,10 +15,18 @@ import {
 } from "@tac-tics/api-aw";
 import { BaseActionHandler } from "@tac-tics/app";
 import { getMoveCost, getUnitAtPosition } from "../common/getters";
-import { inMoveRange, isLoaded, sameGame } from "../common/validators";
+import { inMoveRange, isTransported, isPlayerTurn, sameGame } from "../common/validators";
 
 export const TRANSPORT_ACTION = "transport";
 
+/**
+ * Unloads a unit a transporter holds onto a square next to the transporter. The unit's move must be able to enter the square, no other unit may stand on it, the
+ * transporter cannot be transported by a transporter, only the player whose turn it is can unload, and a transporter that has acted cannot unload again. The
+ * transporter may be given where a move not yet saved leaves it, so the square it moved from is never counted as taken by it.
+ *
+ * The unit leaves the transporter's transport for the square, as moved and acted, whether or not it had moved or acted, so it can do neither until its player's next
+ * turn, and spends no fuel. The units it holds stay in its transport, and the transporter is marked as acted.
+ */
 export class TransportActionHandler extends BaseActionHandler<TransportActionInput, TransportActionPlan, TransportActionResult> {
   constructor(
     private objectService: ObjectService,
@@ -36,13 +45,18 @@ export class TransportActionHandler extends BaseActionHandler<TransportActionInp
       return undefined;
     }
 
+    const players = [...this.objectService.loadAllFromGame<PlayerObject>(AppScope.Player, game.identifier.id).values()];
+    if (!isPlayerTurn(players, unit.playerId, game.playerTurn)) {
+      return undefined;
+    }
+
     const unitDefinition = this.definitionService.get<UnitDefinition>(unit.definition);
     if (!unitDefinition?.transport) {
       return undefined;
     }
 
     const transports = [...this.objectService.loadAllFromGame<TransportObject>(AppScope.Transport, game.identifier.id).values()];
-    if (isLoaded(transports, unit.identifier.id)) {
+    if (isTransported(transports, unit.identifier.id)) {
       return undefined;
     }
 
@@ -61,8 +75,8 @@ export class TransportActionHandler extends BaseActionHandler<TransportActionInp
       return undefined;
     }
 
-    const other = getUnitAtPosition([...this.objectService.loadAllFromGame<UnitObject>(AppScope.Unit, game.identifier.id).values()], terrain.position);
-    if (!this.canTransport(unit, terrain, moveDefinition, other !== undefined)) {
+    const others = [...this.objectService.loadAllFromGame<UnitObject>(AppScope.Unit, game.identifier.id).values()].filter(({ identifier }) => identifier.id !== unit.identifier.id);
+    if (!this.canTransport(unit, terrain, moveDefinition, getUnitAtPosition(others, terrain.position) !== undefined)) {
       return undefined;
     }
 

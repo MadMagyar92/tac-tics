@@ -23,6 +23,14 @@ import { getUnitAtPosition } from "../common/getters";
 
 export const DEPLOY_ACTION = "deploy";
 
+/**
+ * Deploys a new unit of a definition the deploy of an outpost allows onto the outpost, for the player whose turn it is, who must hold the outpost and have the funds for
+ * the unit's cost, which are taken off them. The outpost must be empty, and the unit comes with a move of full fuel, an attack of full ammo for each of its attack
+ * definitions, and a transport and a supply if its definition names them.
+ *
+ * A unit deployed this turn is deployed as moved and acted, so it can neither move nor act until its player's next turn, when the end of the turn before it makes the
+ * units of the player ready again.
+ */
 export class DeployActionHandler extends BaseActionHandler<DeployActionInput, DeployActionPlan, DeployActionResult> {
   constructor(
     private objectService: ObjectService,
@@ -102,7 +110,7 @@ export class DeployActionHandler extends BaseActionHandler<DeployActionInput, De
   }
 
   preview({ player, unit, move, attacks, transport, supply, cost }: DeployActionPlan): DeployActionResult {
-    return { name: DEPLOY_ACTION, player: { ...player, funds: player.funds - cost }, unit, move, attacks, transport, supply };
+    return { name: DEPLOY_ACTION, player: { ...player, funds: player.funds - cost }, unit: { ...unit, moved: true, acted: true }, move, attacks, transport, supply };
   }
 
   commit({ player, unit, move, attacks, transport, supply }: DeployActionResult): boolean {

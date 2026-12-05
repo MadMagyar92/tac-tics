@@ -1,10 +1,11 @@
-import { AppScope, type EndTurnActionResult, type GameObject } from "@tac-tics/api-aw";
+import { AppScope, type EndTurnActionResult, type GameObject, type TerrainObject, type UnitObject } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
 import { realAppConfig } from "../../__test__/config";
 import { AWDefinitionServiceImpl } from "../../definition/service";
 import { AWObjectServiceImpl } from "../../object/service";
 import { END_TURN_ACTION, EndTurnActionHandler } from "../end-turn";
 import { LOAD_ACTION } from "../load";
+import { MOVE_ACTION } from "../move";
 import { AWActionServiceImpl } from "../service";
 
 /** An action service on the definitions and objects of the repo's config, with the object service its handlers save to. */
@@ -50,19 +51,33 @@ describe("AWActionServiceImpl", () => {
     expect(objectService.load<GameObject>(AppScope.Game, { id: "game-1" })).toEqual((result as EndTurnActionResult).game);
   });
 
-  it("refuses to plan an action that is not carried out on its own, such as a load, or an action of no handler", () => {
+  it("plans a move with the handler of its name, though a move has no route of its own: the route of each action of a unit plans it first", () => {
+    const { service, objectService } = createWorld();
+    const unit = objectService.load<UnitObject>(AppScope.Unit, { id: "unit-1", gameId: "game-1" })!;
+    const terrain = objectService.load<TerrainObject>(AppScope.Terrain, { id: "terrain-034", mapId: "map-1" })!;
+
+    expect(service.plan({ name: MOVE_ACTION, game: game(), unit, targets: [terrain], canEndOnAlly: false })).toMatchObject({ name: MOVE_ACTION, targets: [terrain] });
+  });
+
+  it("hands a load to the handler of its name, which refuses to load a unit into one that is not a transporter", () => {
+    const { service, objectService } = createWorld();
+    const unit = objectService.load<UnitObject>(AppScope.Unit, { id: "unit-1", gameId: "game-1" })!;
+
+    expect(service.plan({ name: LOAD_ACTION, game: game(), unit, target: unit })).toBeUndefined();
+  });
+
+  it("refuses to plan an action of no handler", () => {
     const { service } = createWorld();
 
-    expect(() => service.plan({ name: LOAD_ACTION })).toThrow(`No action handler accepts the action "${LOAD_ACTION}"`);
     expect(() => service.plan({ name: "unknown" })).toThrow('No action handler accepts the action "unknown"');
   });
 
   it("refuses to preview, commit or execute an action no handler accepts", () => {
     const { service } = createWorld();
-    const plan = { name: LOAD_ACTION };
+    const plan = { name: "unknown" };
 
-    expect(() => service.preview(plan)).toThrow(`No action handler accepts the action "${LOAD_ACTION}"`);
-    expect(() => service.commit({ name: LOAD_ACTION })).toThrow(`No action handler accepts the action "${LOAD_ACTION}"`);
-    expect(() => service.execute(plan)).toThrow(`No action handler accepts the action "${LOAD_ACTION}"`);
+    expect(() => service.preview(plan)).toThrow('No action handler accepts the action "unknown"');
+    expect(() => service.commit({ name: "unknown" })).toThrow('No action handler accepts the action "unknown"');
+    expect(() => service.execute(plan)).toThrow('No action handler accepts the action "unknown"');
   });
 });

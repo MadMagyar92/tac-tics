@@ -10,6 +10,7 @@ import {
   type MoveObject,
   type OutpostDefinition,
   type OutpostObject,
+  type PlayerObject,
   type SupplyObject,
   type TerrainDefinition,
   type TerrainObject,
@@ -17,13 +18,14 @@ import {
   type UnitObject,
 } from "@tac-tics/api-aw";
 import { BaseActionHandler, sameKey, samePosition } from "@tac-tics/app";
-import { isLoaded } from "../common/validators";
+import { isTransported, isPlayerTurn } from "../common/validators";
 
 export const ATTACK_ACTION = "attack";
 
 /**
- * Attacks an enemy unit with the first attack of the unit that can damage it, reaches it and has a round left. Neither unit may be transported
- * by a transporter, a unit that has acted cannot attack again, and an attack that reaches beyond 1 cannot fire once its unit has moved.
+ * Attacks an enemy unit with the first attack of the unit that can damage it, reaches it and has a round left, from where the unit is given, which may be where a move
+ * not yet saved leaves it. Neither unit may be transported by a transporter, only the player whose turn it is can attack, a unit that has acted cannot attack again,
+ * and an attack that reaches beyond 1 cannot fire once its unit has moved.
  *
  * The target loses the damage of the attack, scaled by the attacker's health, less a tenth for each defense star of the square under the target, scaled by
  * the target's health, and rounded down. A target that survives an attack that reaches no farther than 1 counterattacks, whether or not it has acted, with its
@@ -53,8 +55,13 @@ export class AttackActionHandler extends BaseActionHandler<AttackActionInput, At
       return undefined;
     }
 
+    const players = [...this.objectService.loadAllFromGame<PlayerObject>(AppScope.Player, game.identifier.id).values()];
+    if (!isPlayerTurn(players, unit.playerId, game.playerTurn)) {
+      return undefined;
+    }
+
     const transports = [...this.objectService.loadAllFromGame<TransportObject>(AppScope.Transport, game.identifier.id).values()];
-    if (isLoaded(transports, unit.identifier.id) || isLoaded(transports, target.identifier.id)) {
+    if (isTransported(transports, unit.identifier.id) || isTransported(transports, target.identifier.id)) {
       return undefined;
     }
 
