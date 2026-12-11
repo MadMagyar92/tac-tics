@@ -55,16 +55,9 @@ describe.each(services)("$name", ({ scope, file, create }) => {
     };
 
     describe("starting up", () => {
-        it("accepts its own scope and no other", () => {
-            const { service } = start();
-            expect(service.accept(scope)).toBe(true);
-            for (const other of services.map((s) => s.scope).filter((name) => name !== scope)) expect(service.accept(other), other).toBe(false);
-            for (const name of ["", `${scope}s`, scope.toUpperCase(), "transport", "action"]) expect(service.accept(name), name).toBe(false);
-        });
-
         it("knows its scope", () => {
             const { service } = start();
-            expect(service.scope).toBe(scope);
+            expect(service.getScope()).toBe(scope);
         });
 
         it("loads the whole object file, in order", () => {

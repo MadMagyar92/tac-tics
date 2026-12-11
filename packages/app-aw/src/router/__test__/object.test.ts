@@ -147,8 +147,8 @@ describe("objectRouter", () => {
       const app = createApp(objects, [actionOn("poke", AppScope.Unit), actionOn("ping", AppScope.Game)]);
       const game = objects.load<GameObject>(AppScope.Game, { id: "game-1" });
       const unit = objects.load<UnitObject>(AppScope.Unit, { id: "unit-1", gameId: "game-1" });
-      expect((await request(app).get("/game/game-1/unit/unit-1/action/poke")).body).toEqual({ name: "poke", game, unit });
-      expect((await request(app).post("/game/game-1/action/ping")).body).toEqual({ name: "ping", game });
+      expect((await request(app).get("/game/game-1/unit/unit-1/a/poke")).body).toEqual({ name: "poke", game, unit });
+      expect((await request(app).post("/game/game-1/a/ping")).body).toEqual({ name: "ping", game });
     });
 
     it("are not right under an object, where its children are", async () => {
@@ -159,14 +159,14 @@ describe("objectRouter", () => {
 
     it("of another scope, or of no scope, are not under the objects of the route", async () => {
       const app = createApp(createObjects(), [actionOn("poke", AppScope.Unit), actionOn("create", undefined)]);
-      expect((await request(app).get("/game/game-1/action/poke")).status).toBe(404);
-      expect((await request(app).get("/game/game-1/action/create")).status).toBe(404);
-      expect((await request(app).get("/game/action/create")).status).toBe(404);
+      expect((await request(app).get("/game/game-1/a/poke")).status).toBe(404);
+      expect((await request(app).get("/game/game-1/a/create")).status).toBe(404);
+      expect((await request(app).get("/game/a/create")).status).toBe(404);
     });
 
     it("are not carried out on an object that does not exist", async () => {
       const app = createApp(createObjects(), [actionOn("poke", AppScope.Unit)]);
-      expect((await request(app).post("/game/game-1/unit/nope/action/poke")).body).toEqual({ error: "Unit nope not found in game game-1" });
+      expect((await request(app).post("/game/game-1/unit/nope/a/poke")).body).toEqual({ error: "Unit nope not found in game game-1" });
     });
   });
 

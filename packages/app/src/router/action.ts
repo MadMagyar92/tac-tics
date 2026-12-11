@@ -46,7 +46,7 @@ export function actionRouter<I extends ObjectInput, J extends ActionInput & I, P
     const path = getPathOfArguments(given);
 
     router.get(path, (req, res) => {
-      const input = getInput(res.locals);
+      const input = getInputFromLocals(res.locals);
       const values = getArguments(req, res, input, given);
       if (!values) {
         return;

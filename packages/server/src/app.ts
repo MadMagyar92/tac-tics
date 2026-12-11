@@ -14,7 +14,7 @@ export function createApp({ appConfigPath }: AppOptions) {
   const actionService = new AWActionServiceImpl(objectService, definitionService);
 
   for (const action of ACTION_ROUTES.filter(({ scope }) => scope === undefined)) {
-    app.use(`/action/${action.name}`, actionRouter(objectService, actionService, action, PASSIVE_ROUTES));
+    app.use(`/a/${action.name}`, actionRouter(objectService, actionService, action, PASSIVE_ROUTES));
   }
   for (const route of OBJECT_ROUTES) {
     app.use(`/${route.scope}`, objectRouter(objectService, route, actionService, ACTION_ROUTES, PASSIVE_ROUTES));

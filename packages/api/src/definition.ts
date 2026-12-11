@@ -27,13 +27,12 @@ export type Definition = {
 export interface DefinitionHandler<D extends Definition> extends AppConfigService<DefinitionKey, D> {
 
     /**
-     * Check if the handler holds the definitions of a scope.
-     * Each handler holds exactly one scope.
+     * Get the scope of the definitions the handler holds.
+     * Each handler holds exactly one scope, which no other handler holds.
      *
-     * @param scope The scope to check.
-     * @returns `true` if the scope is the handler's, otherwise `false`.
+     * @returns The scope of the definitions.
      */
-    accept(scope: string): boolean;
+    getScope(): string;
 
     /**
      * Get the definition of a key.

@@ -48,13 +48,12 @@ export type UiBaseObject<I extends Id>  = BaseObject<I> & {
 export interface ObjectHandler<I extends Id, O extends BaseObject<I>> extends AppConfigService<I, O> {
 
   /**
-   * Check if the handler holds the objects of a scope.
-   * Each handler holds exactly one scope.
+   * Get the scope of the objects the handler holds.
+   * Each handler holds exactly one scope, which no other handler holds.
    *
-   * @param scope The scope to check.
-   * @returns `true` if the scope is the handler's, otherwise `false`.
+   * @returns The scope of the objects.
    */
-  accept(scope: string): boolean;
+  getScope(): string;
 
   /**
    * Load every object that belongs to a game.

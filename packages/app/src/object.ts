@@ -7,7 +7,7 @@ export abstract class MemoryObjectHandler<I extends Id, O extends BaseObject<I>>
     private objects = new Map<string, O>();
     private readonly file: string;
 
-    protected constructor(readonly scope: string, appConfigPath: string, appConfig: AppConfig) {
+    protected constructor(private readonly scope: string, appConfigPath: string, appConfig: AppConfig) {
         const { file, contents } = loadScopeFile<O>(appConfig, scope, "object", appConfigPath);
         this.file = file;
         if (!Array.isArray(contents)) {
@@ -51,8 +51,8 @@ export abstract class MemoryObjectHandler<I extends Id, O extends BaseObject<I>>
         return this.loadAll();
     }
 
-    accept(scope: string): boolean {
-        return scope === this.scope;
+    getScope(): string {
+        return this.scope;
     }
 
     load(identifier: I): O | undefined {
@@ -95,7 +95,7 @@ export class ObjectServiceImpl implements ObjectService {
         const appConfig = loadAppConfigFile(appConfigPath);
         this.handlers = handlerTypes.map((HandlerType) => new HandlerType(appConfigPath, appConfig));
         for (const { scope, object } of appConfig) {
-            if (object !== undefined && !this.handlers.some((handler) => handler.accept(scope))) {
+            if (object !== undefined && !this.handlers.some((handler) => handler.getScope() === scope)) {
                 throw new Error(`App config ${appConfigPath} maps objects for the unknown scope "${scope}"`);
             }
         }
@@ -122,7 +122,7 @@ export class ObjectServiceImpl implements ObjectService {
     }
 
     private getHandler(scope: string): ObjectHandler<Id, BaseObject<Id>> {
-        const handler = this.handlers.find((handler) => handler.accept(scope));
+        const handler = this.handlers.find((handler) => handler.getScope() === scope);
         if (!handler) {
             throw new Error(`No object handler accepts the scope "${scope}"`);
         }

@@ -39,14 +39,7 @@ describe.each([
     const definitions = (): any[] => JSON.parse(readFileSync(file, "utf8"));
 
     it("has its scope", () => {
-        expect(create(realAppConfig).scope).toBe(scope);
-    });
-
-    it("accepts its scope and no others", () => {
-        const handler = create(realAppConfig);
-        expect(handler.accept(scope)).toBe(true);
-        expect(handler.accept(`${scope}s`)).toBe(false);
-        expect(handler.accept("action")).toBe(false);
+        expect(create(realAppConfig).getScope()).toBe(scope);
     });
 
     it("holds the definitions of its file, and no others", () => {

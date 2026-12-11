@@ -50,7 +50,7 @@ import {
   type WaitActionInput,
   type WaitActionResult,
 } from "@tac-tics/api-aw";
-import { samePosition } from "@tac-tics/app";
+import { sameKey, samePosition } from "@tac-tics/app";
 import { ATTACK_ACTION } from "../action/command/attack";
 import { CAPTURE_ACTION } from "../action/command/capture";
 import { JOIN_ACTION } from "../action/command/join";
@@ -95,11 +95,12 @@ export const OBJECT_ROUTES: ObjectRoute[] = [
 
 /**
  * The routes of every action, each linked to the route of the objects it acts on, with the arguments it reads from the sections of its path.
- * New maps are server actions, new games act on a map, ending the turn and resigning on a game, deploying on an outpost, and attacking, capturing, joining, loading, transporting (unloading), supplying and waiting on a unit.
+ * New maps are server actions, new games act on a map, ending the turn and resigning on a game, deploying on an outpost, and attacking, capturing, transporting (unloading), supplying and moving on a unit.
  * The last argument of each action of a unit is the path the unit moves along before it acts, which is optional: left off, the unit acts where it stands. The move is
- * planned first, then the action on the unit as the move leaves it, before either is saved, and only a join or a load can follow a move that ends on another unit: the ally
- * it joins, or the transporter it loads the unit into, found on the square the move leaves the unit on, as a capture finds its outpost. Both refuse a move that is
- * interrupted, which may stop on another ally, and a join is also given the unit's move as the move leaves it, since it joins the fuel the path left.
+ * planned first, then the action on the unit as the move leaves it, before either is saved.
+ * Moving carries out the action the square the move leaves the unit on implies: a wait on an empty square, or its own, and on another unit, the only other square a move
+ * can end on, a join into the ally of its kind there, or else a load into the transporter there, found as a capture finds its outpost. Moving refuses a move that is
+ * interrupted, which may stop on another ally, and gives a join the unit's move as the move leaves it, since it joins the fuel the path left.
  * The actions that follow another have their own routes, in {@link PASSIVE_ROUTES}.
  */
 export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[] = [
@@ -184,27 +185,6 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
     },
     move: getPathMove(false),
   }),
-  defineAction<MovedUnitObjectInput, JoinActionInput, JoinActionResult>({
-    name: JOIN_ACTION,
-    scope: AppScope.Unit,
-    arguments: [getPathArgument()],
-    getInput: (objectService, name, input) => {
-      const { move } = input;
-      const target = loadOtherAtPosition(objectService, input.game, input.unit);
-      return target && move && { name, ...input, move, target };
-    },
-    move: getPathMoveForJoin(),
-  }),
-  defineAction<UnitObjectInput, LoadActionInput, LoadActionResult>({
-    name: LOAD_ACTION,
-    scope: AppScope.Unit,
-    arguments: [getPathArgument()],
-    getInput: (objectService, name, input) => {
-      const target = loadOtherAtPosition(objectService, input.game, input.unit);
-      return target && { name, ...input, target };
-    },
-    move: getPathMove(true),
-  }),
   defineAction<UnitObjectInput, TransportActionInput, TransportActionResult>({
     name: TRANSPORT_ACTION,
     scope: AppScope.Unit,
@@ -235,12 +215,18 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
     getInput: (_objectService, name, input) => ({ name, ...input }),
     move: getPathMove(false),
   }),
-  defineAction<UnitObjectInput, WaitActionInput, WaitActionResult>({
-    name: WAIT_ACTION,
+  defineAction<MovedUnitObjectInput, WaitActionInput | JoinActionInput | LoadActionInput, WaitActionResult | JoinActionResult | LoadActionResult>({
+    name: MOVE_ACTION,
     scope: AppScope.Unit,
     arguments: [getPathArgument()],
-    getInput: (_objectService, name, input) => ({ name, ...input }),
-    move: getPathMove(false),
+    getInput: (objectService, _name, { move, ...input }) => {
+      const target = loadOtherAtPosition(objectService, input.game, input.unit);
+      if (!target) {
+        return { name: WAIT_ACTION, ...input };
+      }
+      return sameKey(target.definition, input.unit.definition) ? move && { name: JOIN_ACTION, ...input, move, target } : { name: LOAD_ACTION, ...input, target };
+    },
+    move: getPathMoveForJoin(),
   }),
 ];
 

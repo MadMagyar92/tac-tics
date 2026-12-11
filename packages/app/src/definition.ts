@@ -6,7 +6,7 @@ import { isDefinitionKey, isPlainObject } from "./validators";
 export abstract class MemoryDefinitionHandler<D extends Definition> implements DefinitionHandler<D> {
     private definitions = new Map<string, D>();
 
-    protected constructor(readonly scope: string, path: string, config: AppConfig) {
+    protected constructor(private readonly scope: string, path: string, config: AppConfig) {
         const { file, contents } = loadScopeFile<D>(config, scope, "definition", path);
         if (!Array.isArray(contents)) {
             throw new Error(`${file} must hold a list of definitions`);
@@ -42,12 +42,12 @@ export abstract class MemoryDefinitionHandler<D extends Definition> implements D
         }));
     }
 
-    accept(scope: string): boolean {
-        return scope === this.scope;
+    getScope(): string {
+        return this.scope;
     }
 
     get(key: DefinitionKey): D | undefined {
-        return this.accept(key.scope) ? this.definitions.get(key.name) : undefined;
+        return key.scope === this.scope ? this.definitions.get(key.name) : undefined;
     }
 };
 
@@ -65,7 +65,7 @@ export class DefinitionServiceImpl implements DefinitionService {
         const appConfig = loadAppConfigFile(appConfigPath);
         this.handlers = handlerTypes.map((HandlerType) => new HandlerType(appConfigPath, appConfig));
         for (const { scope, definition } of appConfig) {
-            if (definition !== undefined && !this.handlers.some((handler) => handler.accept(scope))) {
+            if (definition !== undefined && !this.handlers.some((handler) => handler.getScope() === scope)) {
                 throw new Error(`App config ${appConfigPath} maps definitions for the unknown scope "${scope}"`);
             }
         }
@@ -80,7 +80,7 @@ export class DefinitionServiceImpl implements DefinitionService {
     }
 
     private getHandler(scope: string): DefinitionHandler<Definition> {
-        const handler = this.handlers.find((handler) => handler.accept(scope));
+        const handler = this.handlers.find((handler) => handler.getScope() === scope);
         if (!handler) {
             throw new Error(`No definition handler accepts the scope "${scope}"`);
         }
