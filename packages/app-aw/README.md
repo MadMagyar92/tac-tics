@@ -40,7 +40,7 @@ Names in this repo differ from the game's in a few places: an **outpost** is a p
 
 What end-turn, and the start of the next player's turn that follows it (add-funds, repair-all and supply-all), still has to do.
 
-- [ ] Cities and HQs repair and refill ground units. Today only properties that can build repair anything.
+- [x] Cities and HQs repair and refill ground units. Each outpost definition names the deploy definition of the units it repairs, its `repair`: cities, HQs and factories repair the units a factory deploys, airports and ports those they deploy.
 - [ ] The first player gets the start of their first turn (income, repair, supply). Today every player starts with 0 funds and nothing runs until the first end-turn.
 - [ ] Funds stop at the player definition's `fundsMax`, which is defined but never checked.
 - [ ] Daily fuel: copters burn 2 a day, fighters and bombers 5, and ships 1, or 5 for a dived sub once subs can dive.
@@ -66,7 +66,7 @@ What end-turn, and the start of the next player's turn that follows it (add-fund
 ### Fog of war
 
 - [ ] Fog is a setting of a game.
-- [ ] Units see as far as their `visionMax`, which is defined but never used, and players see what their properties stand on.
+- [ ] Units see as far as their vision, which unit definitions do not hold yet, and players see what their properties stand on.
 - [ ] Infantry and mechs on mountains see 3 farther.
 - [ ] Units in woods and reefs stay hidden unless an enemy is next to them.
 - [ ] Objects a player cannot see are left out of what the server gives that player.
@@ -108,6 +108,8 @@ What end-turn, and the start of the next player's turn that follows it (add-fund
 
 The text UI (`renderTerrain` in the client package) stays. Alongside it:
 
-- [ ] Add React to the client package for web components.
-- [ ] A game component: one overarching game object that holds its terrain, outposts, units and the rest.
-- [ ] Render the terrain, outposts and units of the game as components on a grid, each at its position coordinates.
+- [x] Web components in the client package, as native custom elements, so it needs no React.
+- [x] A game component, `<tac-game>`: one overarching game object that loads its game, players, outposts, units and the terrain of its map in bulk, and holds the grid of its squares.
+- [x] Render the terrain, outposts and units of the game as components on a grid: each `<tac-square>` points to the `<tac-terrain>` or `<tac-outpost>` at its position and the `<tac-unit>` on it.
+- [ ] Final sprites, in place of the placeholders the client's `sprite.ts` draws.
+- [ ] Carry out actions from the UI: select a unit, preview its moves and actions with `GET`, and `POST` the one chosen.

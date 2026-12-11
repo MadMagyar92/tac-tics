@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>tac-tics sprites</title>
+  <style>
+    body { margin: 0; padding: 16px 24px; background: #161b24; color: #e8ecf2; font: 14px/1.4 system-ui, sans-serif; }
+    a { color: #9cc4ff; }
+  </style>
+</head>
+<body>
+  <p><a href="./">Back to the game</a> · zoom with <code>?size=&lt;pixels&gt;</code></p>
+  <tac-gallery></tac-gallery>
+  <script type="module">
+    import "./index.js";
+    const size = new URLSearchParams(location.search).get("size");
+    if (size) {
+      document.querySelector("tac-gallery").style.setProperty("--tac-square-size", `${Number(size)}px`);
+    }
+  </script>
+</body>
+</html>

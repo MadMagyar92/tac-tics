@@ -44,8 +44,8 @@ describe("AWDefinitionServiceImpl", () => {
             expect(service.get({ scope: "game", name: "2-player" })).toEqual({ definition: { scope: "game", name: "2-player" }, turnsMax: 100, playersMax: 2 });
             expect(service.get({ scope: "player", name: "orange-star" })).toEqual({ definition: { scope: "player", name: "orange-star" }, fundsMax: 999999 });
             expect(service.get({ scope: "terrain", name: "mountain" })).toEqual({ definition: { scope: "terrain", name: "mountain" }, defense: 4 });
-            expect(service.get({ scope: "outpost", name: "factory" })).toEqual({ definition: { scope: "outpost", name: "factory" }, defense: 3, deploy: { scope: "deploy", name: "factory" } });
-            expect(service.get({ scope: "outpost", name: "city" })).toEqual({ definition: { scope: "outpost", name: "city" }, defense: 3 });
+            expect(service.get({ scope: "outpost", name: "factory" })).toEqual({ definition: { scope: "outpost", name: "factory" }, defense: 3, deploy: { scope: "deploy", name: "factory" }, repair: { scope: "deploy", name: "factory" } });
+            expect(service.get({ scope: "outpost", name: "city" })).toEqual({ definition: { scope: "outpost", name: "city" }, defense: 3, repair: { scope: "deploy", name: "factory" } });
             expect(service.get({ scope: "deploy", name: "airport" })).toEqual({
                 definition: { scope: "deploy", name: "airport" },
                 allowed: ["t-copter", "b-copter", "fighter", "bomber"].map((name) => ({ unit: { scope: "unit", name } })),
@@ -53,7 +53,6 @@ describe("AWDefinitionServiceImpl", () => {
             expect(service.get({ scope: "unit", name: "tank" })).toEqual({
                 definition: { scope: "unit", name: "tank" },
                 fundsCost: 7000,
-                visionMax: 3,
                 fuelMax: 60,
                 moveMax: 6,
                 move: { scope: "move", name: "tread" },

@@ -27,7 +27,6 @@ const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 const unitDefinition = (name: string, attacks: string[]): UnitDefinition => ({
   definition: key("unit", name),
   fundsCost: 7000,
-  visionMax: 3,
   fuelMax: 60,
   moveMax: 6,
   move: key("move", "tread"),

@@ -140,7 +140,7 @@ Ending a turn starts the turn of the next player. Only that player and their uni
 
 1. **Ready:** each of their units can move and act again. End-turn does this as it hands the turn over.
 2. **Funds:** add-funds, right after, with no route of its own: the player gets 1000 for each outpost they hold, before any repair is paid for.
-3. **Repair:** repair-all, right after add-funds, also with no route of its own: each of their units on an outpost they hold whose deploy allows the unit, such as a fighter on an airport, is refilled with fuel and ammo for free. It is also repaired by 20 health, never past full, for a tenth of its cost per 10 health or part of it, or by 10 when the funds only cover that, as far as the funds go, in the order the units are held. Cities and HQs deploy nothing, so they repair nothing.
+3. **Repair:** repair-all, right after add-funds, also with no route of its own: each of their units on an outpost they hold whose repair allows the unit, such as a fighter on an airport or a tank on a city, is refilled with fuel and ammo for free. It is also repaired by 20 health, never past full, for a tenth of its cost per 10 health or part of it, or by 10 when the funds only cover that, as far as the funds go, in the order the units are held. Cities and HQs repair and refill the ground units a factory deploys, though they deploy nothing.
 4. **Supply:** supply-all, right after repair-all, also with no route of its own: each of their units with a supply, such as an APC, supplies the units beside it as the supply action would. It is not the unit's action, so the unit can still move and act.
 
 ## Errors

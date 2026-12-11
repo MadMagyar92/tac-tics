@@ -36,7 +36,6 @@ const attackDefinition = (name: string, ammoMax: number): AttackDefinition => ({
 const kind = (name: string, fundsCost: number, fuelMax: number, attacks: string[]): UnitDefinition => ({
   definition: key("unit", name),
   fundsCost,
-  visionMax: 2,
   fuelMax,
   moveMax: 3,
   move: key("move", "foot"),

@@ -95,7 +95,6 @@ const attackDefinition = (name: string, ammoMax: number): AttackDefinition => ({
 const kind = (name: string, transport?: string, supply?: string): UnitDefinition => ({
   definition: key("unit", name),
   fundsCost: 1000,
-  visionMax: 2,
   fuelMax: 70,
   moveMax: 3,
   move: key("move", "tread"),

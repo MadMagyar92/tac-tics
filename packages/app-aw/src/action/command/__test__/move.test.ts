@@ -38,7 +38,6 @@ const moveDefinition = (name: string, costs: Record<string, number>, outposts: R
 const infantry: UnitDefinition = {
   definition: key("unit", "infantry"),
   fundsCost: 1000,
-  visionMax: 2,
   fuelMax: 99,
   moveMax: 3,
   move: key("move", "foot"),

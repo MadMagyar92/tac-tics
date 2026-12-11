@@ -701,6 +701,21 @@ describe("createApp with a unit on a city", () => {
     expect((await request(app).get("/game/game-1/unit/infantry-1")).body.health).toBe(100);
   });
 
+  it("repairs and refills the ground units of the next player on its cities and headquarters, as on its factories, though they deploy nothing", async () => {
+    const { directory, appConfig } = copyConfig();
+    editObjects(directory, "outpost", (outposts) => {
+      outposts.find(({ identifier }) => identifier.id === "outpost-039").playerId = "player-2";
+    });
+    addWoundedOf(directory, "infantry-2", { x: 9, y: 2 }); // outpost-039, a city given to player-2
+    addWoundedOf(directory, "infantry-3", { x: 12, y: 2 }); // outpost-042, the headquarters of player-2
+    const app = createApp({ appConfigPath: appConfig });
+
+    await request(app).post("/game/game-1/a/end-turn");
+
+    expect(await suppliesOf(app, "infantry-2")).toEqual([70, 99, 99]);
+    expect(await suppliesOf(app, "infantry-3")).toEqual([70, 99, 99]);
+  });
+
   it("previews only the end of the turn, which neither repairs nor supplies anything", async () => {
     const { directory, appConfig } = copyConfig();
     addWoundedOf(directory, "infantry-2", { x: 11, y: 1 });

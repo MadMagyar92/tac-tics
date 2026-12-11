@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>tac-tics</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 12px; background: #161b24; color: #e8ecf2; font: 14px/1.4 system-ui, sans-serif; }
+    a { color: #9cc4ff; }
+  </style>
+</head>
+<body>
+  <tac-game></tac-game>
+  <p><a href="sprites.html">Every sprite</a> · show another game with <code>?game=&lt;gameId&gt;</code></p>
+  <script type="module">
+    import "./index.js";
+    document.querySelector("tac-game").setAttribute("game-id", new URLSearchParams(location.search).get("game") ?? "game-1");
+  </script>
+</body>
+</html>

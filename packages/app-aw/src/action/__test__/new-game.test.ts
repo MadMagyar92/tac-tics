@@ -35,7 +35,6 @@ const attackDefinition = (name: string, ammoMax: number): AttackDefinition => ({
 const kind = (name: string, fuelMax: number, attacks: string[], transport?: string, supply?: string): UnitDefinition => ({
   definition: key("unit", name),
   fundsCost: 1000,
-  visionMax: 2,
   fuelMax,
   moveMax: 3,
   move: key("move", name === "apc" ? "tread" : "foot"),
@@ -50,6 +49,7 @@ const outpostDefinition = (name: string, deploy?: string): OutpostDefinition => 
   definition: key("outpost", name),
   defense: 3,
   deploy: deploy === undefined ? undefined : key("deploy", deploy),
+  repair: undefined,
 });
 
 type Placements = Pick<MapDefinition, "outposts" | "units">;

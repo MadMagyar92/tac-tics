@@ -10,9 +10,9 @@ import type {
   AttackDefinition,
   AttackObject,
   DeployDefinition,
-  DeployObject,
   GameObject,
   MoveObject,
+  OutpostDefinition,
   OutpostObject,
   PlayerObject,
   RepairAllActionInput,
@@ -27,7 +27,6 @@ import { REPAIR_ALL_ACTION, RepairAllActionHandler } from "../repair-all";
 const unitDefinition = (name: string, move: string, fundsCost: number, fuelMax: number, supply: string | undefined = undefined): UnitDefinition => ({
   definition: { scope: "unit", name },
   fundsCost,
-  visionMax: 2,
   fuelMax,
   moveMax: 3,
   move: { scope: "move", name: move },
@@ -51,6 +50,13 @@ const deployDefinition = (name: string, units: string[]): DeployDefinition => ({
   allowed: units.map((unit) => ({ unit: { scope: "unit", name: unit } })),
 });
 
+const outpostDefinition = (name: string, repair: string | undefined): OutpostDefinition => ({
+  definition: { scope: "outpost", name },
+  defense: 3,
+  deploy: undefined,
+  repair: repair === undefined ? undefined : { scope: "deploy", name: repair },
+});
+
 const definitions: Definition[] = [
   unitDefinition("infantry", "foot", 1000, 99),
   unitDefinition("apc", "tread", 5000, 70, "apc"),
@@ -63,13 +69,20 @@ const definitions: Definition[] = [
   deployDefinition("factory", ["infantry", "apc", "tank", "recon"]),
   deployDefinition("airport", ["fighter"]),
   deployDefinition("port", ["cruiser", "lander"]),
+  outpostDefinition("factory", "factory"),
+  outpostDefinition("city", "factory"),
+  outpostDefinition("headquarters", "factory"),
+  outpostDefinition("airport", "airport"),
+  outpostDefinition("port", "port"),
+  outpostDefinition("lab", undefined),
+  outpostDefinition("tower", "tower"),
 ];
 
 const storeKey = ({ id, gameId, unitId }: UnitReferenceId) => `${gameId}:${unitId}:${id}`;
 
 /**
  * A repair-all handler on a definition service that knows `definitions`, and an object service that holds `players`, `units`, `outposts`, `moves` and
- * `attacks`, and the deploy named after the kind of each outpost that names one. It remembers every save, in order.
+ * `attacks`, and no deploys. It remembers every save, in order.
  */
 function createWorld(players: PlayerObject[], units: UnitObject[] = [], outposts: OutpostObject[] = [], moves: MoveObject[] = [], attacks: AttackObject[] = []) {
   const known = new Map(definitions.map((definition) => [`${definition.definition.scope}:${definition.definition.name}`, definition]));
@@ -83,7 +96,6 @@ function createWorld(players: PlayerObject[], units: UnitObject[] = [], outposts
   };
 
   const loaded = new Map<string, BaseObject<UnitReferenceId>>([...moves, ...attacks].map((object) => [`${object.definition.scope}:${storeKey(object.identifier)}`, object]));
-  const deploys = outposts.flatMap(({ identifier, definition, deployId }): DeployObject[] => (deployId ? [{ identifier: { id: deployId, gameId: identifier.gameId, outpostId: identifier.id }, definition: { scope: "deploy", name: definition.name } }] : []));
   const saves: string[] = [];
   const savedUnits: UnitObject[] = [];
   const savedPlayers: PlayerObject[] = [];
@@ -99,10 +111,6 @@ function createWorld(players: PlayerObject[], units: UnitObject[] = [], outposts
       return new Map(objects.filter(({ identifier }) => "gameId" in identifier && identifier.gameId === gameId).map((object) => [object.identifier, object])) as unknown as Map<O["identifier"], O>;
     },
     load<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]) {
-      if (scope === "deploy") {
-        const { id, gameId, outpostId } = identifier as DeployObject["identifier"];
-        return deploys.find(({ identifier: candidate }) => candidate.id === id && candidate.gameId === gameId && candidate.outpostId === outpostId) as unknown as O | undefined;
-      }
       if (scope !== "move" && scope !== "attack") {
         return unexpected(`load in the scope "${scope}"`);
       }
@@ -287,10 +295,10 @@ describe("RepairAllActionHandler", () => {
       ["fighter", "airport", true],
       ["cruiser", "port", true],
       ["lander", "port", true],
-      ["infantry", "city", false],
-      ["infantry", "headquarters", false],
-      ["recon", "city", false],
-      ["tank", "headquarters", false],
+      ["infantry", "city", true],
+      ["infantry", "headquarters", true],
+      ["recon", "city", true],
+      ["tank", "headquarters", true],
       ["infantry", "airport", false],
       ["infantry", "port", false],
       ["tank", "port", false],
@@ -304,8 +312,12 @@ describe("RepairAllActionHandler", () => {
       expect(healthOf(savedUnits)).toEqual(repaired ? [70] : []);
     });
 
-    it("does not repair a unit on an outpost whose deploy definition is not known, nor charge for it", () => {
-      const { handler, savedUnits, savedPlayers } = createWorld(fundedPlayers(), [woundedAt(0, 50)], [outpost(0, "p2", "g1", "silo")]);
+    it.each([
+      ["whose definition is not known", "silo"],
+      ["whose definition names no repair", "lab"],
+      ["whose repair is not known", "tower"],
+    ])("does not repair a unit on an outpost %s, nor charge for it", (_why, kind) => {
+      const { handler, savedUnits, savedPlayers } = createWorld(fundedPlayers(), [woundedAt(0, 50)], [outpost(0, "p2", "g1", kind)]);
       executePlan(handler, handler.plan(repairAll())!);
       expect(savedUnits).toEqual([]);
       expect(fundsOf(savedPlayers)).toEqual([10000]);
@@ -353,13 +365,13 @@ describe("RepairAllActionHandler", () => {
   });
 
   describe("supplies", () => {
-    /** The factory at (`x`, `y`) of the game, held by `playerId`, which deploys and repairs the ground units. */
-    const outpostAt = (x: number, y: number, playerId: string): OutpostObject => ({
+    /** The outpost of the kind `definition` at (`x`, `y`) of the game, held by `playerId`, a factory unless it says otherwise, which repairs the ground units. */
+    const outpostAt = (x: number, y: number, playerId: string, definition = "factory"): OutpostObject => ({
       identifier: { id: `outpost-${x}-${y}`, gameId: "g1" },
-      definition: { scope: "outpost", name: "factory" },
+      definition: { scope: "outpost", name: definition },
       position: { x, y },
       playerId,
-      deployId: "deploy-1",
+      deployId: definition === "factory" ? "deploy-1" : undefined,
     });
 
     /** A unit of the kind `definition` and of `playerId` at (`x`, `y`), with 50 health, armed with the attack "attack-1", and with the supply "supply-1" if it is an APC. */
@@ -445,7 +457,13 @@ describe("RepairAllActionHandler", () => {
       expect(world.savedUnits.map(({ health }) => health)).toEqual([50]);
     });
 
-    it("does not supply a unit on an outpost whose deploy definition does not allow its kind", () => {
+    it.each(["city", "headquarters"])("refuels and rearms a ground unit on a %s its player holds, as a factory does, though it deploys none", (kind) => {
+      const world = supplyWorld([armedAt("u1", 0, 0)], [outpostAt(0, 0, "p2", kind)]);
+      executePlan(world.handler, world.handler.plan(repairAll())!);
+      expect(suppliedOf(world)).toEqual({ moves: [["u1", 99]], attacks: [["u1", 9]] });
+    });
+
+    it("does not supply a unit on an outpost whose repair does not allow its kind", () => {
       const fighter = armedAt("u1", 0, 0, "p2", "fighter");
       const world = createWorld(fundedPlayers(), [fighter], [outpostAt(0, 0, "p2")], [moveOf("u1")], [attackOf("u1")]);
       executePlan(world.handler, world.handler.plan(repairAll())!);

@@ -1,12 +1,11 @@
-import type { ActionHandler, DefinitionService, ObjectService } from "@tac-tics/api";
+import type { ActionHandler, DefinitionKey, DefinitionService, ObjectService } from "@tac-tics/api";
 import {
   AppScope,
   type AttackDefinition,
   type AttackObject,
   type DeployDefinition,
-  type DeployObject,
-  type GameReferenceId,
   type MoveObject,
+  type OutpostDefinition,
   type OutpostObject,
   type PlayerObject,
   type RepairAllActionInput,
@@ -27,12 +26,13 @@ const UNIT_HEALTH_MAX = 100;
 
 /**
  * Repairs and supplies the units of the player whose order the game has the turn of, right after their funds are added: each of their units on an outpost
- * they hold whose deploy definition allows the unit's kind, such as a fighter on an airport. The supply of all their units follows it, for the units beside
- * each of their units that has a supply, such as an APC.
+ * they hold whose repair, the deploy definition its outpost definition names to repair, allows the unit's kind, such as a fighter on an airport, or a tank on
+ * a city, which repairs the units a factory deploys. The supply of all their units follows it, for the units beside each of their units that has a supply,
+ * such as an APC.
  *
  * A repair heals up to 20 health, never past full, for a tenth of the unit's cost for each 10 health or part of it, or heals 10 when the player can only
- * pay for that, in the order the units are held. Supplying fills up fuel and ammo for free, and an outpost that deploys no units, such as a city or a
- * headquarters, neither repairs nor supplies.
+ * pay for that, in the order the units are held. Supplying fills up fuel and ammo for free, and an outpost whose definition names no repair neither repairs
+ * nor supplies.
  */
 export class RepairAllActionHandler implements ActionHandler<RepairAllActionInput, RepairAllActionPlan, RepairAllActionResult> {
   constructor(
@@ -66,8 +66,8 @@ export class RepairAllActionHandler implements ActionHandler<RepairAllActionInpu
     for (const unit of units) {
       const unitDefinition = this.definitionService.get<UnitDefinition>(unit.definition);
       const outpost = outposts.find(({ playerId, position }) => playerId === unit.playerId && samePosition(position, unit.position));
-      const deployDefinition = outpost && this.getDeployDefinitionFromOutpost(outpost.identifier, outpost.deployId);
-      if (unitDefinition && deployDefinition?.allowed.some(({ unit: deployed }) => sameKey(deployed, unit.definition))) {
+      const repairDefinition = outpost && this.getRepairDefinitionFromOutpost(outpost.definition);
+      if (unitDefinition && repairDefinition?.allowed.some(({ unit: repaired }) => sameKey(repaired, unit.definition))) {
         repairs.repairs.push(unit);
         repairs.costs.push(Math.ceil((unitDefinition.fundsCost * REPAIR_HEALTH) / UNIT_HEALTH_MAX));
       }
@@ -75,9 +75,9 @@ export class RepairAllActionHandler implements ActionHandler<RepairAllActionInpu
     return repairs;
   }
 
-  private getDeployDefinitionFromOutpost(identifier: GameReferenceId, deployId: string | undefined): DeployDefinition | undefined {
-    const deploy = deployId && this.objectService.load<DeployObject>(AppScope.Deploy, { id: deployId, gameId: identifier.gameId, outpostId: identifier.id });
-    return deploy ? this.definitionService.get<DeployDefinition>(deploy.definition) : undefined;
+  private getRepairDefinitionFromOutpost(definition: DefinitionKey): DeployDefinition | undefined {
+    const repair = this.definitionService.get<OutpostDefinition>(definition)?.repair;
+    return repair && this.definitionService.get<DeployDefinition>(repair);
   }
 
   private getSuppliesFromUnits(units: UnitObject[]): Pick<RepairAllActionPlan, "moves" | "fuels" | "attacks" | "ammos"> {
