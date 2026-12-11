@@ -3,7 +3,6 @@ import type {
   ActionResult,
   ActionRoute,
   ActionRouteArgument,
-  ActionRouteChain,
   ActionRouteMove,
   ActionRouteValue,
   ActionRouteValueEntry,
@@ -11,6 +10,7 @@ import type {
   ObjectInput,
   ObjectRoute,
   ObjectService,
+  PassiveRoute,
 } from "@tac-tics/api";
 import {
   AppScope,
@@ -100,8 +100,7 @@ export const OBJECT_ROUTES: ObjectRoute[] = [
  * planned first, then the action on the unit as the move leaves it, before either is saved, and only a join or a load can follow a move that ends on another unit: the ally
  * it joins, or the transporter it loads the unit into, found on the square the move leaves the unit on, as a capture finds its outpost. Both refuse a move that is
  * interrupted, which may stop on another ally, and a join is also given the unit's move as the move leaves it, since it joins the fuel the path left.
- * The end of a turn is followed by the funds of the next player, then by the repair of all their units, then by the supply of all their units, and a resignation by the end of the turn of the player who resigns, then by the same three.
- * Each action that follows another is carried out on the game as it is saved once the actions before it are carried out.
+ * The actions that follow another have their own routes, in {@link PASSIVE_ROUTES}.
  */
 export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[] = [
   defineAction<ObjectInput, NewMapActionInput, NewMapActionResult>({
@@ -113,7 +112,7 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
         resolve: (_objectService, _input, name) => ({ scope: AppScope.Map, name }),
       },
     ],
-    buildInput: (_objectService, name, input, values) => {
+    getInput: (_objectService, name, input, values) => {
       const target = getValueFromKey<DefinitionKey>(values, "mapName");
       return { name, ...input, target };
     },
@@ -127,7 +126,7 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
         resolve: (_objectService, _input, name) => ({ scope: AppScope.Game, name }),
       },
     ],
-    buildInput: (_objectService, name, input, values) => {
+    getInput: (_objectService, name, input, values) => {
       const target = getValueFromKey<DefinitionKey>(values, "gameName");
       return { name, ...input, target };
     },
@@ -136,15 +135,13 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
     name: END_TURN_ACTION,
     scope: AppScope.Game,
     arguments: [],
-    buildInput: (_objectService, name, input) => ({ name, ...input }),
-    chain: [getChainFromName(ADD_FUNDS_ACTION), getChainFromName(REPAIR_ALL_ACTION), getChainFromName(SUPPLY_ALL_ACTION)],
+    getInput: (_objectService, name, input) => ({ name, ...input }),
   }),
   defineAction<GameObjectInput, ResignActionInput, ResignActionResult>({
     name: RESIGN_ACTION,
     scope: AppScope.Game,
     arguments: [],
-    buildInput: (_objectService, name, input) => ({ name, ...input }),
-    chain: [getChainFromName(END_TURN_ACTION), getChainFromName(ADD_FUNDS_ACTION), getChainFromName(REPAIR_ALL_ACTION), getChainFromName(SUPPLY_ALL_ACTION)],
+    getInput: (_objectService, name, input) => ({ name, ...input }),
   }),
   defineAction<OutpostObjectInput, DeployActionInput, DeployActionResult>({
     name: DEPLOY_ACTION,
@@ -155,7 +152,7 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
         resolve: (_objectService, _input, name) => ({ scope: AppScope.Unit, name }),
       },
     ],
-    buildInput: (_objectService, name, input, values) => {
+    getInput: (_objectService, name, input, values) => {
       const target = getValueFromKey<DefinitionKey>(values, "unitName");
       return { name, ...input, target };
     },
@@ -171,7 +168,7 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
       },
       getPathArgument(),
     ],
-    buildInput: (_objectService, name, input, values) => {
+    getInput: (_objectService, name, input, values) => {
       const target = getValueFromKey<UnitObject>(values, "targetId");
       return { name, ...input, target };
     },
@@ -181,7 +178,7 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
     name: CAPTURE_ACTION,
     scope: AppScope.Unit,
     arguments: [getPathArgument()],
-    buildInput: (objectService, name, input) => {
+    getInput: (objectService, name, input) => {
       const target = [...objectService.loadAllFromGame<OutpostObject>(AppScope.Outpost, input.game.identifier.id).values()].find((outpost) => samePosition(outpost.position, input.unit.position));
       return target && { name, ...input, target };
     },
@@ -191,7 +188,7 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
     name: JOIN_ACTION,
     scope: AppScope.Unit,
     arguments: [getPathArgument()],
-    buildInput: (objectService, name, input) => {
+    getInput: (objectService, name, input) => {
       const { move } = input;
       const target = loadOtherAtPosition(objectService, input.game, input.unit);
       return target && move && { name, ...input, move, target };
@@ -202,7 +199,7 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
     name: LOAD_ACTION,
     scope: AppScope.Unit,
     arguments: [getPathArgument()],
-    buildInput: (objectService, name, input) => {
+    getInput: (objectService, name, input) => {
       const target = loadOtherAtPosition(objectService, input.game, input.unit);
       return target && { name, ...input, target };
     },
@@ -224,7 +221,7 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
       },
       getPathArgument(),
     ],
-    buildInput: (_objectService, name, input, values) => {
+    getInput: (_objectService, name, input, values) => {
       const target = getValueFromKey<UnitObject>(values, "targetId");
       const terrain = getValueFromKey<TerrainObject | OutpostObject>(values, "terrainId");
       return { name, ...input, target, terrain };
@@ -235,16 +232,27 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
     name: SUPPLY_ACTION,
     scope: AppScope.Unit,
     arguments: [getPathArgument()],
-    buildInput: (_objectService, name, input) => ({ name, ...input }),
+    getInput: (_objectService, name, input) => ({ name, ...input }),
     move: getPathMove(false),
   }),
   defineAction<UnitObjectInput, WaitActionInput, WaitActionResult>({
     name: WAIT_ACTION,
     scope: AppScope.Unit,
     arguments: [getPathArgument()],
-    buildInput: (_objectService, name, input) => ({ name, ...input }),
+    getInput: (_objectService, name, input) => ({ name, ...input }),
     move: getPathMove(false),
   }),
+];
+
+/**
+ * The routes of every passive action, each carried out on a POST to the route of an action it follows, right after that action, on the game as it is saved once the actions before it are carried out.
+ * The end of a turn is followed by the funds of the next player, then by the repair of all their units, then by the supply of all their units, and a resignation by the end of the turn of the player who resigns, which the same three follow in turn.
+ */
+export const PASSIVE_ROUTES: PassiveRoute<ActionResult & GameObjectInput>[] = [
+  { name: END_TURN_ACTION, follows: [RESIGN_ACTION], getInput: getGameInput },
+  { name: ADD_FUNDS_ACTION, follows: [END_TURN_ACTION], getInput: getGameInput },
+  { name: REPAIR_ALL_ACTION, follows: [END_TURN_ACTION], getInput: getGameInput },
+  { name: SUPPLY_ALL_ACTION, follows: [END_TURN_ACTION], getInput: getGameInput },
 ];
 
 function defineAction<I extends ObjectInput, J extends ActionInput & I, R extends ActionResult>(
@@ -255,15 +263,6 @@ function defineAction<I extends ObjectInput, J extends ActionInput & I, R extend
 
 function getValueFromKey<O extends ActionRouteValue>(values: ActionRouteValueEntry<any>[], key: string): O {
   return values.find((value) => value.key === key)!.value;
-}
-
-function getChainFromName(name: string): ActionRouteChain<ActionResult & GameObjectInput> {
-  return {
-    buildInput: (objectService, { game }) => {
-      const saved = objectService.load<GameObject>(AppScope.Game, game.identifier);
-      return saved && { name, game: saved };
-    },
-  };
 }
 
 function loadUnitFromGame(objectService: ObjectService, gameId: string, id: string): UnitObject | undefined {
@@ -289,11 +288,11 @@ function loadTerrainFromGame(objectService: ObjectService, gameId: string, mapId
 
 function getPathMove(canEndOnAlly: boolean): ActionRouteMove<UnitObjectInput, MoveActionResult> {
   return {
-    buildInput: (_objectService, { game, unit }, values) => {
+    getInput: (_objectService, { game, unit }, values) => {
       const targets = getValueFromKey<(TerrainObject | OutpostObject)[]>(values, "pathId");
       return targets.length > 0 ? { name: MOVE_ACTION, game, unit, targets, canEndOnAlly } : undefined;
     },
-    buildObjectInput: (input, { unit, interrupted }) => (canEndOnAlly && interrupted ? undefined : { ...input, unit }),
+    getObjectInput: (input, { unit, interrupted }) => (canEndOnAlly && interrupted ? undefined : { ...input, unit }),
   };
 }
 
@@ -304,9 +303,9 @@ function loadOtherAtPosition(objectService: ObjectService, game: GameObject, uni
 function getPathMoveForJoin(): ActionRouteMove<MovedUnitObjectInput, MoveActionResult> {
   const pathMove = getPathMove(true);
   return {
-    buildInput: pathMove.buildInput,
-    buildObjectInput: (input, result) => {
-      const moved = pathMove.buildObjectInput(input, result);
+    getInput: pathMove.getInput,
+    getObjectInput: (input, result) => {
+      const moved = pathMove.getObjectInput(input, result);
       return moved && { ...moved, move: result.move };
     },
   };
@@ -323,4 +322,9 @@ function loadAllTerrainFromGame(objectService: ObjectService, game: GameObject):
     ...[...objectService.loadAll<TerrainObject>(AppScope.Terrain).values()].filter(({ identifier }) => identifier.mapId === game.mapId),
     ...objectService.loadAllFromGame<OutpostObject>(AppScope.Outpost, game.identifier.id).values(),
   ];
+}
+
+function getGameInput(objectService: ObjectService, name: string, { game }: GameObjectInput): (ActionInput & GameObjectInput) | undefined {
+  const saved = objectService.load<GameObject>(AppScope.Game, game.identifier);
+  return saved && { name, game: saved };
 }

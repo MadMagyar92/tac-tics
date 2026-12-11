@@ -46,10 +46,24 @@ export interface DefinitionHandler<D extends Definition> extends AppConfigServic
 };
 
 /**
- * Makes the handler of one scope's definitions, from the app config and the path it was read from.
- * Every handler a {@link DefinitionService} hands keys to is made this way.
+ * The constructor of a {@link DefinitionHandler}, made on the app config a
+ * {@link DefinitionService} reads and the path it was read from.
+ *
+ * Any class implementing {@link DefinitionHandler} with this constructor signature
+ * satisfies the type, so handlers are registered by class rather than by instance.
  */
-export type DefinitionHandlerType = new (appConfigPath: string, appConfig: AppConfig) => DefinitionHandler<Definition>;
+export interface DefinitionHandlerType {
+
+    /**
+     * Make the {@link DefinitionHandler} of one scope's definitions from the app config.
+     * Every handler is made once, when the {@link DefinitionService} is made.
+     *
+     * @param appConfigPath The path the app config was read from.
+     * @param appConfig The app config, which names the definition file of each scope.
+     * @returns The {@link DefinitionHandler} of a single scope.
+     */
+    new (appConfigPath: string, appConfig: AppConfig): DefinitionHandler<Definition>;
+};
 
 /**
  * A service for looking up the definitions of any scope. It hands each key to the

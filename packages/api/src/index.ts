@@ -30,9 +30,9 @@ export {
 export {
   type ActionRoute,
   type ActionRouteArgument,
-  type ActionRouteChain,
   type ActionRouteMove,
   type ActionRouteValue,
   type ActionRouteValueEntry,
   type ObjectRoute,
+  type PassiveRoute,
 } from "./route";

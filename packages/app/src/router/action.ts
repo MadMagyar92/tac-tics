@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import type { ActionInput, ActionPlan, ActionResult, ActionRoute, ActionRouteChain, ActionRouteValue, ActionRouteValueEntry, ActionService, ObjectInput, ObjectService } from "@tac-tics/api";
+import type { ActionInput, ActionPlan, ActionResult, ActionRoute, ActionRouteValue, ActionRouteValueEntry, ActionService, ObjectInput, ObjectService, PassiveRoute } from "@tac-tics/api";
 import { isNonEmptyString } from "../validators";
 
 /**
@@ -11,20 +11,32 @@ import { isNonEmptyString } from "../validators";
  *   name of the action. It changes nothing. With arguments that have candidates left off the end, it returns the
  *   result of every candidate that can be carried out.
  * - `POST /<arguments>` carries the action out and returns its result. The handler of the action saves what it
- *   changes. An action with a `chain` then carries each action of it out, in order, and returns the results of the
- *   action and of each action of the chain carried out, in order.
+ *   changes. It then carries out each passive action of `passiveRoutes` that follows the action, and each that
+ *   follows those in turn, depth first, and returns the result of the action, then the result of each passive
+ *   action carried out, in order.
  *
  * An action with a `move` is planned on the objects the preview of its move gives it, and both are planned before either is
  * carried out: a `GET` previews both, a `POST` carries out the move, then the action, and each returns both results under
- * `move` and `action`, in place of the result of the action alone.
+ * `move` and `action`, in place of the result of the action alone. Both are carried out before any passive action, and the
+ * passive actions of the move come before those of the action.
+ *
+ * Passive routes that follow each other in a loop are refused: making the router throws.
  */
 export function actionRouter<I extends ObjectInput, J extends ActionInput & I, P extends ActionPlan, R extends ActionResult>(
   objectService: ObjectService,
   actionService: ActionService,
   action: ActionRoute<I, J, R>,
+  passiveRoutes: PassiveRoute<ActionResult>[],
 ): Router {
   type ActionPlans = { move: ActionPlan | undefined; action: P };
   type ActionResults = { move: ActionResult | undefined; action: R };
+
+  for (const { name } of passiveRoutes) {
+    const loop = getLoopFromPath([name]);
+    if (loop) {
+      throw new Error(`The passive actions follow each other in a loop: ${loop.join(" → ")}`);
+    }
+  }
 
   const router = Router({ mergeParams: true });
   const count = action.arguments.length;
@@ -34,7 +46,7 @@ export function actionRouter<I extends ObjectInput, J extends ActionInput & I, P
     const path = getPathOfArguments(given);
 
     router.get(path, (req, res) => {
-      const input = getInputFromLocals(res.locals);
+      const input = getInput(res.locals);
       const values = getArguments(req, res, input, given);
       if (!values) {
         return;
@@ -71,9 +83,22 @@ export function actionRouter<I extends ObjectInput, J extends ActionInput & I, P
         return;
       }
       const results = executeActionPlans(plans);
+      const passives = [...(results.move ? executePassives(results.move) : []), ...executePassives(results.action)];
       const body = getBodyFromResults(results);
-      res.json(action.chain ? [body, ...executeChain(action.chain, results.action)] : body);
+      res.json(passives.length > 0 ? [body, ...passives] : body);
     });
+  }
+
+  function getLoopFromPath(path: string[]): string[] | undefined {
+    for (const { name, follows } of passiveRoutes) {
+      if (follows.includes(path[path.length - 1])) {
+        const loop = path.includes(name) ? [...path, name] : getLoopFromPath([...path, name]);
+        if (loop) {
+          return loop;
+        }
+      }
+    }
+    return undefined;
   }
 
   function getPathOfArguments(given: number): string {
@@ -123,19 +148,19 @@ export function actionRouter<I extends ObjectInput, J extends ActionInput & I, P
   }
 
   function getActionPlans(input: I, values: ActionRouteValueEntry<any>[]): ActionPlans | undefined {
-    const moveInput = action.move?.buildInput(objectService, input, values);
+    const moveInput = action.move?.getInput(objectService, input, values);
     if (!action.move || !moveInput) {
       const plan = getActionPlan(input, values);
       return plan && { move: undefined, action: plan };
     }
     const move = actionService.plan<ActionInput, ActionPlan>(moveInput);
-    const moved = move && action.move.buildObjectInput(input, actionService.preview<ActionPlan, ActionResult>(move));
+    const moved = move && action.move.getObjectInput(input, actionService.preview<ActionPlan, ActionResult>(move));
     const plan = moved && getActionPlan(moved, values);
     return plan && { move, action: plan };
   }
 
   function getActionPlan(input: I, values: ActionRouteValueEntry<any>[]): P | undefined {
-    const built = action.buildInput(objectService, action.name, input, values);
+    const built = action.getInput(objectService, action.name, input, values);
     return built && actionService.plan<J, P>(built);
   }
 
@@ -151,12 +176,18 @@ export function actionRouter<I extends ObjectInput, J extends ActionInput & I, P
     return { move: move && actionService.execute<ActionPlan, ActionResult>(move), action: actionService.execute<P, R>(plan) };
   }
 
-  function executeChain(chain: ActionRouteChain<R>[], result: R): ActionResult[] {
-    return chain.flatMap((link) => {
-      const input = link.buildInput(objectService, result);
-      const plan = input && actionService.plan<ActionInput, ActionPlan>(input);
-      return plan ? [actionService.execute<ActionPlan, ActionResult>(plan)] : [];
-    });
+  function executePassives(result: ActionResult): ActionResult[] {
+    return passiveRoutes
+      .filter(({ follows }) => follows.includes(result.name))
+      .flatMap((route) => {
+        const input = route.getInput(objectService, route.name, result);
+        const plan = input && actionService.plan<ActionInput, ActionPlan>(input);
+        if (!plan) {
+          return [];
+        }
+        const passive = actionService.execute<ActionPlan, ActionResult>(plan);
+        return [passive, ...executePassives(passive)];
+      });
   }
 
   return router;

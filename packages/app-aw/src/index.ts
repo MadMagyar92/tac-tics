@@ -164,4 +164,5 @@ export {
 export {
   ACTION_ROUTES,
   OBJECT_ROUTES,
+  PASSIVE_ROUTES,
 } from "./router/routes";

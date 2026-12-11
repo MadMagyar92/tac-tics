@@ -38,15 +38,15 @@ export type ActionRouteValueEntry<O extends ActionRouteValue> = {
 
 /**
  * Describes the route of an action. The action is mounted at a certain object {@link Scope},
- * with resolvers that load the objects to be passed as arguments. It can be carried out after a `move`, and followed by a `chain`.
+ * with resolvers that load the objects to be passed as arguments. It can be carried out after a `move`, and is followed by each {@link PassiveRoute}
+ * that follows its name.
  */
 export type ActionRoute<I extends ObjectInput, J extends ActionInput & I, R extends ActionResult> = {
   scope: string | undefined;
   name: string;
   arguments: ActionRouteArgument<I, any>[];
-  buildInput(objectService: ObjectService, name: string, input: I, values: ActionRouteValueEntry<any>[]): J | undefined;
+  getInput(objectService: ObjectService, name: string, input: I, values: ActionRouteValueEntry<any>[]): J | undefined;
   move?: ActionRouteMove<I, ActionResult>;
-  chain?: ActionRouteChain<R>[];
 };
 
 /**
@@ -58,17 +58,20 @@ export type ActionRoute<I extends ObjectInput, J extends ActionInput & I, R exte
  * The results of the move, if it is carried out, and of the action are returned together, under `move` and `action`.
  */
 export interface ActionRouteMove<I extends ObjectInput, R extends ActionResult> {
-  buildInput(objectService: ObjectService, input: I, values: ActionRouteValueEntry<any>[]): ActionInput | undefined;
-  buildObjectInput(input: I, result: R): I | undefined;
+  getInput(objectService: ObjectService, input: I, values: ActionRouteValueEntry<any>[]): ActionInput | undefined;
+  getObjectInput(input: I, result: R): I | undefined;
 };
 
 /**
- * Describes an action carried out after another, on a POST, with the input it builds from the result of the other. It is skipped when its
- * input cannot be built or it cannot be carried out.
+ * Describes a passive action: one with no route of its own, carried out on a POST to the route of an action it `follows`, right after that
+ * action, with the input it builds from the result of that action. It is skipped when its input cannot be built or it cannot be carried out.
  *
- * Every action of a chain is given the result of the action the chain follows, not of the action of the chain before it, so what the actions
- * before it changed is read from the object service, which holds every change they saved.
+ * The passive actions that follow an action are carried out in the order of their routes, each after the one before it, and every passive
+ * action that follows it in turn, are carried out, so what those changed is read from the object service. Passive actions that follow each
+ * other in a loop are refused: the router of an action throws when it is made with them.
  */
-export interface ActionRouteChain<R extends ActionResult> {
-  buildInput(objectService: ObjectService, result: R): ActionInput | undefined;
+export interface PassiveRoute<R extends ActionResult> {
+  name: string;
+  follows: string[];
+  getInput(objectService: ObjectService, name: string, result: R): ActionInput | undefined;
 };

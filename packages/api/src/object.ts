@@ -102,10 +102,24 @@ export interface ObjectHandler<I extends Id, O extends BaseObject<I>> extends Ap
 };
 
 /**
- * Makes the handler of one scope's objects, from the app config and the path it was read from.
- * Every handler an {@link ObjectService} hands calls to is made this way.
+ * The constructor of an {@link ObjectHandler}, made on the app config an
+ * {@link ObjectService} reads and the path it was read from.
+ *
+ * Any class implementing {@link ObjectHandler} with this constructor signature
+ * satisfies the type, so handlers are registered by class rather than by instance.
  */
-export type ObjectHandlerType = new (appConfigPath: string, appConfig: AppConfig) => ObjectHandler<Id, BaseObject<Id>>;
+export interface ObjectHandlerType {
+
+  /**
+   * Make the {@link ObjectHandler} of one scope's objects from the app config.
+   * Every handler is made once, when the {@link ObjectService} is made.
+   *
+   * @param appConfigPath The path the app config was read from.
+   * @param appConfig The app config, which names the object file of each scope.
+   * @returns The {@link ObjectHandler} of a single scope.
+   */
+  new (appConfigPath: string, appConfig: AppConfig): ObjectHandler<Id, BaseObject<Id>>;
+};
 
 /**
  * A service for loading and saving the objects of any scope. It hands each call to

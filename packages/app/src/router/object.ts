@@ -1,5 +1,5 @@
 import { Router, type Response } from "express";
-import type { ActionInput, ActionResult, ActionRoute, ActionService, BaseObject, Id, ObjectInput, ObjectRoute, ObjectService } from "@tac-tics/api";
+import type { ActionInput, ActionResult, ActionRoute, ActionService, BaseObject, Id, ObjectInput, ObjectRoute, ObjectService, PassiveRoute } from "@tac-tics/api";
 import { actionRouter } from "./action";
 
 /**
@@ -10,7 +10,14 @@ import { actionRouter } from "./action";
  * - `GET /` lists the objects of the scope that belong to the object of the path, or every object of the scope for a route that is no child.
  * - `GET /:<scope>Id` returns the object of that id.
  */
-export function objectRouter(objectService: ObjectService, route: ObjectRoute, actionService: ActionService, actions: ActionRoute<ObjectInput, ActionInput, ActionResult>[], parent?: ObjectRoute): Router {
+export function objectRouter(
+  objectService: ObjectService,
+  route: ObjectRoute,
+  actionService: ActionService,
+  actions: ActionRoute<ObjectInput, ActionInput, ActionResult>[],
+  passives: PassiveRoute<ActionResult>[],
+  parent?: ObjectRoute,
+): Router {
   const router = Router({ mergeParams: true });
   const objectIdParam = `${route.scope}Id`;
 
@@ -33,10 +40,10 @@ export function objectRouter(objectService: ObjectService, route: ObjectRoute, a
   });
 
   for (const child of route.children) {
-    router.use(`/:${objectIdParam}/${child.scope}`, objectRouter(objectService, child, actionService, actions, route));
+    router.use(`/:${objectIdParam}/${child.scope}`, objectRouter(objectService, child, actionService, actions, passives, route));
   }
   for (const action of actions.filter(({ scope }) => scope === route.scope)) {
-    router.use(`/:${objectIdParam}/action/${action.name}`, actionRouter(objectService, actionService, action));
+    router.use(`/:${objectIdParam}/action/${action.name}`, actionRouter(objectService, actionService, action, passives));
   }
 
   function getReferenceFromParent(res: Response): Record<string, string> {

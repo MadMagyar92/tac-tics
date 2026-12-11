@@ -8,7 +8,6 @@ import type {
   ActionResult,
   ActionRoute,
   ActionRouteArgument,
-  ActionRouteChain,
   ActionRouteMove,
   ActionRouteValueEntry,
   ActionService,
@@ -17,6 +16,7 @@ import type {
   Id,
   ObjectInput,
   ObjectService,
+  PassiveRoute,
 } from "@tac-tics/api";
 import { actionRouter } from "../action";
 
@@ -43,6 +43,13 @@ const targetValueOf = (key: string, id: string): ActionRouteValueEntry<BaseObjec
 
 /** The values of the path `/fast/a`: the definition of the mode fast and the target a. */
 const fastA: ActionRouteValueEntry<any>[] = [{ key: "mode", value: { scope: "mode", name: "fast" } }, targetValueOf("target", "a")];
+
+/** The route of the passive action `name`, which follows the actions `follows`, and whose input holds the result it follows as `after`, unless `builds` is false. */
+const passiveOf = (name: string, follows: string[], builds = true): PassiveRoute<ActionResult> => ({
+  name,
+  follows,
+  getInput: (_objectService, name, after) => (builds ? { name, after } : undefined),
+});
 
 type Options = {
   name?: string;
@@ -80,7 +87,7 @@ function createRoute({ name = act, args = [textOf("mode"), targetOf("target")], 
     name,
     scope: "game",
     arguments: args,
-    buildInput: (_objectService, name, input, values) => (builds(values) ? { name, ...input, values } : undefined),
+    getInput: (_objectService, name, input, values) => (builds(values) ? { name, ...input, values } : undefined),
   };
   return { route, handler, planned, previewed, committed };
 }
@@ -118,13 +125,22 @@ function createService(handlers: ActionHandler<ActionInput & GameObjectInput, Ac
  * service of `handlers`.
  */
 function createApp(route: ActionRoute<ObjectInput, ActionInput, ActionResult>, ...handlers: ActionHandler<ActionInput & GameObjectInput, ActionPlan, ActionResult>[]) {
+  return createAppWithPassives(route, [], ...handlers);
+}
+
+/** Stands in for the route of a game as {@link createApp} does, with the passive actions of `passiveRoutes` for the action router to carry out. */
+function createAppWithPassives(
+  route: ActionRoute<ObjectInput, ActionInput, ActionResult>,
+  passiveRoutes: PassiveRoute<ActionResult>[],
+  ...handlers: ActionHandler<ActionInput & GameObjectInput, ActionPlan, ActionResult>[]
+) {
   return express().use(
     "/game/:gameId/act",
     (req, res, next) => {
       res.locals.game = { identifier: { id: (req.params as Record<string, string>).gameId } };
       next();
     },
-    actionRouter({} as ObjectService, createService(handlers), route),
+    actionRouter({} as ObjectService, createService(handlers), route, passiveRoutes),
   );
 }
 
@@ -253,24 +269,17 @@ describe("actionRouter", () => {
     });
   });
 
-  describe("an action with a chain", () => {
-    /** An action of a chain, of the name of the route `follower`, whose input holds the result of `act`, unless `builds` is false. */
-    const chainOf = (follower: ReturnType<typeof createRoute>, builds = true): ActionRouteChain<ActionResult> => ({
-      buildInput: (_objectService, result) => (builds ? { name: follower.route.name, after: result } : undefined),
-    });
-
+  describe("an action that passive actions follow", () => {
     const plan = { name: act, game, values: fastA, planned: true };
     const result = { name: act, previewed: plan };
-    /** The result of the action of the chain named `name`. */
-    const resultOf = (name: string) => {
-      return { name, previewed: { name, after: result, planned: true } };
-    };
+    /** The result of the passive action named `name`, carried out after the result `after`. */
+    const resultOf = (name: string, after: ActionResult = result) => ({ name, previewed: { name, after, planned: true } });
 
-    it("carries the action of the chain out on a POST, right after the action, with the input it builds from the result of the action, and gives both results, in order", async () => {
+    it("carries out a passive action that follows the action on a POST, right after the action, with the input its route builds from the result of the action, and gives both results, in order", async () => {
       const first = createRoute();
       const second = createRoute({ name: "second" });
 
-      const res = await request(createApp({ ...first.route, chain: [chainOf(second)] }, first.handler, second.handler)).post("/game/g1/act/fast/a");
+      const res = await request(createAppWithPassives(first.route, [passiveOf("second", [act])], first.handler, second.handler)).post("/game/g1/act/fast/a");
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual([result, resultOf("second")]);
@@ -278,48 +287,80 @@ describe("actionRouter", () => {
       expect(second.committed).toEqual([resultOf("second")]);
     });
 
-    it("carries out each action of the chain in order, each planned only once the one before it is carried out, with the input it builds from the result of the action", async () => {
+    it("carries out the passive actions that follow the action in the order of their routes, each planned only once the one before it is carried out, and none that follows another action", async () => {
       const first = createRoute();
       const second = createRoute({ name: "second" });
       const third = createRoute({ name: "third", accepts: () => second.committed.length === 1 });
+      const other = createRoute({ name: "other" });
+      const passiveRoutes = [passiveOf("second", [act]), passiveOf("other", ["none"]), passiveOf("third", ["zero", act])];
 
-      const res = await request(createApp({ ...first.route, chain: [chainOf(second), chainOf(third)] }, first.handler, second.handler, third.handler)).post("/game/g1/act/fast/a");
+      const res = await request(createAppWithPassives(first.route, passiveRoutes, first.handler, second.handler, third.handler, other.handler)).post("/game/g1/act/fast/a");
 
       expect(res.body).toEqual([result, resultOf("second"), resultOf("third")]);
+      expect(other.planned).toEqual([]);
     });
 
     it.each([
       ["cannot be planned", false, true],
-      ["has an input that cannot be built", true, false],
-    ])("skips an action of the chain that %s, commits nothing of it, and carries out the actions after it", async (_why, accepts, builds) => {
+      ["has an input its route cannot build", true, false],
+    ])("skips a passive action that %s, commits nothing of it, and carries out the ones after it", async (_why, accepts, builds) => {
       const first = createRoute();
       const second = createRoute({ name: "second", accepts: () => accepts });
       const third = createRoute({ name: "third" });
+      const passiveRoutes = [passiveOf("second", [act], builds), passiveOf("third", [act])];
 
-      const res = await request(createApp({ ...first.route, chain: [chainOf(second, builds), chainOf(third)] }, first.handler, second.handler, third.handler)).post("/game/g1/act/fast/a");
+      const res = await request(createAppWithPassives(first.route, passiveRoutes, first.handler, second.handler, third.handler)).post("/game/g1/act/fast/a");
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual([result, resultOf("third")]);
-      expect(first.committed).toEqual([result]);
       expect(second.committed).toEqual([]);
     });
 
-    it("previews only the action on a GET, and plans nothing of the chain", async () => {
+    it("carries out the passive actions that follow a passive action before the next passive action of the action, depth first", async () => {
+      const handlers = ["second", "third", "fourth"].map((name) => createRoute({ name }).handler);
+      const passiveRoutes = [passiveOf("second", [act]), passiveOf("fourth", [act]), passiveOf("third", ["second"])];
+      const first = createRoute();
+
+      const res = await request(createAppWithPassives(first.route, passiveRoutes, first.handler, ...handlers)).post("/game/g1/act/fast/a");
+
+      expect(res.body).toEqual([result, resultOf("second"), resultOf("third", resultOf("second")), resultOf("fourth")]);
+    });
+
+    it("carries out a passive action after each action it follows, so one that follows two actions of a POST is carried out twice", async () => {
+      const handlers = ["second", "third"].map((name) => createRoute({ name }).handler);
+      const first = createRoute();
+
+      const res = await request(createAppWithPassives(first.route, [passiveOf("second", [act]), passiveOf("third", [act, "second"])], first.handler, ...handlers)).post("/game/g1/act/fast/a");
+
+      expect(res.body).toEqual([result, resultOf("second"), resultOf("third", resultOf("second")), resultOf("third")]);
+    });
+
+    it("previews only the action on a GET, and plans no passive action", async () => {
       const first = createRoute();
       const second = createRoute({ name: "second" });
 
-      const res = await request(createApp({ ...first.route, chain: [chainOf(second)] }, first.handler, second.handler)).get("/game/g1/act/fast/a");
+      const res = await request(createAppWithPassives(first.route, [passiveOf("second", [act])], first.handler, second.handler)).get("/game/g1/act/fast/a");
 
       expect(res.body).toEqual(result);
       expect(second.planned).toEqual([]);
     });
 
-    it("carries nothing of the chain out when the action cannot be carried out", async () => {
+    it("carries out no passive action when the action cannot be carried out", async () => {
       const first = createRoute({ accepts: () => false });
       const second = createRoute({ name: "second" });
 
-      expect((await request(createApp({ ...first.route, chain: [chainOf(second)] }, first.handler, second.handler)).post("/game/g1/act/fast/a")).status).toBe(409);
+      expect((await request(createAppWithPassives(first.route, [passiveOf("second", [act])], first.handler, second.handler)).post("/game/g1/act/fast/a")).status).toBe(409);
       expect(second.planned).toEqual([]);
+    });
+
+    it.each([
+      ["itself", [passiveOf("second", ["second"])], "second → second"],
+      ["another that follows it", [passiveOf("second", [act]), passiveOf(act, ["second"])], "second → act → second"],
+      ["others that follow it in turn", [passiveOf("second", [act]), passiveOf("third", ["second"]), passiveOf(act, ["third"])], "second → third → act → second"],
+    ])("refuses to be made with a passive action that follows %s", (_how, passiveRoutes, loop) => {
+      const { route, handler } = createRoute();
+
+      expect(() => createAppWithPassives(route, passiveRoutes, handler)).toThrow(`The passive actions follow each other in a loop: ${loop}`);
     });
   });
 
@@ -329,8 +370,8 @@ describe("actionRouter", () => {
      * with the result of the move as `moved`, unless `gives` is false.
      */
     const moveOf = (mover: ReturnType<typeof createRoute>, builds = true, gives = true): ActionRouteMove<GameObjectInput, ActionResult> => ({
-      buildInput: (_objectService, input, values) => (builds ? { name: mover.route.name, ...input, values } : undefined),
-      buildObjectInput: (input, moved) => (gives ? { ...input, game: { ...input.game, moved } as BaseObject<Id> } : undefined),
+      getInput: (_objectService, input, values) => (builds ? { name: mover.route.name, ...input, values } : undefined),
+      getObjectInput: (input, moved) => (gives ? { ...input, game: { ...input.game, moved } as BaseObject<Id> } : undefined),
     });
 
     const moveResult = { name: "move", previewed: { name: "move", game, values: fastA, planned: true } };
@@ -399,15 +440,19 @@ describe("actionRouter", () => {
       expect(res.body.map(({ move, action }: any) => [idsOf(move), idsOf(action)])).toEqual([["a", "a"], ["b", "b"], ["c", "c"]]);
     });
 
-    it("follows both with the chain of the action, built from the result of the action, not of the move", async () => {
-      const move = createRoute({ name: "move" });
-      const { route, handler } = createRoute();
-      const second = createRoute({ name: "second" });
-      const chain: ActionRouteChain<ActionResult> = { buildInput: (_objectService, after) => ({ name: second.route.name, after }) };
+    it("carries out the passive actions of the move, then those of the action, on a POST, once both are carried out", async () => {
+      const committed: ActionResult[] = [];
+      const move = createRoute({ name: "move", committed });
+      const { route, handler } = createRoute({ committed });
+      const handlers = ["moved", "acted"].map((name) => createRoute({ name, committed }).handler);
+      const passiveRoutes = [passiveOf("acted", [act]), passiveOf("moved", ["move"])];
 
-      const res = await request(createApp({ ...route, move: moveOf(move), chain: [chain] }, handler, move.handler, second.handler)).post("/game/g1/act/fast/a");
+      const res = await request(createAppWithPassives({ ...route, move: moveOf(move) }, passiveRoutes, handler, move.handler, ...handlers)).post("/game/g1/act/fast/a");
 
-      expect(res.body).toEqual([{ move: moveResult, action: result }, { name: "second", previewed: { name: "second", after: result, planned: true } }]);
+      const moved = { name: "moved", previewed: { name: "moved", after: moveResult, planned: true } };
+      const acted = { name: "acted", previewed: { name: "acted", after: result, planned: true } };
+      expect(res.body).toEqual([{ move: moveResult, action: result }, moved, acted]);
+      expect(committed).toEqual([moveResult, result, moved, acted]);
     });
   });
 

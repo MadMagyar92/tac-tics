@@ -26,7 +26,7 @@ const games: ObjectRoute = {
 const maps: ObjectRoute = { scope: "map", children: [{ scope: "terrain", children: [] }] };
 
 /** An action named `name` on the objects of `scope`, whose input is the input of its route. */
-const actionOn = (name: string, scope: string | undefined): ActionRoute<ObjectInput, ActionInput, ActionResult> => ({ name, scope, arguments: [], buildInput: (_objectService, name, input) => ({ name, ...input }) });
+const actionOn = (name: string, scope: string | undefined): ActionRoute<ObjectInput, ActionInput, ActionResult> => ({ name, scope, arguments: [], getInput: (_objectService, name, input) => ({ name, ...input }) });
 
 /** An action service whose plan of any action, and its result, is the input of the action, and which commits nothing. */
 const actionService: ActionService = {
@@ -52,7 +52,7 @@ function createObjects() {
 }
 
 function createApp(objects = createObjects(), actions: ActionRoute<ObjectInput, ActionInput, ActionResult>[] = []) {
-  return express().use("/game", objectRouter(objects, games, actionService, actions)).use("/map", objectRouter(objects, maps, actionService, actions));
+  return express().use("/game", objectRouter(objects, games, actionService, actions, [])).use("/map", objectRouter(objects, maps, actionService, actions, []));
 }
 
 const idsOf = (body: { identifier: { id: string } }[]) => body.map(({ identifier }) => identifier.id);

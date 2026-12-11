@@ -73,10 +73,24 @@ export interface ActionHandler<I extends ActionInput, P extends ActionPlan, R ex
 };
 
 /**
- * The constructor of an {@link ActionHandler}, made on the object and definition
- * services an {@link ActionService} is given.
+ * The constructor of an {@link ActionHandler} for an object or definition
+ * service given to the {@link ActionService}.
+ *
+ * Any class implementing {@link ActionHandler} with this constructor signature
+ * satisfies the type, so handlers are registered by class rather than by instance.
  */
-export type ActionHandlerType = new (objectService: ObjectService, definitionService: DefinitionService) => ActionHandler<ActionInput, ActionPlan, ActionResult>;
+export interface ActionHandlerType {
+
+  /**
+   * Make an {@link ActionHandler} on the services of an {@link ActionService}.
+   * Every handler is made once, when the {@link ActionService} is made.
+   *
+   * @param objectService The service for loading and saving game objects.
+   * @param definitionService The service for loading game definitions.
+   * @returns The {@link ActionHandler} of a single action.
+   */
+  new (objectService: ObjectService, definitionService: DefinitionService): ActionHandler<ActionInput, ActionPlan, ActionResult>;
+};
 
 /**
  * A service for executing any action. It hands each call to the
