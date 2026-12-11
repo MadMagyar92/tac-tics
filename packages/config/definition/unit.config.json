@@ -6,6 +6,7 @@
     "fuelMax": 99,
     "moveMax": 3,
     "move": { "scope": "move", "name": "foot" },
+    "ignoreDefense": false,
     "attacks": [{ "scope": "attack", "name": "infantry" }],
     "capture": { "scope": "capture", "name": "infantry" }
   },
@@ -16,6 +17,7 @@
     "fuelMax": 70,
     "moveMax": 2,
     "move": { "scope": "move", "name": "mech" },
+    "ignoreDefense": false,
     "attacks": [{ "scope": "attack", "name": "mech1" }, { "scope": "attack", "name": "mech2" }],
     "capture": { "scope": "capture", "name": "mech" }
   },
@@ -26,6 +28,7 @@
     "fuelMax": 80,
     "moveMax": 8,
     "move": { "scope": "move", "name": "tire" },
+    "ignoreDefense": false,
     "attacks": [{ "scope": "attack", "name": "recon" }]
   },
   {
@@ -35,6 +38,7 @@
     "fuelMax": 70,
     "moveMax": 6,
     "move": { "scope": "move", "name": "tread" },
+    "ignoreDefense": false,
     "attacks": [],
     "transport": { "scope": "transport", "name": "apc" },
     "supply": { "scope": "supply", "name": "apc" }
@@ -46,6 +50,7 @@
     "fuelMax": 60,
     "moveMax": 6,
     "move": { "scope": "move", "name": "tread" },
+    "ignoreDefense": false,
     "attacks": [{ "scope": "attack", "name": "anti-air" }]
   },
   {
@@ -55,6 +60,7 @@
     "fuelMax": 60,
     "moveMax": 6,
     "move": { "scope": "move", "name": "tread" },
+    "ignoreDefense": false,
     "attacks": [{ "scope": "attack", "name": "tank1" }, { "scope": "attack", "name": "tank2" }]
   },
   {
@@ -64,6 +70,7 @@
     "fuelMax": 50,
     "moveMax": 5,
     "move": { "scope": "move", "name": "tread" },
+    "ignoreDefense": false,
     "attacks": [{ "scope": "attack", "name": "mid-tank1" }, { "scope": "attack", "name": "mid-tank2" }]
   },
   {
@@ -73,6 +80,7 @@
     "fuelMax": 50,
     "moveMax": 5,
     "move": { "scope": "move", "name": "tread" },
+    "ignoreDefense": false,
     "attacks": [{ "scope": "attack", "name": "artillery" }]
   },
   {
@@ -82,6 +90,7 @@
     "fuelMax": 50,
     "moveMax": 5,
     "move": { "scope": "move", "name": "tire" },
+    "ignoreDefense": false,
     "attacks": [{ "scope": "attack", "name": "rockets" }]
   },
   {
@@ -91,6 +100,7 @@
     "fuelMax": 50,
     "moveMax": 4,
     "move": { "scope": "move", "name": "tire" },
+    "ignoreDefense": false,
     "attacks": [{ "scope": "attack", "name": "missile" }]
   },
   {
@@ -100,6 +110,7 @@
     "fuelMax": 99,
     "moveMax": 6,
     "move": { "scope": "move", "name": "air" },
+    "ignoreDefense": true,
     "attacks": [],
     "transport": { "scope": "transport", "name": "t-copter" }
   },
@@ -110,6 +121,7 @@
     "fuelMax": 99,
     "moveMax": 6,
     "move": { "scope": "move", "name": "air" },
+    "ignoreDefense": true,
     "attacks": [{ "scope": "attack", "name": "b-copter1" }, { "scope": "attack", "name": "b-copter2" }]
   },
   {
@@ -119,6 +131,7 @@
     "fuelMax": 99,
     "moveMax": 9,
     "move": { "scope": "move", "name": "air" },
+    "ignoreDefense": true,
     "attacks": [{ "scope": "attack", "name": "fighter" }]
   },
   {
@@ -128,6 +141,7 @@
     "fuelMax": 99,
     "moveMax": 7,
     "move": { "scope": "move", "name": "air" },
+    "ignoreDefense": true,
     "attacks": [{ "scope": "attack", "name": "bomber" }]
   },
   {
@@ -135,8 +149,9 @@
     "fundsCost": 12000,
     "visionMax": 1,
     "fuelMax": 99,
-    "moveMax": 7,
+    "moveMax": 6,
     "move": { "scope": "move", "name": "transport" },
+    "ignoreDefense": false,
     "attacks": [],
     "transport": { "scope": "transport", "name": "lander" }
   },
@@ -145,8 +160,9 @@
     "fundsCost": 18000,
     "visionMax": 3,
     "fuelMax": 99,
-    "moveMax": 7,
+    "moveMax": 6,
     "move": { "scope": "move", "name": "sea" },
+    "ignoreDefense": false,
     "attacks": [{ "scope": "attack", "name": "cruiser1" }, { "scope": "attack", "name": "cruiser2" }],
     "transport": { "scope": "transport", "name": "cruiser" }
   },
@@ -155,8 +171,9 @@
     "fundsCost": 20000,
     "visionMax": 5,
     "fuelMax": 60,
-    "moveMax": 6,
+    "moveMax": 5,
     "move": { "scope": "move", "name": "sea" },
+    "ignoreDefense": false,
     "attacks": [{ "scope": "attack", "name": "sub" }]
   },
   {
@@ -164,8 +181,9 @@
     "fundsCost": 28000,
     "visionMax": 2,
     "fuelMax": 99,
-    "moveMax": 6,
+    "moveMax": 5,
     "move": { "scope": "move", "name": "sea" },
+    "ignoreDefense": false,
     "attacks": [{ "scope": "attack", "name": "battleship" }]
   }
 ]

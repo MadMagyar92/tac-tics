@@ -1,18 +1,43 @@
 export {
-  type AddFundsActionInput,
-  type AddFundsActionPlan,
-  type AddFundsActionResult,
-} from "./action/add-funds";
-export {
   type AttackActionInput,
   type AttackActionPlan,
   type AttackActionResult,
-} from "./action/attack";
+} from "./action/command/attack";
 export {
   type CaptureActionInput,
   type CaptureActionPlan,
   type CaptureActionResult,
-} from "./action/capture";
+} from "./action/command/capture";
+export {
+  type JoinActionInput,
+  type JoinActionPlan,
+  type JoinActionResult,
+} from "./action/command/join";
+export {
+  type LoadActionInput,
+  type LoadActionPlan,
+  type LoadActionResult,
+} from "./action/command/load";
+export {
+  type MoveActionInput,
+  type MoveActionPlan,
+  type MoveActionResult,
+} from "./action/command/move";
+export {
+  type SupplyActionInput,
+  type SupplyActionPlan,
+  type SupplyActionResult,
+} from "./action/command/supply";
+export {
+  type TransportActionInput,
+  type TransportActionPlan,
+  type TransportActionResult,
+} from "./action/command/transport";
+export {
+  type WaitActionInput,
+  type WaitActionPlan,
+  type WaitActionResult,
+} from "./action/command/wait";
 export {
   type DeployActionInput,
   type DeployActionPlan,
@@ -24,21 +49,6 @@ export {
   type EndTurnActionResult,
 } from "./action/end-turn";
 export {
-  type JoinActionInput,
-  type JoinActionPlan,
-  type JoinActionResult,
-} from "./action/join";
-export {
-  type LoadActionInput,
-  type LoadActionPlan,
-  type LoadActionResult,
-} from "./action/load";
-export {
-  type MoveActionInput,
-  type MoveActionPlan,
-  type MoveActionResult,
-} from "./action/move";
-export {
   type NewGameActionInput,
   type NewGameActionPlan,
   type NewGameActionResult,
@@ -49,35 +59,25 @@ export {
   type NewMapActionResult,
 } from "./action/new-map";
 export {
+  type AddFundsActionInput,
+  type AddFundsActionPlan,
+  type AddFundsActionResult,
+} from "./action/passive/add-funds";
+export {
   type RepairAllActionInput,
   type RepairAllActionPlan,
   type RepairAllActionResult,
-} from "./action/repair-all";
+} from "./action/passive/repair-all";
+export {
+  type SupplyAllActionInput,
+  type SupplyAllActionPlan,
+  type SupplyAllActionResult,
+} from "./action/passive/supply-all";
 export {
   type ResignActionInput,
   type ResignActionPlan,
   type ResignActionResult,
 } from "./action/resign";
-export {
-  type SupplyActionInput,
-  type SupplyActionPlan,
-  type SupplyActionResult,
-} from "./action/supply";
-export {
-  type SupplyAllActionInput,
-  type SupplyAllActionPlan,
-  type SupplyAllActionResult,
-} from "./action/supply-all";
-export {
-  type TransportActionInput,
-  type TransportActionPlan,
-  type TransportActionResult,
-} from "./action/transport";
-export {
-  type WaitActionInput,
-  type WaitActionPlan,
-  type WaitActionResult,
-} from "./action/wait";
 export {
   type AttackDamageDefinition,
   type AttackDefinition,

@@ -1,15 +1,7 @@
-import type { AppConfig, Definition, DefinitionHandler, DefinitionKey, DefinitionService } from "@tac-tics/api";
+import type { AppConfig, Definition, DefinitionHandler, DefinitionHandlerType, DefinitionKey, DefinitionService } from "@tac-tics/api";
+import { freezeValue } from "./common";
 import { loadAppConfigFile, loadScopeFile } from "./config";
 import { isDefinitionKey, isPlainObject } from "./validators";
-
-const freeze = <T>(value: T, seen = new WeakSet<object>()): T => {
-    if (typeof value === "object" && value !== null && !seen.has(value)) {
-        seen.add(value);
-        Object.values(value).forEach((inner) => freeze(inner, seen));
-        Object.freeze(value);
-    }
-    return value;
-};
 
 export abstract class MemoryDefinitionHandler<D extends Definition> implements DefinitionHandler<D> {
     private definitions = new Map<string, D>();
@@ -35,7 +27,7 @@ export abstract class MemoryDefinitionHandler<D extends Definition> implements D
                 if (loaded.has(name)) {
                     throw new Error(`There is more than one ${this.scope} definition named "${name}"`);
                 }
-                loaded.set(name, freeze(definition));
+                loaded.set(name, freezeValue(definition));
             });
             this.definitions = loaded;
         } catch (error) {
@@ -60,12 +52,6 @@ export abstract class MemoryDefinitionHandler<D extends Definition> implements D
 };
 
 /**
- * Makes the handler of one scope's definitions, from the app config and the path it was read from.
- * Every handler a {@link DefinitionServiceImpl} is given the type of is made this way.
- */
-export type DefinitionHandlerType = new (appConfigPath: string, appConfig: AppConfig) => DefinitionHandler<Definition>;
-
-/**
  * Serves the definitions of every scope its handlers hold, by handing each call to the handler of the scope.
  * Every call on a scope no handler holds throws an error.
  *
@@ -86,14 +72,14 @@ export class DefinitionServiceImpl implements DefinitionService {
     }
 
     loadAll<D extends Definition>(scope: string): Map<DefinitionKey, D> {
-        return this.getHandlerFromScope(scope).loadAll() as Map<DefinitionKey, D>;
+        return this.getHandler(scope).loadAll() as Map<DefinitionKey, D>;
     }
 
     get<D extends Definition>(key: DefinitionKey): D | undefined {
-        return this.getHandlerFromScope(key.scope).get(key) as D | undefined;
+        return this.getHandler(key.scope).get(key) as D | undefined;
     }
 
-    private getHandlerFromScope(scope: string): DefinitionHandler<Definition> {
+    private getHandler(scope: string): DefinitionHandler<Definition> {
         const handler = this.handlers.find((handler) => handler.accept(scope));
         if (!handler) {
             throw new Error(`No definition handler accepts the scope "${scope}"`);

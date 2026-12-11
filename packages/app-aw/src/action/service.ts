@@ -1,21 +1,21 @@
 import type { DefinitionService, ObjectService } from "@tac-tics/api";
 import { ActionServiceImpl } from "@tac-tics/app";
-import { AddFundsActionHandler } from "./add-funds";
-import { AttackActionHandler } from "./attack";
-import { CaptureActionHandler } from "./capture";
+import { AttackActionHandler } from "./command/attack";
+import { CaptureActionHandler } from "./command/capture";
+import { JoinActionHandler } from "./command/join";
+import { LoadActionHandler } from "./command/load";
+import { MoveActionHandler } from "./command/move";
+import { SupplyActionHandler } from "./command/supply";
+import { TransportActionHandler } from "./command/transport";
+import { WaitActionHandler } from "./command/wait";
 import { DeployActionHandler } from "./deploy";
 import { EndTurnActionHandler } from "./end-turn";
-import { JoinActionHandler } from "./join";
-import { LoadActionHandler } from "./load";
-import { MoveActionHandler } from "./move";
 import { NewGameActionHandler } from "./new-game";
 import { NewMapActionHandler } from "./new-map";
-import { RepairAllActionHandler } from "./repair-all";
+import { AddFundsActionHandler } from "./passive/add-funds";
+import { RepairAllActionHandler } from "./passive/repair-all";
+import { SupplyAllActionHandler } from "./passive/supply-all";
 import { ResignActionHandler } from "./resign";
-import { SupplyActionHandler } from "./supply";
-import { SupplyAllActionHandler } from "./supply-all";
-import { TransportActionHandler } from "./transport";
-import { WaitActionHandler } from "./wait";
 
 /**
  * Carries out the actions of the game, with handlers that are each made once, on the object and definition services it

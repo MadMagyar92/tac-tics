@@ -1,4 +1,4 @@
-import type { ObjectService } from "@tac-tics/api";
+import type { ActionHandler, ObjectService } from "@tac-tics/api";
 import {
   AppScope,
   type EndTurnActionInput,
@@ -8,7 +8,6 @@ import {
   type PlayerObject,
   type UnitObject,
 } from "@tac-tics/api-aw";
-import { BaseActionHandler } from "@tac-tics/app";
 
 export const END_TURN_ACTION = "end-turn";
 
@@ -19,9 +18,11 @@ export const END_TURN_ACTION = "end-turn";
  * Ending a turn neither funds, repairs nor supplies anything: the funds, the repair of all units and the supply of all units of the next player do,
  * and are carried out right after the end of the turn is.
  */
-export class EndTurnActionHandler extends BaseActionHandler<EndTurnActionInput, EndTurnActionPlan, EndTurnActionResult> {
-  constructor(private objectService: ObjectService) {
-    super(END_TURN_ACTION);
+export class EndTurnActionHandler implements ActionHandler<EndTurnActionInput, EndTurnActionPlan, EndTurnActionResult> {
+  constructor(private objectService: ObjectService) {}
+
+  getName(): string {
+    return END_TURN_ACTION;
   }
 
   plan(input: EndTurnActionInput): EndTurnActionPlan | undefined {

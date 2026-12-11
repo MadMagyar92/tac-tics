@@ -29,12 +29,12 @@ Names in this repo differ from the game's in a few places: an **outpost** is a p
 - [x] Counterattacks: a target that survives a direct attack, and has a weapon that can damage the attacker, fires back.
 - [ ] ~~Damage uses shown health (rounded up to tens) for the attacker's strength and the target's terrain defense, not exact health.~~ Not wanted: this is a balanced, competitive implementation, so damage and health stay exact percents. The UI can show health its own way.
 - [ ] ~~Luck: each attack adds a random 0–9% to its damage.~~ Not wanted, for the same reason.
-- [ ] Air units get no defense from the terrain under them.
+- [x] Air units get no defense from the terrain under them: their unit definitions set `ignoreDefense`, which gives a unit no defense on any square.
 - [ ] ~~Secondary weapons (machine guns) need no ammo. Today they hold 99 rounds as a stand-in.~~ 99 is basically inifinity.
 - [x] A unit built this turn cannot move or act until the next turn: it is deployed as moved and acted.
 - [x] Only the player whose turn it is can move or act with their units: attack, capture, join, load, transport, supply and wait check the turn, as deploy does.
 - [x] Moving and acting are one command: each action of a unit (attack, capture, join, load, unload, supply, wait) takes the path the unit moves along first, and leaving the path off acts where the unit stands. The route plans the move, then the action on the unit where the move leaves it, saves both or neither, and returns both results. A unit cannot come back to act later in the turn. A wait action ends a unit's turn without acting. A join or a load action, the only ones whose path can end on another unit, joins the unit into the damaged ally of its kind there, or loads it into the ally transporter there.
-- [ ] Naval moves: the lander and cruiser move 6 and the sub and battleship 5, not 7, 7, 6 and 6.
+- [x] Naval moves: the lander and cruiser move 6 and the sub and battleship 5.
 
 ## Ending a turn
 

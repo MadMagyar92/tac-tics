@@ -1,4 +1,4 @@
-import type { DefinitionKey, DefinitionService, ObjectService } from "@tac-tics/api";
+import type { ActionHandler, DefinitionKey, DefinitionService, ObjectService } from "@tac-tics/api";
 import {
   AppScope,
   type AttackDefinition,
@@ -22,7 +22,7 @@ import {
   type UnitDefinition,
   type UnitObject,
 } from "@tac-tics/api-aw";
-import { BaseActionHandler, sameKey } from "@tac-tics/app";
+import { sameKey } from "@tac-tics/app";
 import {
   fillNewDeploy,
   fillNewGame,
@@ -47,12 +47,14 @@ export const NEW_GAME_ACTION = "new-game";
  * allows, or when a player, outpost, unit or attack it names is not defined. Everything in the game is saved before the game itself,
  * so a saved game always has its players, outposts and units.
  */
-export class NewGameActionHandler extends BaseActionHandler<NewGameActionInput, NewGameActionPlan, NewGameActionResult> {
+export class NewGameActionHandler implements ActionHandler<NewGameActionInput, NewGameActionPlan, NewGameActionResult> {
   constructor(
     private objectService: ObjectService,
     private definitionService: DefinitionService,
-  ) {
-    super(NEW_GAME_ACTION);
+  ) {}
+
+  getName(): string {
+    return NEW_GAME_ACTION;
   }
 
   plan(input: NewGameActionInput): NewGameActionPlan | undefined {

@@ -1,15 +1,7 @@
-import type { AppConfig, BaseObject, Id, ObjectHandler, ObjectService } from "@tac-tics/api";
+import type { AppConfig, BaseObject, Id, ObjectHandler, ObjectHandlerType, ObjectService } from "@tac-tics/api";
+import { getKeyFromId } from "./common";
 import { loadAppConfigFile, loadScopeFile, saveObjectFile } from "./config";
-import { isDefinitionKey, isPlainObject } from "./validators";
-
-const isId = (value: unknown): value is Id => {
-    return isPlainObject(value) && typeof value.id === "string";
-};
-
-const keyOf = (identifier: Id): string => {
-    const fields: Record<string, unknown> = identifier;
-    return JSON.stringify(Object.keys(fields).sort().map((name) => [name, fields[name]]));
-};
+import { isDefinitionKey, isId, isPlainObject } from "./validators";
 
 export abstract class MemoryObjectHandler<I extends Id, O extends BaseObject<I>> implements ObjectHandler<I, O> {
     private objects = new Map<string, O>();
@@ -28,7 +20,7 @@ export abstract class MemoryObjectHandler<I extends Id, O extends BaseObject<I>>
                     throw new Error(`item ${index} is not an object with an identifier and a definition`);
                 }
                 const object = this.validate(value as O);
-                const key = keyOf(object.identifier);
+                const key = getKeyFromId(object.identifier);
                 if (loaded.has(key)) {
                     throw new Error(`there is more than one object with the identifier ${key}`);
                 }
@@ -64,18 +56,18 @@ export abstract class MemoryObjectHandler<I extends Id, O extends BaseObject<I>>
     }
 
     load(identifier: I): O | undefined {
-        const object = this.objects.get(keyOf(identifier));
+        const object = this.objects.get(getKeyFromId(identifier));
         return object && structuredClone(object);
     }
 
     save(object: O): I {
         this.validate(object);
-        this.objects.set(keyOf(object.identifier), structuredClone(object));
+        this.objects.set(getKeyFromId(object.identifier), structuredClone(object));
         return object.identifier;
     }
 
     delete(identifier: I): O | undefined {
-        const key = keyOf(identifier);
+        const key = getKeyFromId(identifier);
         const object = this.objects.get(key);
         this.objects.delete(key);
         return object;
@@ -88,12 +80,6 @@ export abstract class MemoryObjectHandler<I extends Id, O extends BaseObject<I>>
         return object;
     }
 };
-
-/**
- * Makes the handler of one scope's objects, from the app config and the path it was read from.
- * Every handler an {@link ObjectServiceImpl} is given the type of is made this way.
- */
-export type ObjectHandlerType = new (appConfigPath: string, appConfig: AppConfig) => ObjectHandler<Id, BaseObject<Id>>;
 
 /**
  * Loads and saves the objects of every scope its handlers hold, by handing each call to the handler of the scope.
@@ -116,26 +102,26 @@ export class ObjectServiceImpl implements ObjectService {
     }
 
     loadAll<O extends BaseObject<Id>>(scope: string): Map<O["identifier"], O> {
-        return this.getHandlerFromScope(scope).loadAll() as Map<O["identifier"], O>;
+        return this.getHandler(scope).loadAll() as Map<O["identifier"], O>;
     }
 
     loadAllFromGame<O extends BaseObject<Id>>(scope: string, gameId: string): Map<O["identifier"], O> {
-        return this.getHandlerFromScope(scope).loadAllFromGame(gameId) as Map<O["identifier"], O>;
+        return this.getHandler(scope).loadAllFromGame(gameId) as Map<O["identifier"], O>;
     }
 
     save<O extends BaseObject<Id>>(scope: string, object: O): O["identifier"] {
-        return this.getHandlerFromScope(scope).save(object) as O["identifier"];
+        return this.getHandler(scope).save(object) as O["identifier"];
     }
 
     load<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]): O | undefined {
-        return this.getHandlerFromScope(scope).load(identifier) as O | undefined;
+        return this.getHandler(scope).load(identifier) as O | undefined;
     }
 
     delete<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]): O | undefined {
-        return this.getHandlerFromScope(scope).delete(identifier) as O | undefined;
+        return this.getHandler(scope).delete(identifier) as O | undefined;
     }
 
-    private getHandlerFromScope(scope: string): ObjectHandler<Id, BaseObject<Id>> {
+    private getHandler(scope: string): ObjectHandler<Id, BaseObject<Id>> {
         const handler = this.handlers.find((handler) => handler.accept(scope));
         if (!handler) {
             throw new Error(`No object handler accepts the scope "${scope}"`);

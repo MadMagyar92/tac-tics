@@ -51,22 +51,22 @@ import {
   type WaitActionResult,
 } from "@tac-tics/api-aw";
 import { samePosition } from "@tac-tics/app";
-import { ADD_FUNDS_ACTION } from "../action/add-funds";
-import { ATTACK_ACTION } from "../action/attack";
-import { CAPTURE_ACTION } from "../action/capture";
+import { ATTACK_ACTION } from "../action/command/attack";
+import { CAPTURE_ACTION } from "../action/command/capture";
+import { JOIN_ACTION } from "../action/command/join";
+import { LOAD_ACTION } from "../action/command/load";
+import { MOVE_ACTION } from "../action/command/move";
+import { SUPPLY_ACTION } from "../action/command/supply";
+import { TRANSPORT_ACTION } from "../action/command/transport";
+import { WAIT_ACTION } from "../action/command/wait";
 import { DEPLOY_ACTION } from "../action/deploy";
 import { END_TURN_ACTION } from "../action/end-turn";
-import { JOIN_ACTION } from "../action/join";
-import { LOAD_ACTION } from "../action/load";
-import { MOVE_ACTION } from "../action/move";
 import { NEW_GAME_ACTION } from "../action/new-game";
 import { NEW_MAP_ACTION } from "../action/new-map";
-import { REPAIR_ALL_ACTION } from "../action/repair-all";
+import { ADD_FUNDS_ACTION } from "../action/passive/add-funds";
+import { REPAIR_ALL_ACTION } from "../action/passive/repair-all";
+import { SUPPLY_ALL_ACTION } from "../action/passive/supply-all";
 import { RESIGN_ACTION } from "../action/resign";
-import { SUPPLY_ACTION } from "../action/supply";
-import { SUPPLY_ALL_ACTION } from "../action/supply-all";
-import { TRANSPORT_ACTION } from "../action/transport";
-import { WAIT_ACTION } from "../action/wait";
 import { getUnitAtPosition } from "../common/getters";
 
 /** The objects of a unit, with the unit's move as the move before the action leaves it, when the route's move gives it. */

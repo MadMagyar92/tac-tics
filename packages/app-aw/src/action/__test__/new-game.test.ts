@@ -18,6 +18,7 @@ import type {
 } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
 import { NEW_GAME_ACTION, NewGameActionHandler } from "../new-game";
+import { executePlan } from "./execute";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
@@ -38,6 +39,7 @@ const kind = (name: string, fuelMax: number, attacks: string[], transport?: stri
   fuelMax,
   moveMax: 3,
   move: key("move", name === "apc" ? "tread" : "foot"),
+  ignoreDefense: false,
   attacks: attacks.map((attack) => key("attack", attack)),
   capture: undefined,
   transport: transport === undefined ? undefined : key("transport", transport),
@@ -353,12 +355,12 @@ describe("NewGameActionHandler", () => {
     it("gives the result of the preview, with the definition of the new game, once committed", () => {
       const { handler } = createWorld();
       const plan = handler.plan(actionInput())!;
-      expect(createWorld().handler.execute(plan)).toEqual({ ...handler.preview(plan), name: NEW_GAME_ACTION });
+      expect(executePlan(createWorld().handler, plan)).toEqual({ ...handler.preview(plan), name: NEW_GAME_ACTION });
     });
 
     it("saves the players, the outposts with their deploys, the units with their moves, attacks, transports and supplies, then the game last", () => {
       const { handler, saves } = createWorld();
-      handler.execute(handler.plan(actionInput())!);
+      executePlan(handler, handler.plan(actionInput())!);
       expect(saves.map(({ scope }) => scope)).toEqual(["player", "player", "outpost", "outpost", "outpost", "outpost", "outpost", "deploy", "unit", "unit", "unit", "move", "move", "move", "attack", "attack", "transport", "supply", "game"]);
       expect(saves.at(-1)?.object).toMatchObject({ identifier: { id: "game-2" } });
     });

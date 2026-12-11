@@ -21,6 +21,7 @@ import type {
 } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
 import { DEPLOY_ACTION, DeployActionHandler } from "../deploy";
+import { executePlan } from "./execute";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
@@ -39,6 +40,7 @@ const kind = (name: string, fundsCost: number, fuelMax: number, attacks: string[
   fuelMax,
   moveMax: 3,
   move: key("move", "foot"),
+  ignoreDefense: false,
   attacks: attacks.map((attack) => key("attack", attack)),
   capture: undefined,
   transport: undefined,
@@ -179,7 +181,7 @@ const deploy = ({ gameTurn = 0, gameId = "g1", where = outpost(3, 4), what = key
 
 /** The unit that `world` saves when it carries out `actionInput`. */
 const deployed = (world: ReturnType<typeof createWorld>, actionInput: DeployActionInput): UnitObject => {
-  world.handler.execute(world.handler.plan(actionInput)!);
+  executePlan(world.handler, world.handler.plan(actionInput)!);
   return world.saved("unit")[0] as UnitObject;
 };
 
@@ -406,11 +408,11 @@ describe("DeployActionHandler", () => {
       const actionInput = () => deploy({ what: key("unit", "infantry") });
       const existingUnits = () => [existing("unit-1", 0, 0)];
       const { handler } = withFunds(2500, existingUnits());
-      expect(withFunds(2500, existingUnits()).handler.execute(withFunds(2500, existingUnits()).handler.plan(actionInput())!)).toEqual(handler.preview(handler.plan(actionInput())!));
+      expect(executePlan(withFunds(2500, existingUnits()).handler, withFunds(2500, existingUnits()).handler.plan(actionInput())!)).toEqual(handler.preview(handler.plan(actionInput())!));
     });
 
     it("gives the result of the deploy, with its name", () => {
-      expect(createWorld().handler.execute(createWorld().handler.plan(deploy())!)).toMatchObject({
+      expect(executePlan(createWorld().handler, createWorld().handler.plan(deploy())!)).toMatchObject({
         name: DEPLOY_ACTION,
         player: { identifier: { id: "p1" }, funds: 3000 }, // a tank costs 7000
         unit: { identifier: { id: "unit-1" } },
@@ -419,7 +421,7 @@ describe("DeployActionHandler", () => {
 
     it("gives the unit it saved", () => {
       const { handler, saved } = createWorld([existing("unit-4", 0, 0)]);
-      const result = handler.execute(handler.plan(deploy())!);
+      const result = executePlan(handler, handler.plan(deploy())!);
       expect(result.unit).toEqual(saved("unit")[0]);
       expect((saved("unit")[0] as UnitObject).identifier.id).toBe("unit-5");
     });
@@ -427,7 +429,7 @@ describe("DeployActionHandler", () => {
     describe("the new unit", () => {
       it("is saved, once", () => {
         const { handler, saved } = createWorld();
-        handler.execute(handler.plan(deploy())!);
+        executePlan(handler, handler.plan(deploy())!);
         expect(saved("unit")).toHaveLength(1);
       });
 
@@ -516,7 +518,7 @@ describe("DeployActionHandler", () => {
 
     it("saves a move object of the move of the kind, with a full tank, for the new unit", () => {
       const { handler, saved } = createWorld();
-      handler.execute(handler.plan(deploy())!);
+      executePlan(handler, handler.plan(deploy())!);
       expect(saved("move")).toEqual([
         { identifier: { id: "move-1", gameId: "g1", unitId: "unit-1" }, definition: key("move", "foot"), fuel: 60 },
       ] satisfies MoveObject[]);
@@ -524,13 +526,13 @@ describe("DeployActionHandler", () => {
 
     it.each([["infantry", 99], ["recon", 80], ["tank", 60]])("saves the move of a %s with its full tank: %i fuel", (name, fuel) => {
       const { handler, saved } = createWorld();
-      handler.execute(handler.plan(deploy({ what: key("unit", name) }))!);
+      executePlan(handler, handler.plan(deploy({ what: key("unit", name) }))!);
       expect((saved("move") as MoveObject[]).map((move) => move.fuel)).toEqual([fuel]);
     });
 
     it("gives the move object the id that the unit holds, and the unit's id", () => {
       const { handler, saved } = createWorld([existing("unit-4", 0, 0)]);
-      handler.execute(handler.plan(deploy())!);
+      executePlan(handler, handler.plan(deploy())!);
       const [unit] = saved("unit") as UnitObject[];
       const [move] = saved("move") as MoveObject[];
       expect(move.identifier).toEqual({ id: unit.moveId, gameId: "g1", unitId: unit.identifier.id });
@@ -538,7 +540,7 @@ describe("DeployActionHandler", () => {
 
     it("saves an attack object for each attack of the kind, full, for the new unit", () => {
       const { handler, saved } = createWorld();
-      handler.execute(handler.plan(deploy())!);
+      executePlan(handler, handler.plan(deploy())!);
       expect(saved("attack")).toEqual([
         { identifier: { id: "attack-1", gameId: "g1", unitId: "unit-1" }, definition: key("attack", "cannon"), ammo: 9 },
         { identifier: { id: "attack-2", gameId: "g1", unitId: "unit-1" }, definition: key("attack", "machine-gun"), ammo: 99 },
@@ -547,7 +549,7 @@ describe("DeployActionHandler", () => {
 
     it("gives the attack objects the ids that the unit lists, and the unit's id", () => {
       const { handler, saved } = createWorld();
-      handler.execute(handler.plan(deploy({ what: key("unit", "tank") }))!);
+      executePlan(handler, handler.plan(deploy({ what: key("unit", "tank") }))!);
       const [unit] = saved("unit") as UnitObject[];
       const attacks = saved("attack") as AttackObject[];
       expect(attacks.map((attack) => attack.identifier.id)).toEqual(unit.attackIds);
@@ -556,79 +558,79 @@ describe("DeployActionHandler", () => {
 
     it("saves an attack with a capacity of zero with no rounds", () => {
       const { handler, saved } = createWorld();
-      handler.execute(handler.plan(deploy({ what: key("unit", "zero") }))!);
+      executePlan(handler, handler.plan(deploy({ what: key("unit", "zero") }))!);
       expect((saved("attack") as AttackObject[]).map((attack) => attack.ammo)).toEqual([0]);
     });
 
     it("saves no attack objects for a kind with no attacks", () => {
       const { handler, saved } = createWorld();
-      handler.execute(handler.plan(deploy({ what: key("unit", "recon") }))!);
+      executePlan(handler, handler.plan(deploy({ what: key("unit", "recon") }))!);
       expect(saved("attack")).toEqual([]);
     });
 
     it("saves a transport object of the transport definition of the kind, holding no units, with the id the unit holds and the unit's id", () => {
       const { handler, saved } = createWorld();
-      handler.execute(handler.plan(deploy({ what: key("unit", "apc") }))!);
+      executePlan(handler, handler.plan(deploy({ what: key("unit", "apc") }))!);
       expect(saved("transport")).toEqual([{ identifier: { id: "transport-1", gameId: "g1", unitId: "unit-1" }, definition: key("transport", "apc"), unitIds: [] }]);
     });
 
     it("saves no transport object for a kind that names no transport definition", () => {
       const { handler, saved } = createWorld();
-      handler.execute(handler.plan(deploy())!);
+      executePlan(handler, handler.plan(deploy())!);
       expect(saved("transport")).toEqual([]);
     });
 
     it("saves a supply object of the supply definition of the kind, with the id the unit holds and the unit's id", () => {
       const { handler, saved } = createWorld();
-      handler.execute(handler.plan(deploy({ what: key("unit", "apc") }))!);
+      executePlan(handler, handler.plan(deploy({ what: key("unit", "apc") }))!);
       expect(saved("supply")).toEqual([{ identifier: { id: "supply-1", gameId: "g1", unitId: "unit-1" }, definition: key("supply", "apc") }]);
     });
 
     it("saves no supply object for a kind that names no supply definition", () => {
       const { handler, saved } = createWorld();
-      handler.execute(handler.plan(deploy())!);
+      executePlan(handler, handler.plan(deploy())!);
       expect(saved("supply")).toEqual([]);
     });
 
     it("saves the player whose turn it is, with the funds that are left", () => {
       const { handler, saved } = createWorld();
-      handler.execute(handler.plan(deploy())!);
+      executePlan(handler, handler.plan(deploy())!);
       expect(saved("player")).toEqual([{ ...player("p1", 0, 10000), funds: 3000 }]); // a tank costs 7000
     });
 
     it("saves the player of the second turn, and not the first, on their turn", () => {
       const { handler, saved } = createWorld();
-      handler.execute(handler.plan(deploy({ gameTurn: 1, where: outpost(3, 4, "p2") }))!);
+      executePlan(handler, handler.plan(deploy({ gameTurn: 1, where: outpost(3, 4, "p2") }))!);
       expect(saved("player")).toEqual([{ ...player("p2", 1, 10000), funds: 3000 }]);
     });
 
     it("can use all the funds there are", () => {
       const { handler, saved } = withFunds(7000);
-      handler.execute(handler.plan(deploy())!);
+      executePlan(handler, handler.plan(deploy())!);
       expect((saved("player")[0] as PlayerObject).funds).toBe(0);
     });
 
     it("leaves the funds of the other player as they were", () => {
       const { handler, saved } = createWorld();
-      handler.execute(handler.plan(deploy())!);
+      executePlan(handler, handler.plan(deploy())!);
       expect((saved("player") as PlayerObject[]).map((saved) => saved.identifier.id)).toEqual(["p1"]);
     });
 
     it("saves the unit, then its move, then its attacks, then the player", () => {
       const { handler, saves } = createWorld();
-      handler.execute(handler.plan(deploy())!);
+      executePlan(handler, handler.plan(deploy())!);
       expect(saves.map((save) => save.scope)).toEqual(["unit", "move", "attack", "attack", "player"]);
     });
 
     it("saves the transport and then the supply of an APC after its attacks, before the player", () => {
       const { handler, saves } = createWorld();
-      handler.execute(handler.plan(deploy({ what: key("unit", "apc") }))!);
+      executePlan(handler, handler.plan(deploy({ what: key("unit", "apc") }))!);
       expect(saves.map((save) => save.scope)).toEqual(["unit", "move", "transport", "supply", "player"]);
     });
 
     it("does not save the outpost, nor any terrain", () => {
       const { handler, saves } = createWorld();
-      handler.execute(handler.plan(deploy())!);
+      executePlan(handler, handler.plan(deploy())!);
       expect(saves.map((save) => save.scope)).not.toContain("outpost");
       expect(saves.map((save) => save.scope)).not.toContain("terrain");
     });
@@ -637,13 +639,13 @@ describe("DeployActionHandler", () => {
       const { handler } = createWorld();
       const actionInput = deploy();
       const before = structuredClone(actionInput);
-      handler.execute(handler.plan(actionInput)!);
+      executePlan(handler, handler.plan(actionInput)!);
       expect(actionInput).toEqual(before);
     });
 
     it("keeps a square from being deployed on twice: the new unit is there", () => {
       const { handler, saved } = withFunds(20000);
-      handler.execute(handler.plan(deploy())!);
+      executePlan(handler, handler.plan(deploy())!);
       expect(saved("unit")).toHaveLength(1);
       const again = deploy();
       expect(handler.plan(again)).toBeUndefined();
@@ -651,15 +653,15 @@ describe("DeployActionHandler", () => {
 
     it("gives the next unit the next id, and takes the funds that are left", () => {
       const { handler, saved } = withFunds(9000);
-      handler.execute(handler.plan(deploy({ where: outpost(1, 1), what: key("unit", "infantry") }))!);
-      handler.execute(handler.plan(deploy({ where: outpost(2, 1), what: key("unit", "infantry") }))!);
+      executePlan(handler, handler.plan(deploy({ where: outpost(1, 1), what: key("unit", "infantry") }))!);
+      executePlan(handler, handler.plan(deploy({ where: outpost(2, 1), what: key("unit", "infantry") }))!);
       expect((saved("unit") as UnitObject[]).map((unit) => unit.identifier.id)).toEqual(["unit-1", "unit-2"]);
       expect((saved("player") as PlayerObject[]).map((player) => player.funds)).toEqual([8000, 7000]);
     });
 
     it("stops when the funds run out", () => {
       const { handler, saved } = withFunds(1500);
-      handler.execute(handler.plan(deploy({ where: outpost(1, 1), what: key("unit", "infantry") }))!);
+      executePlan(handler, handler.plan(deploy({ where: outpost(1, 1), what: key("unit", "infantry") }))!);
       expect((saved("player")[0] as PlayerObject).funds).toBe(500);
       expect(handler.plan(deploy({ where: outpost(2, 1), what: key("unit", "infantry") }))).toBeUndefined();
     });

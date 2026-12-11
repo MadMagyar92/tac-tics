@@ -2,6 +2,7 @@ import type { BaseObject, Definition, DefinitionKey, DefinitionService, Id, Obje
 import type { MapDefinition, MapObject, NewMapActionInput, TerrainObject } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
 import { NEW_MAP_ACTION, NewMapActionHandler } from "../new-map";
+import { executePlan } from "./execute";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
@@ -156,18 +157,18 @@ describe("NewMapActionHandler", () => {
     it("gives the result of the preview, once committed", () => {
       const { handler } = createWorld();
       const plan = handler.plan(actionInput())!;
-      expect(createWorld().handler.execute(plan)).toEqual(handler.preview(plan));
+      expect(executePlan(createWorld().handler, plan)).toEqual(handler.preview(plan));
     });
 
     it("gives the result of the new map, with its name", () => {
       const { handler } = createWorld();
       const plan = handler.plan(actionInput())!;
-      expect(handler.execute(plan)).toEqual({ name: NEW_MAP_ACTION, map: plan.map, terrain: plan.terrain });
+      expect(executePlan(handler, plan)).toEqual({ name: NEW_MAP_ACTION, map: plan.map, terrain: plan.terrain });
     });
 
     it("saves every terrain, then the map last", () => {
       const { handler, saves } = createWorld();
-      handler.execute(handler.plan(actionInput())!);
+      executePlan(handler, handler.plan(actionInput())!);
       expect(saves.map(({ scope }) => scope)).toEqual(["terrain", "terrain", "terrain", "terrain", "map"]);
       expect(saves.at(-1)?.object).toEqual(mapOf("map-2", "tiny"));
     });
@@ -175,7 +176,7 @@ describe("NewMapActionHandler", () => {
     it("saves only the map, as it was, when it already exists", () => {
       const existing = mapOf("map-7", "tiny");
       const { handler, saves } = createWorld([existing]);
-      handler.execute(handler.plan(actionInput())!);
+      executePlan(handler, handler.plan(actionInput())!);
       expect(saves).toEqual([{ scope: "map", object: existing }]);
     });
   });

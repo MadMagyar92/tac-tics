@@ -3,9 +3,10 @@ import { AppScope, type CaptureObject, type GameObject, type OutpostObject, type
 import { describe, expect, it } from "vitest";
 import { realAppConfig } from "../../__test__/config";
 import { AWObjectServiceImpl } from "../../object/service";
+import { OFF_MAP_POSITION } from "../command/load";
 import { END_TURN_ACTION, EndTurnActionHandler } from "../end-turn";
-import { OFF_MAP_POSITION } from "../load";
 import { RESIGN_ACTION, ResignActionHandler } from "../resign";
+import { executePlan } from "./execute";
 
 /** A resign handler on the objects of the repo's config, whose game-1 has player-1, who has the turn, and player-2, with five outposts each, and the tank unit-1 of player-1. */
 function createWorld() {
@@ -50,7 +51,7 @@ describe("ResignActionHandler", () => {
   it("takes the player and their units out of the game, with the move and attacks of each, leaves their outposts to no player, and leaves the turn as it was", () => {
     const { handler, objectService } = createWorld();
 
-    handler.execute(handler.plan(resign(objectService))!);
+    executePlan(handler, handler.plan(resign(objectService))!);
 
     expect(objectService.load<PlayerObject>(AppScope.Player, { id: "player-1", gameId: "game-1" })).toBeUndefined();
     expect(objectService.load<UnitObject>(AppScope.Unit, { id: "unit-1", gameId: "game-1" })).toBeUndefined();
@@ -65,8 +66,8 @@ describe("ResignActionHandler", () => {
     const { handler, objectService } = createWorld();
     const endTurnHandler = new EndTurnActionHandler(objectService);
 
-    const result = handler.execute(handler.plan(resign(objectService))!);
-    const endTurn = endTurnHandler.execute(endTurnHandler.plan({ name: END_TURN_ACTION, game: result.game })!);
+    const result = executePlan(handler, handler.plan(resign(objectService))!);
+    const endTurn = executePlan(endTurnHandler, endTurnHandler.plan({ name: END_TURN_ACTION, game: result.game })!);
 
     expect(endTurn.game).toMatchObject({ turn: 0, playerTurn: 1 });
     expect(endTurn.units).toEqual([]);
@@ -81,7 +82,7 @@ describe("ResignActionHandler", () => {
     objectService.save<SupplyObject>(AppScope.Supply, { identifier: { id: "supply-1", ...reference }, definition: { scope: "supply", name: "apc" } });
     objectService.save<TransportObject>(AppScope.Transport, { identifier: { id: "transport-1", ...reference }, definition: { scope: "transport", name: "apc" }, unitIds: ["unit-2"] });
 
-    handler.execute(handler.plan(resign(objectService))!);
+    executePlan(handler, handler.plan(resign(objectService))!);
 
     expect(objectService.loadAllFromGame(AppScope.Unit, "game-1").size).toBe(0);
     expect(objectService.loadAllFromGame(AppScope.Capture, "game-1").size).toBe(0);
@@ -94,7 +95,7 @@ describe("ResignActionHandler", () => {
     const other: UnitObject = { ...tank(objectService), identifier: { id: "unit-2", gameId: "game-1" }, playerId: "player-2", moved: true, acted: true };
     objectService.save<UnitObject>(AppScope.Unit, other);
 
-    handler.execute(handler.plan(resign(objectService))!);
+    executePlan(handler, handler.plan(resign(objectService))!);
 
     expect(objectService.load<UnitObject>(AppScope.Unit, other.identifier)).toEqual(other);
     expect(getOutpostsFromPlayer(objectService, "player-2")).toHaveLength(5);

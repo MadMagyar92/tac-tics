@@ -1,4 +1,4 @@
-import type { ObjectService } from "@tac-tics/api";
+import type { ActionHandler, ObjectService } from "@tac-tics/api";
 import {
   AppScope,
   type AttackObject,
@@ -13,7 +13,6 @@ import {
   type TransportObject,
   type UnitObject,
 } from "@tac-tics/api-aw";
-import { BaseActionHandler } from "@tac-tics/app";
 
 export const RESIGN_ACTION = "resign";
 
@@ -25,9 +24,11 @@ export const RESIGN_ACTION = "resign";
  * Resigning does not pass the turn: the end of the turn does, and is carried out right after it, followed as always by the funds, the repair of all units
  * and the supply of all units of the next player.
  */
-export class ResignActionHandler extends BaseActionHandler<ResignActionInput, ResignActionPlan, ResignActionResult> {
-  constructor(private objectService: ObjectService) {
-    super(RESIGN_ACTION);
+export class ResignActionHandler implements ActionHandler<ResignActionInput, ResignActionPlan, ResignActionResult> {
+  constructor(private objectService: ObjectService) {}
+
+  getName(): string {
+    return RESIGN_ACTION;
   }
 
   plan(input: ResignActionInput): ResignActionPlan | undefined {

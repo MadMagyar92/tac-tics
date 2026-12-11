@@ -1,4 +1,4 @@
-import type { DefinitionKey, DefinitionService, ObjectService } from "@tac-tics/api";
+import type { ActionHandler, DefinitionKey, DefinitionService, ObjectService } from "@tac-tics/api";
 import {
   AppScope,
   type AttackDefinition,
@@ -17,7 +17,7 @@ import {
   type UnitDefinition,
   type UnitObject,
 } from "@tac-tics/api-aw";
-import { BaseActionHandler, sameKey } from "@tac-tics/app";
+import { sameKey } from "@tac-tics/app";
 import { fillNewUnit, generateUnitId } from "../common/fillers";
 import { getUnitAtPosition } from "../common/getters";
 
@@ -31,12 +31,14 @@ export const DEPLOY_ACTION = "deploy";
  * A unit deployed this turn is deployed as moved and acted, so it can neither move nor act until its player's next turn, when the end of the turn before it makes the
  * units of the player ready again.
  */
-export class DeployActionHandler extends BaseActionHandler<DeployActionInput, DeployActionPlan, DeployActionResult> {
+export class DeployActionHandler implements ActionHandler<DeployActionInput, DeployActionPlan, DeployActionResult> {
   constructor(
     private objectService: ObjectService,
     private definitionService: DefinitionService,
-  ) {
-    super(DEPLOY_ACTION);
+  ) {}
+
+  getName(): string {
+    return DEPLOY_ACTION;
   }
 
   plan(input: DeployActionInput): DeployActionPlan | undefined {

@@ -62,7 +62,7 @@ function createRoute({ name = act, args = [textOf("mode"), targetOf("target")], 
   const planned: ActionInput[] = [];
   const previewed: ActionPlan[] = [];
   const handler: ActionHandler<ActionInput & GameObjectInput, ActionPlan, ActionResult> = {
-    accept: (other) => other === name,
+    getName: () => name,
     plan(input) {
       planned.push(input);
       return accepts(input) ? { ...input, planned: true } : undefined;
@@ -74,11 +74,6 @@ function createRoute({ name = act, args = [textOf("mode"), targetOf("target")], 
     commit(result) {
       committed.push(result);
       return true;
-    },
-    execute(plan) {
-      const result = handler.preview(plan);
-      handler.commit(result);
-      return result;
     },
   };
   const route: ActionRoute<GameObjectInput, ActionInput & GameObjectInput, ActionResult> = {
@@ -92,8 +87,8 @@ function createRoute({ name = act, args = [textOf("mode"), targetOf("target")], 
 
 /** An action service that hands each call to the first of `handlers` that accepts the name of the action, and throws for any other. */
 function createService(handlers: ActionHandler<ActionInput & GameObjectInput, ActionPlan, ActionResult>[]): ActionService {
-  const getHandlerFromName = (name: string): ActionHandler<ActionInput & GameObjectInput, ActionPlan, ActionResult> => {
-    const handler = handlers.find((handler) => handler.accept(name));
+  const getHandler = (name: string): ActionHandler<ActionInput & GameObjectInput, ActionPlan, ActionResult> => {
+    const handler = handlers.find((handler) => handler.getName() === name);
     if (!handler) {
       throw new Error(`No action handler accepts the action "${name}"`);
     }
@@ -101,16 +96,19 @@ function createService(handlers: ActionHandler<ActionInput & GameObjectInput, Ac
   };
   return {
     plan<I extends ActionInput, P extends ActionPlan>(input: I) {
-      return getHandlerFromName(input.name).plan(input as ActionInput as ActionInput & GameObjectInput) as P | undefined;
+      return getHandler(input.name).plan(input as ActionInput as ActionInput & GameObjectInput) as P | undefined;
     },
     preview<P extends ActionPlan, R extends ActionResult>(plan: P) {
-      return getHandlerFromName(plan.name).preview(plan) as R;
+      return getHandler(plan.name).preview(plan) as R;
     },
     commit<R extends ActionResult>(result: R) {
-      return getHandlerFromName(result.name).commit(result);
+      return getHandler(result.name).commit(result);
     },
     execute<P extends ActionPlan, R extends ActionResult>(plan: P) {
-      return getHandlerFromName(plan.name).execute(plan) as R;
+      const handler = getHandler(plan.name);
+      const result = handler.preview(plan) as R;
+      handler.commit(result);
+      return result;
     },
   };
 }

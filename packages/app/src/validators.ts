@@ -1,4 +1,4 @@
-import type { DefinitionKey, Position } from "@tac-tics/api";
+import type { DefinitionKey, Id, Position } from "@tac-tics/api";
 
 /**
  * Check if a value is a plain object, whose members can be read by name.
@@ -20,6 +20,17 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
  */
 export function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value !== "";
+};
+
+/**
+ * Check if a value is an identifier, with an id that is a string.
+ * Only the id is compared, so any foreign key the identifier holds is left out.
+ *
+ * @param value anything at all
+ * @returns `true` if the value is a plain object whose id is a string, `false` otherwise
+ */
+export function isId(value: unknown): value is Id {
+  return isPlainObject(value) && typeof value.id === "string";
 };
 
 /**

@@ -1,4 +1,4 @@
-import type { DefinitionService, ObjectService, Position } from "@tac-tics/api";
+import type { ActionHandler, DefinitionService, ObjectService, Position } from "@tac-tics/api";
 import {
   AppScope,
   type MapDefinition,
@@ -9,7 +9,7 @@ import {
   type NewMapActionResult,
   type TerrainObject,
 } from "@tac-tics/api-aw";
-import { BaseActionHandler, sameKey, samePosition } from "@tac-tics/app";
+import { sameKey, samePosition } from "@tac-tics/app";
 import { fillNewMap, fillNewTerrain, generateMapId, generateTerrainId } from "../common/fillers";
 
 export const NEW_MAP_ACTION = "new-map";
@@ -21,12 +21,14 @@ export const NEW_MAP_ACTION = "new-map";
  * There is only one map per map definition: when a map already exists for the definition, that map is given back as it is,
  * with no new terrain. The terrain is saved before the map, so a saved map always has its terrain.
  */
-export class NewMapActionHandler extends BaseActionHandler<NewMapActionInput, NewMapActionPlan, NewMapActionResult> {
+export class NewMapActionHandler implements ActionHandler<NewMapActionInput, NewMapActionPlan, NewMapActionResult> {
   constructor(
     private objectService: ObjectService,
     private definitionService: DefinitionService,
-  ) {
-    super(NEW_MAP_ACTION);
+  ) {}
+
+  getName(): string {
+    return NEW_MAP_ACTION;
   }
 
   plan(input: NewMapActionInput): NewMapActionPlan | undefined {

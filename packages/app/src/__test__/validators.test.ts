@@ -2,6 +2,7 @@ import { type DefinitionKey, type Position } from "@tac-tics/api";
 import { describe, expect, it } from "vitest";
 import {
   isDefinitionKey,
+  isId,
   isNonEmptyString,
   isPlainObject,
   sameKey,
@@ -54,6 +55,27 @@ describe("isNonEmptyString", () => {
       expect(isNonEmptyString(value)).toBe(false);
     },
   );
+});
+
+describe("isId", () => {
+  it.each([
+    ["an id", { id: "unit-1" }],
+    ["an empty id", { id: "" }],
+    ["an id with foreign keys", { id: "unit-1", gameId: "game-1" }],
+  ])("is true for %s", (_name, value) => {
+    expect(isId(value)).toBe(true);
+  });
+
+  it.each([
+    ["an object with no fields", {}],
+    ["an object with only a foreign key", { gameId: "game-1" }],
+    ["an object whose id is a number", { id: 1 }],
+    ["a list of the id", ["unit-1"]],
+    ["null", null],
+    ["a string", "unit-1"],
+  ])("is false for %s", (_name, value) => {
+    expect(isId(value)).toBe(false);
+  });
 });
 
 describe("isDefinitionKey", () => {

@@ -1,6 +1,6 @@
-import { type ActionInput, type ActionPlan, type ActionResult } from "@tac-tics/api";
+import type { ActionHandler, ActionHandlerType, ActionInput, ActionPlan, ActionResult, DefinitionService, ObjectService } from "@tac-tics/api";
 import { describe, expect, it } from "vitest";
-import { BaseActionHandler } from "../action";
+import { ActionServiceImpl } from "../action";
 
 type TestInput = ActionInput & { plannable: boolean };
 type TestPlan = ActionPlan & { value: number };
@@ -8,12 +8,12 @@ type TestResult = ActionResult & { value: number };
 
 const name = "test";
 
-/** A handler that doubles the value of its plan into its result, commits it only when `saves` is true, and remembers each stage it runs, in order. */
-class StageRecorder extends BaseActionHandler<TestInput, TestPlan, TestResult> {
-  stages: string[] = [];
+/** A handler that doubles the value of its plan into its result, commits it only when `saves` is true, and remembers each stage it runs, in order, in `stages`. */
+class StageRecorder implements ActionHandler<TestInput, TestPlan, TestResult> {
+  constructor(private stages: string[], private saves: boolean) {}
 
-  constructor(private saves = true) {
-    super(name);
+  getName(): string {
+    return name;
   }
 
   plan(actionInput: TestInput): TestPlan | undefined {
@@ -32,32 +32,45 @@ class StageRecorder extends BaseActionHandler<TestInput, TestPlan, TestResult> {
   }
 };
 
-describe("BaseActionHandler", () => {
-  it("executes by previewing the plan, then committing its result, and gives the committed result", () => {
-    const handler = new StageRecorder();
+/** An action service on a {@link StageRecorder} alone, which remembers its stages in `stages` and commits only when `saves` is true. */
+function createService(stages: string[], saves = true): ActionServiceImpl {
+  const HandlerType: ActionHandlerType = class extends StageRecorder {
+    constructor() {
+      super(stages, saves);
+    }
+  };
+  return new ActionServiceImpl({} as ObjectService, {} as DefinitionService, [HandlerType]);
+}
 
-    expect(handler.execute({ name, value: 1 })).toEqual({ name, value: 2 });
-    expect(handler.stages).toEqual(["preview", "commit"]);
+describe("ActionServiceImpl", () => {
+  it("executes by previewing the plan, then committing its result, and gives the committed result", () => {
+    const stages: string[] = [];
+    const service = createService(stages);
+
+    expect(service.execute({ name, value: 1 })).toEqual({ name, value: 2 });
+    expect(stages).toEqual(["preview", "commit"]);
   });
 
   it("fails to execute a plan whose result cannot be committed", () => {
-    const handler = new StageRecorder(false);
+    const service = createService([], false);
 
-    expect(() => handler.execute({ name, value: 1 })).toThrow("The result of the action test could not be committed");
+    expect(() => service.execute({ name, value: 1 })).toThrow("The result of the action test could not be committed");
   });
 
   it("plans nothing when executing: planning is up to the caller", () => {
-    const handler = new StageRecorder();
+    const stages: string[] = [];
+    const service = createService(stages);
 
-    handler.execute({ name, value: 1 });
+    service.execute({ name, value: 1 });
 
-    expect(handler.stages).not.toContain("plan");
+    expect(stages).not.toContain("plan");
   });
 
-  it("accepts only the name it is made with", () => {
-    const handler = new StageRecorder();
+  it("refuses to execute an action no handler accepts", () => {
+    const stages: string[] = [];
+    const service = createService(stages);
 
-    expect(handler.accept("test")).toBe(true);
-    expect(handler.accept("other")).toBe(false);
+    expect(() => service.execute({ name: "other" })).toThrow('No action handler accepts the action "other"');
+    expect(stages).toEqual([]);
   });
 });

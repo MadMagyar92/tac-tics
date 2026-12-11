@@ -6,6 +6,7 @@ export type UnitDefinition = Definition & {
     fuelMax: number;
     moveMax: number;
     move: DefinitionKey;
+    ignoreDefense: boolean;
     attacks: DefinitionKey[];
     capture: DefinitionKey | undefined;
     transport: DefinitionKey | undefined;

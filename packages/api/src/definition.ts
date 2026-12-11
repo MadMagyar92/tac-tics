@@ -1,4 +1,4 @@
-import { AppConfigService } from "./config";
+import { AppConfig, AppConfigService } from "./config";
 
 /**
  * Identifies a definition by its scope and its name. The scope is the kind of
@@ -44,6 +44,12 @@ export interface DefinitionHandler<D extends Definition> extends AppConfigServic
      */
     get(key: DefinitionKey): D | undefined;
 };
+
+/**
+ * Makes the handler of one scope's definitions, from the app config and the path it was read from.
+ * Every handler a {@link DefinitionService} hands keys to is made this way.
+ */
+export type DefinitionHandlerType = new (appConfigPath: string, appConfig: AppConfig) => DefinitionHandler<Definition>;
 
 /**
  * A service for looking up the definitions of any scope. It hands each key to the

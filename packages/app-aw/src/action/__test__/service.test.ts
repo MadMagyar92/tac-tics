@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { realAppConfig } from "../../__test__/config";
 import { AWDefinitionServiceImpl } from "../../definition/service";
 import { AWObjectServiceImpl } from "../../object/service";
+import { LOAD_ACTION } from "../command/load";
+import { MOVE_ACTION } from "../command/move";
 import { END_TURN_ACTION, EndTurnActionHandler } from "../end-turn";
-import { LOAD_ACTION } from "../load";
-import { MOVE_ACTION } from "../move";
 import { AWActionServiceImpl } from "../service";
 
 /** An action service on the definitions and objects of the repo's config, with the object service its handlers save to. */

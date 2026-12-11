@@ -1,3 +1,6 @@
+import { DefinitionService } from "./definition";
+import { ObjectService } from "./object";
+
 /**
  * Contains the action name, game state, and all other object parameters to
  * formulate an {@link ActionPlan}.
@@ -34,13 +37,12 @@ export type ActionResult = {
 export interface ActionHandler<I extends ActionInput, P extends ActionPlan, R extends ActionResult> {
 
   /**
-   * Check if the handler carries out the action of a name.
-   * Each handler carries out exactly one action.
+   * Get the name of the action the handler carries out.
+   * Each handler carries out exactly one action, under a name no other handler has.
    *
-   * @param name The name of the action to check.
-   * @returns `true` if the action is the handler's, otherwise `false`.
+   * @returns The name of the action.
    */
-  accept(name: string): boolean;
+  getName(): string;
   
   /**
    * Formulate an {@link ActionPlan} that can yield an {@link ActionResult}.
@@ -68,19 +70,17 @@ export interface ActionHandler<I extends ActionInput, P extends ActionPlan, R ex
    * @returns true if the commit was successfully saved, otherwise false
    */
   commit(result: R): boolean;
-
-  /**
-   * Used for previewing and then committing an action in one step.
-   * 
-   * @param plan The action plan to commit.
-   * @returns The committed result of the action.
-   */
-  execute(plan: P): R;
 };
 
 /**
+ * The constructor of an {@link ActionHandler}, made on the object and definition
+ * services an {@link ActionService} is given.
+ */
+export type ActionHandlerType = new (objectService: ObjectService, definitionService: DefinitionService) => ActionHandler<ActionInput, ActionPlan, ActionResult>;
+
+/**
  * A service for executing any action. It hands each call to the
- * {@link ActionHandler} that accepts the name of the action.
+ * {@link ActionHandler} whose name is the name of the action.
  *
  * Every call on an action no handler accepts throws an error.
  */
@@ -115,7 +115,6 @@ export interface ActionService {
 
   /**
    * Preview and then commit an {@link ActionPlan} with the handler of the name the plan holds.
-   * Executing a plan whose name no handler accepts throws an error.
    *
    * @param plan The action plan to commit.
    * @returns The committed result of the action.

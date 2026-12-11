@@ -1,4 +1,4 @@
-import { AppConfigService } from "./config";
+import { AppConfig, AppConfigService } from "./config";
 import { DefinitionKey } from "./definition";
 
 /**
@@ -100,6 +100,12 @@ export interface ObjectHandler<I extends Id, O extends BaseObject<I>> extends Ap
    */
   delete(identifier: I): O | undefined;
 };
+
+/**
+ * Makes the handler of one scope's objects, from the app config and the path it was read from.
+ * Every handler an {@link ObjectService} hands calls to is made this way.
+ */
+export type ObjectHandlerType = new (appConfigPath: string, appConfig: AppConfig) => ObjectHandler<Id, BaseObject<Id>>;
 
 /**
  * A service for loading and saving the objects of any scope. It hands each call to

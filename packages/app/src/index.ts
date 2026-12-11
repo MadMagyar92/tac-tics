@@ -1,7 +1,5 @@
 export {
-  type ActionHandlerType,
   ActionServiceImpl,
-  BaseActionHandler,
 } from "./action";
 export {
   loadAppConfigFile,
@@ -9,13 +7,11 @@ export {
   saveObjectFile,
 } from "./config";
 export {
-  type DefinitionHandlerType,
   DefinitionServiceImpl,
   MemoryDefinitionHandler,
 } from "./definition";
 export {
   MemoryObjectHandler,
-  type ObjectHandlerType,
   ObjectServiceImpl,
 } from "./object";
 export {

@@ -99,6 +99,7 @@ const kind = (name: string, transport?: string, supply?: string): UnitDefinition
   fuelMax: 70,
   moveMax: 3,
   move: key("move", "tread"),
+  ignoreDefense: false,
   attacks: [],
   capture: undefined,
   transport: transport === undefined ? undefined : key("transport", transport),

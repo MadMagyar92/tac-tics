@@ -57,6 +57,7 @@ describe("AWDefinitionServiceImpl", () => {
                 fuelMax: 60,
                 moveMax: 6,
                 move: { scope: "move", name: "tread" },
+                ignoreDefense: false,
                 attacks: [
                     { scope: "attack", name: "tank1" },
                     { scope: "attack", name: "tank2" },
@@ -76,6 +77,21 @@ describe("AWDefinitionServiceImpl", () => {
                 maxUnits: 1,
                 allowed: [{ unit: { scope: "unit", name: "infantry" } }, { unit: { scope: "unit", name: "mech" } }],
             });
+        });
+
+        it("ignores the defense of every square for the air units, and for no other unit", () => {
+            const service = new AWDefinitionServiceImpl(realAppConfig);
+
+            for (const unit of service.loadAll<UnitDefinition>("unit").values()) {
+                expect(unit.ignoreDefense, unit.definition.name).toBe(unit.move.name === "air");
+            }
+        });
+
+        it("moves the lander and the cruiser 6 squares, and the sub and the battleship 5", () => {
+            const service = new AWDefinitionServiceImpl(realAppConfig);
+            const moves = ["lander", "cruiser", "sub", "battleship"].map((name) => service.get<UnitDefinition>({ scope: "unit", name })?.moveMax);
+
+            expect(moves).toEqual([6, 6, 5, 5]);
         });
 
         it.each(["capture", "supply", "transport"] as const)("names a served %s definition, named after the unit, in every unit that names one, and names every one of them in one unit", (scope) => {

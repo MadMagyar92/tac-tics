@@ -1,15 +1,36 @@
 export {
-  ADD_FUNDS_ACTION,
-  AddFundsActionHandler,
-} from "./action/add-funds";
-export {
   ATTACK_ACTION,
   AttackActionHandler,
-} from "./action/attack";
+} from "./action/command/attack";
 export {
   CAPTURE_ACTION,
   CaptureActionHandler,
-} from "./action/capture";
+} from "./action/command/capture";
+export {
+  JOIN_ACTION,
+  JoinActionHandler,
+} from "./action/command/join";
+export {
+  LOAD_ACTION,
+  LoadActionHandler,
+  OFF_MAP_POSITION,
+} from "./action/command/load";
+export {
+  MOVE_ACTION,
+  MoveActionHandler,
+} from "./action/command/move";
+export {
+  SUPPLY_ACTION,
+  SupplyActionHandler,
+} from "./action/command/supply";
+export {
+  TRANSPORT_ACTION,
+  TransportActionHandler,
+} from "./action/command/transport";
+export {
+  WAIT_ACTION,
+  WaitActionHandler,
+} from "./action/command/wait";
 export {
   DEPLOY_ACTION,
   DeployActionHandler,
@@ -19,19 +40,6 @@ export {
   EndTurnActionHandler,
 } from "./action/end-turn";
 export {
-  JOIN_ACTION,
-  JoinActionHandler,
-} from "./action/join";
-export {
-  LOAD_ACTION,
-  LoadActionHandler,
-  OFF_MAP_POSITION,
-} from "./action/load";
-export {
-  MOVE_ACTION,
-  MoveActionHandler,
-} from "./action/move";
-export {
   NEW_GAME_ACTION,
   NewGameActionHandler,
 } from "./action/new-game";
@@ -40,9 +48,17 @@ export {
   NewMapActionHandler,
 } from "./action/new-map";
 export {
+  ADD_FUNDS_ACTION,
+  AddFundsActionHandler,
+} from "./action/passive/add-funds";
+export {
   REPAIR_ALL_ACTION,
   RepairAllActionHandler,
-} from "./action/repair-all";
+} from "./action/passive/repair-all";
+export {
+  SUPPLY_ALL_ACTION,
+  SupplyAllActionHandler,
+} from "./action/passive/supply-all";
 export {
   RESIGN_ACTION,
   ResignActionHandler,
@@ -50,22 +66,6 @@ export {
 export {
   AWActionServiceImpl,
 } from "./action/service";
-export {
-  SUPPLY_ACTION,
-  SupplyActionHandler,
-} from "./action/supply";
-export {
-  SUPPLY_ALL_ACTION,
-  SupplyAllActionHandler,
-} from "./action/supply-all";
-export {
-  TRANSPORT_ACTION,
-  TransportActionHandler,
-} from "./action/transport";
-export {
-  WAIT_ACTION,
-  WaitActionHandler,
-} from "./action/wait";
 export {
   fillNewAttack,
   fillNewMove,

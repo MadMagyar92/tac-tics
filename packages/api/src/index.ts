@@ -1,5 +1,6 @@
 export {
   type ActionHandler,
+  type ActionHandlerType,
   type ActionInput,
   type ActionPlan,
   type ActionResult,
@@ -12,6 +13,7 @@ export {
 export {
   type Definition,
   type DefinitionHandler,
+  type DefinitionHandlerType,
   type DefinitionKey,
   type DefinitionService,
 } from "./definition";
@@ -19,6 +21,7 @@ export {
   type BaseObject,
   type Id,
   type ObjectHandler,
+  type ObjectHandlerType,
   type ObjectInput,
   type ObjectService,
   type Position,
