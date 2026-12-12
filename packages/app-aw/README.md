@@ -60,7 +60,8 @@ What end-turn, and the start of the next player's turn that follows it (spend-fu
 ### Units
 
 - [x] Join: a unit moves onto a damaged ally of its kind and merges into it, with health, fuel and ammo combined up to full. The ally keeps its square and its capture, and is marked as acted. Neither may hold units in its transport.
-- [ ] Subs dive and surface, and only cruisers and subs can attack a dived sub.
+- [x] Subs dive and surface: the stealth command takes a unit whose definition names a `stealth` into stealth, or out of it again, as its action. A unit in stealth holds an empty stealth object, and spends the `cost` of its stealth definition each day in place of its own `fuelDaily`, 5 for a dived sub. Only the players with a unit next to it can see it, attack it, or move into it without interruption. Any unit can take a stealth, such as the Stealth of later games.
+- [ ] Only cruisers and subs can attack a dived sub.
 - [ ] An army can have at most 50 units.
 
 ### Fog of war
@@ -70,7 +71,7 @@ What end-turn, and the start of the next player's turn that follows it (spend-fu
 - [ ] Infantry and mechs on mountains see 3 farther.
 - [ ] Units in woods and reefs stay hidden unless an enemy is next to them.
 - [ ] Objects a player cannot see are left out of what the server gives that player.
-- [ ] A move runs into a hidden enemy and stops. The move handler already stops at an enemy on the path, but no enemy is ever hidden yet. The action after an interrupted move must then give way to a wait, with the move still saved: today the action is planned where the move stops, and an action that cannot be carried out saves nothing of the move. Moving refuses an interrupted move outright, since the unit may stop on another ally's square, where it would join or load.
+- [x] A move runs into a hidden enemy and stops: a unit in stealth the player cannot see interrupts it, and the action after it gives way to a wait where the move stops, with the move saved, unless the move stops on another unit's square. Fog will hide other units the same way.
 
 ### Weather
 

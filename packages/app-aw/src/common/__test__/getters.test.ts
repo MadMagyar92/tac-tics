@@ -18,6 +18,7 @@ const unit = (id: string, definition: string, x: number, y: number): UnitObject 
   transportId: undefined,
   captureId: undefined,
   supplyId: undefined,
+  stealthId: undefined,
 });
 
 const terrain = (name: string, x: number, y: number): TerrainObject => ({

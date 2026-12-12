@@ -38,6 +38,7 @@ const unitDefinition = (name: string, fuelMax: number): UnitDefinition => ({
   capture: undefined,
   transport: undefined,
   supply: name === "apc" ? key("supply", "apc") : undefined,
+  stealth: undefined,
 });
 
 const definitions: Definition[] = [
@@ -69,6 +70,7 @@ const unitAt = (id: string, x: number, y: number, playerId = "p2", definition = 
   transportId: undefined,
   captureId: undefined,
   supplyId: definition === "apc" ? "supply-1" : undefined,
+  stealthId: undefined,
 });
 
 /** The APC `id` of `playerId` at (`x`, `y`). */

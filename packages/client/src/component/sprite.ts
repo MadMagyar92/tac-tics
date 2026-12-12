@@ -2,6 +2,7 @@ const SPRITE_STYLE = `
   :host { display: block; width: 100%; height: 100%; }
   svg { display: block; width: 100%; height: 100%; }
   :host([acted]) svg { filter: saturate(0.35) brightness(0.75); }
+  :host([stealthy]) svg { opacity: 0.5; }
 `;
 
 /**

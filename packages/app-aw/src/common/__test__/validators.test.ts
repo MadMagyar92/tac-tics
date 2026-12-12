@@ -7,7 +7,7 @@ import type {
   UnitObject,
 } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
-import { inMoveRange, isTransported, sameGame } from "../validators";
+import { inMoveRange, isTransported, isVisibleTo, sameGame } from "../validators";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
@@ -48,6 +48,7 @@ const unit = (id: string, definition: string, x: number, y: number): UnitObject 
   transportId: undefined,
   captureId: undefined,
   supplyId: undefined,
+  stealthId: undefined,
 });
 
 const terrain = (name: string, x: number, y: number): TerrainObject => ({
@@ -98,3 +99,41 @@ describe("isTransported", () => {
   });
 });
 
+describe("isVisibleTo", () => {
+  /** The unit `id` of `playerId` at (`x`, `y`), in stealth when `stealthy` says so. */
+  const at = (id: string, playerId: string, x: number, y: number, stealthy = false): UnitObject => ({
+    identifier: { id, gameId: "g1" },
+    definition: key("unit", "sub"),
+    position: { x, y },
+    moved: false,
+    acted: false,
+    health: 100,
+    playerId,
+    moveId: "move-1",
+    attackIds: [],
+    transportId: undefined,
+    captureId: undefined,
+    supplyId: undefined,
+    stealthId: stealthy ? "stealth-1" : undefined,
+  });
+
+  it("is true for a unit that is not in stealth, wherever it is", () => {
+    expect(isVisibleTo(at("sub", "p2", 9, 9), "p1", [at("tank", "p1", 0, 0)])).toBe(true);
+  });
+
+  it("is true for a unit of the player's own in stealth", () => {
+    expect(isVisibleTo(at("sub", "p1", 9, 9, true), "p1", [])).toBe(true);
+  });
+
+  it("is true for a unit in stealth next to a unit of the player, on any side", () => {
+    for (const [x, y] of [[4, 5], [6, 5], [5, 4], [5, 6]]) {
+      expect(isVisibleTo(at("sub", "p2", 5, 5, true), "p1", [at("tank", "p1", x, y)]), `${x},${y}`).toBe(true);
+    }
+  });
+
+  it("is false for a unit in stealth that no unit of the player is next to, even one on a corner or two squares off, or one of another player next to it", () => {
+    const units = [at("tank", "p1", 6, 6), at("recon", "p1", 7, 5), at("ally", "p3", 4, 5)];
+
+    expect(isVisibleTo(at("sub", "p2", 5, 5, true), "p1", units)).toBe(false);
+  });
+});

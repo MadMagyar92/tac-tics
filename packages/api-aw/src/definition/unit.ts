@@ -11,4 +11,5 @@ export type UnitDefinition = Definition & {
     capture: DefinitionKey | undefined;
     transport: DefinitionKey | undefined;
     supply: DefinitionKey | undefined;
+    stealth: DefinitionKey | undefined;
 };

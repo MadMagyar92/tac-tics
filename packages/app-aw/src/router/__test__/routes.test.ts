@@ -22,6 +22,7 @@ describe("ACTION_ROUTES", () => {
     ["capture", "unit", ["pathId"]],
     ["transport", "unit", ["targetId", "terrainId", "pathId"]],
     ["supply", "unit", ["pathId"]],
+    ["stealth", "unit", ["pathId"]],
     ["move", "unit", ["pathId"]],
   ])("links the %s action, by its name, to the objects of the scope %s, with the keys of its arguments, in order", (name, scope, keys) => {
     const route = routeOf(name);
@@ -53,9 +54,9 @@ describe("ACTION_ROUTES", () => {
 
   it("ends each action of a unit with its path, of many terrain, to move through each in turn, which is optional, and has nothing else many or optional", () => {
     const last = ACTION_ROUTES.filter(({ scope }) => scope === "unit").map(({ name, arguments: args }) => [name, args.at(-1)?.key]);
-    expect(last).toEqual(["attack", "capture", "transport", "supply", "move"].map((name) => [name, "pathId"]));
-    expect(ACTION_ROUTES.flatMap(({ name, arguments: args }) => args.filter(({ many }) => many).map(() => name))).toEqual(["attack", "capture", "transport", "supply", "move"]);
-    expect(ACTION_ROUTES.flatMap(({ name, arguments: args }) => args.filter(({ optional }) => optional).map(() => name))).toEqual(["attack", "capture", "transport", "supply", "move"]);
+    expect(last).toEqual(["attack", "capture", "transport", "supply", "stealth", "move"].map((name) => [name, "pathId"]));
+    expect(ACTION_ROUTES.flatMap(({ name, arguments: args }) => args.filter(({ many }) => many).map(() => name))).toEqual(["attack", "capture", "transport", "supply", "stealth", "move"]);
+    expect(ACTION_ROUTES.flatMap(({ name, arguments: args }) => args.filter(({ optional }) => optional).map(() => name))).toEqual(["attack", "capture", "transport", "supply", "stealth", "move"]);
   });
 
   describe("the arguments", () => {
@@ -74,6 +75,19 @@ describe("ACTION_ROUTES", () => {
     it("give every square of the game as the terrain of a transport to list, and every other unit as the targets of an attack", () => {
       expect(routeOf("transport").arguments[1].resolveAll!(objects(), { game: game(), unit: tank() })).toHaveLength(150);
       expect(routeOf("attack").arguments[0].resolveAll!(objects(), { game: game(), unit: tank() })).toEqual([]);
+    });
+
+    it("find and list as the targets of an attack only the units the player can see: a unit in stealth only when it is next to one of theirs", () => {
+      const service = objects();
+      const sub = (id: string, x: number): UnitObject => ({ ...tank(), identifier: { id, gameId: "game-1" }, definition: { scope: "unit", name: "sub" }, playerId: "player-2", position: { x, y: 2 }, stealthId: "stealth-1" });
+      service.save<UnitObject>(AppScope.Unit, sub("near", 4)); // next to the tank at (3, 2)
+      service.save<UnitObject>(AppScope.Unit, sub("far", 6));
+      const [target] = routeOf("attack").arguments;
+      const input = { game: game(), unit: tank() };
+
+      expect(target.resolve(service, input, "near")).toMatchObject({ identifier: { id: "near" } });
+      expect(target.resolve(service, input, "far")).toBeUndefined();
+      expect(target.resolveAll!(service, input).map(({ identifier }: UnitObject) => identifier.id)).toEqual(["near"]);
     });
 
     it("give the units the transport of the transporter holds as the targets of a transport, and none for a unit that holds no transport", () => {
@@ -97,6 +111,17 @@ describe("ACTION_ROUTES", () => {
       const transportValues = [{ key: "targetId", value: tank() }, { key: "terrainId", value: terrains[0] }, path];
       expect(routeOf("transport").getInput(objects(), "transport", objectsOfUnit, transportValues)).toEqual({ name: "transport", ...objectsOfUnit, target: tank(), terrain: terrains[0] });
       expect(routeOf("supply").getInput(objects(), "supply", objectsOfUnit, [path])).toEqual({ name: "supply", ...objectsOfUnit });
+    });
+
+    it("build a wait in place of the action of a unit whose move was interrupted, where the move stops, and nothing when it stops on another unit's square", () => {
+      const away = { ...tank(), position: { x: 4, y: 2 } };
+      const onTank = { ...tank(), identifier: { id: "other", gameId: "game-1" } }; // stopped on the tank's square at (3, 2)
+      const path = { key: "pathId", value: [] };
+      for (const name of ["capture", "supply", "stealth", "move"]) {
+        expect(routeOf(name).getInput(objects(), name, { game: game(), unit: away, interrupted: true }, [path]), name).toEqual({ name: "wait", game: game(), unit: away });
+        expect(routeOf(name).getInput(objects(), name, { game: game(), unit: onTank, interrupted: true }, [path]), name).toBeUndefined();
+      }
+      expect(routeOf("attack").getInput(objects(), "attack", { game: game(), unit: away, interrupted: true }, [{ key: "targetId", value: tank() }, path])).toEqual({ name: "wait", game: game(), unit: away });
     });
 
     it("build a capture on the outpost under the unit, wherever the move leaves it, and none for a unit on static terrain, whatever its path", () => {
@@ -137,7 +162,7 @@ describe("ACTION_ROUTES", () => {
     });
 
     it("come before each action of a unit, and no other", () => {
-      expect(ACTION_ROUTES.filter(({ move }) => move).map(({ name }) => name)).toEqual(["attack", "capture", "transport", "supply", "move"]);
+      expect(ACTION_ROUTES.filter(({ move }) => move).map(({ name }) => name)).toEqual(["attack", "capture", "transport", "supply", "stealth", "move"]);
     });
 
     it("are built on the unit and the terrain of its path, in order, as the targets of the move", () => {
@@ -160,18 +185,18 @@ describe("ACTION_ROUTES", () => {
     });
 
     it("give each action the unit as the move leaves it, and moving the unit's move as well, for a join", () => {
-      for (const name of ["attack", "capture", "transport", "supply"]) {
+      for (const name of ["attack", "capture", "transport", "supply", "stealth"]) {
         expect(moveOf(name).getObjectInput(input(), resultOf()), name).toEqual({ ...input(), unit: resultOf().unit });
       }
       expect(moveOf("move").getObjectInput(input(), resultOf())).toEqual({ ...input(), unit: resultOf().unit, move: resultOf().move });
     });
 
-    it("give moving nothing after an interrupted move, which may stop on another ally, and every other action the unit where the move stops", () => {
+    it("give each action the unit where an interrupted move stops, and that the move was interrupted, so the action waits there instead", () => {
       const interrupted = { ...resultOf(), interrupted: true };
-      expect(moveOf("move").getObjectInput(input(), interrupted)).toBeUndefined();
-      for (const name of ["attack", "capture", "transport", "supply"]) {
-        expect(moveOf(name).getObjectInput(input(), interrupted), name).toEqual({ ...input(), unit: resultOf().unit });
+      for (const name of ["attack", "capture", "transport", "supply", "stealth"]) {
+        expect(moveOf(name).getObjectInput(input(), interrupted), name).toEqual({ ...input(), unit: resultOf().unit, interrupted: true });
       }
+      expect(moveOf("move").getObjectInput(input(), interrupted)).toEqual({ ...input(), unit: resultOf().unit, interrupted: true, move: resultOf().move });
     });
   });
 });

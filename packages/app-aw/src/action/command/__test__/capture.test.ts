@@ -36,6 +36,7 @@ const unitDefinition = (name: string, capture: string | undefined = undefined): 
   capture: capture === undefined ? undefined : key("capture", capture),
   transport: undefined,
   supply: undefined,
+  stealth: undefined,
 });
 
 const captureDefinition = (name: string, outposts: string[]): CaptureDefinition => ({
@@ -146,6 +147,7 @@ const capturer = ({ x = 1, health = 100, acted = false, gameId = "g1", definitio
   transportId: undefined,
   captureId,
   supplyId: undefined,
+  stealthId: undefined,
 });
 
 type OutpostOptions = { playerId?: string; gameId?: string; definition?: string };

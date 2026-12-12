@@ -1806,3 +1806,81 @@ describe("createApp creating maps and games", () => {
     expect(files.map((file) => readFileSync(file, "utf8"))).toEqual(before);
   });
 });
+
+describe("createApp stealth", () => {
+  /** Adds the sub `id` of `playerId` on the sea at (`x`, 0), with 60 fuel and 6 torpedoes, in stealth with the stealth "stealth-1" when it is `dived`. */
+  const addSub = (directory: string, id: string, playerId: string, x: number, dived = false) => {
+    const stealthId = dived ? { stealthId: "stealth-1" } : {};
+    addObjects(directory, "unit", [{ identifier: { id, gameId: "game-1" }, definition: { scope: "unit", name: "sub" }, position: { x, y: 0 }, moved: false, acted: false, health: 100, playerId, moveId: "move-1", attackIds: ["attack-1"], ...stealthId }]);
+    addObjects(directory, "move", [{ identifier: { id: "move-1", gameId: "game-1", unitId: id }, definition: { scope: "move", name: "sea" }, fuel: 60 }]);
+    addObjects(directory, "attack", [{ identifier: { id: "attack-1", gameId: "game-1", unitId: id }, definition: { scope: "attack", name: "sub" }, ammo: 6 }]);
+    addObjects(directory, "stealth", dived ? [{ identifier: { id: "stealth-1", gameId: "game-1", unitId: id }, definition: { scope: "stealth", name: "sub" } }] : []);
+  };
+
+  /** An app on a copy of the repo's config with the sub sub-1 of player-1, whose turn it is, at (`ours`, 0), and the dived sub sub-2 of player-2 at (`theirs`, 0). */
+  const start = (ours = 1, theirs = 5) => {
+    const { directory, appConfig } = copyConfig();
+    addSub(directory, "sub-1", "player-1", ours);
+    addSub(directory, "sub-2", "player-2", theirs, true);
+    return createApp({ appConfigPath: appConfig });
+  };
+
+  const unitOf = async (app: ReturnType<typeof createApp>, id: string) => (await request(app).get(`/game/game-1/unit/${id}`)).body;
+
+  it("takes a sub into stealth as its action, and out of it again on a later turn, holding a stealth in the meantime", async () => {
+    const app = start();
+
+    const dived = await request(app).post("/game/game-1/unit/sub-1/a/stealth");
+
+    expect(dived.status).toBe(200);
+    expect(dived.body.action).toMatchObject({ name: "stealth", unit: { identifier: { id: "sub-1" }, acted: true, stealthId: "stealth-1" }, stealth: { identifier: { id: "stealth-1", unitId: "sub-1" }, definition: { scope: "stealth", name: "sub" } } });
+    expect((await request(app).get("/game/game-1/unit/sub-1/stealth")).body).toEqual([dived.body.action.stealth]);
+    expect((await request(app).post("/game/game-1/unit/sub-1/a/stealth")).status).toBe(409); // it has acted
+
+    await request(app).post("/game/game-1/a/end-turn");
+    await request(app).post("/game/game-1/a/end-turn");
+    const surfaced = await request(app).post("/game/game-1/unit/sub-1/a/stealth");
+
+    expect(surfaced.status).toBe(200);
+    expect(surfaced.body.action.unit).not.toHaveProperty("stealthId");
+    expect((await request(app).get("/game/game-1/unit/sub-1/stealth")).body).toEqual([]);
+  });
+
+  it("spends the daily fuel of the stealth of a dived sub at the start of its player's turn: 5, in place of the 1 of a sub", async () => {
+    const app = start();
+
+    await request(app).post("/game/game-1/a/end-turn");
+
+    expect((await request(app).get("/game/game-1/unit/sub-2/move/move-1")).body.fuel).toBe(55);
+  });
+
+  it("neither finds nor lists as the target of an attack a sub in stealth that none of the units of the attacker's player is next to", async () => {
+    const app = start(1, 5);
+
+    expect((await request(app).get("/game/game-1/unit/sub-1/a/attack")).body).toEqual([]);
+    const res = await request(app).get("/game/game-1/unit/sub-1/a/attack/sub-2");
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "sub-2 not found" });
+  });
+
+  it("attacks a sub in stealth that a unit of the attacker's player is already next to", async () => {
+    const app = start(4, 5);
+
+    const res = await request(app).post("/game/game-1/unit/sub-1/a/attack/sub-2");
+
+    expect(res.status).toBe(200);
+    expect(res.body.action).toMatchObject({ name: "attack", target: { identifier: { id: "sub-2" }, health: 45 } });
+  });
+
+  it("interrupts a move into a sub in stealth the player cannot see, and waits where the move stops in place of the action, with the move saved", async () => {
+    const app = start(1, 5);
+    const path = ["terrain-002", "terrain-003", "terrain-004", "terrain-005", "terrain-006"].join("/");
+
+    const res = await request(app).post(`/game/game-1/unit/sub-1/a/stealth/${path}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ move: { interrupted: true, unit: { position: { x: 4, y: 0 } }, move: { fuel: 57 } }, action: { name: "wait", unit: { position: { x: 4, y: 0 }, acted: true } } });
+    expect(await unitOf(app, "sub-1")).toMatchObject({ position: { x: 4, y: 0 }, moved: true, acted: true });
+    expect(await unitOf(app, "sub-1")).not.toHaveProperty("stealthId");
+  });
+});

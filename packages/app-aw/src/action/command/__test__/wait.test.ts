@@ -77,6 +77,7 @@ const waiter = ({ x = 0, y = 0, playerId = "p1", gameId = "g1", captureId = unde
   transportId: undefined,
   captureId,
   supplyId: undefined,
+  stealthId: undefined,
 });
 
 /** The wait of `who` on the turn of the player of the order `playerTurn`. */

@@ -5,7 +5,8 @@ import { TacSpriteElement } from "./sprite.js";
 /**
  * `<tac-unit>`: a unit, drawn as a badge in the color of its player, with the icon and label of its kind and its health once it is damaged.
  *
- * A unit that has acted this turn carries the `acted` attribute, and is drawn greyed out until its player's next turn.
+ * A unit that has acted this turn carries the `acted` attribute, and is drawn greyed out until its player's next turn. A unit in stealth, such as a dived
+ * sub, carries the `stealthy` attribute, and is drawn see-through.
  */
 export class TacUnitElement extends TacSpriteElement {
   private unit: UnitObject | undefined;
@@ -21,6 +22,7 @@ export class TacUnitElement extends TacSpriteElement {
     this.unit = unit;
     this.dataset.name = unit.definition.name;
     this.toggleAttribute("acted", unit.acted);
+    this.toggleAttribute("stealthy", unit.stealthId !== undefined);
     this.renderSprite(getUnitSprite(unit.definition.name, color, unit.health));
   }
 

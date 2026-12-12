@@ -26,7 +26,7 @@ const PATHS: [string, Links][] = [
 
 /**
  * `<tac-gallery>`: every sprite of the client on one page, to check how they look without a game: each terrain, with roads, bridges and rivers in each way they
- * join, each outpost neutral and in each army's color, and each unit in each army's color, with one damaged and one that has acted.
+ * join, each outpost neutral and in each army's color, and each unit in each army's color, with one damaged, one that has acted and one in stealth.
  *
  * It draws itself once, when it is first connected, from made-up objects that no server holds.
  */
@@ -67,11 +67,11 @@ export class TacGalleryElement extends HTMLElement {
     const figures = UNIT_NAMES.flatMap((name) =>
       ARMIES.map((army, order) => {
         const element = new TacUnitElement();
-        element.setUnit(createUnit(name, order === 1 ? 40 : 100, order === 2), getPlayerColor(army, order));
+        element.setUnit(createUnit(name, order === 1 ? 40 : 100, order === 2, order === 4), getPlayerColor(army, order));
         return createFigure(element, `${name}, ${army}`);
       }),
     );
-    return [createHeading("Units: blue-moon damaged, green-earth acted"), createRow(figures)];
+    return [createHeading("Units: blue-moon damaged, green-earth acted, black-hole in stealth"), createRow(figures)];
   }
 }
 
@@ -83,7 +83,7 @@ function createOutpost(name: string): OutpostObject {
   return { identifier: { id: name, gameId: "gallery" }, definition: { scope: "outpost", name }, position: { x: 0, y: 0 }, playerId: undefined, deployId: undefined };
 }
 
-function createUnit(name: string, health: number, acted: boolean): UnitObject {
+function createUnit(name: string, health: number, acted: boolean, stealthy: boolean): UnitObject {
   return {
     identifier: { id: name, gameId: "gallery" },
     definition: { scope: "unit", name },
@@ -97,6 +97,7 @@ function createUnit(name: string, health: number, acted: boolean): UnitObject {
     transportId: undefined,
     captureId: undefined,
     supplyId: undefined,
+    stealthId: stealthy ? "gallery" : undefined,
   };
 }
 

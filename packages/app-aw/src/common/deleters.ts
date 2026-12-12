@@ -4,13 +4,14 @@ import {
   type AttackObject,
   type CaptureObject,
   type MoveObject,
+  type StealthObject,
   type SupplyObject,
   type TransportObject,
   type UnitObject,
 } from "@tac-tics/api-aw";
 
 /**
- * Delete a destroyed unit, along with its move, its attacks, its capture, its supply and its transport, and every unit its transport holds, in turn.
+ * Delete a destroyed unit, along with its move, its attacks, its capture, its supply, its stealth and its transport, and every unit its transport holds, in turn.
  * A capture deleted with its unit starts over, as it does when the unit leaves its outpost.
  *
  * @param objectService the object service that holds the unit
@@ -28,6 +29,9 @@ export function deleteUnit(objectService: ObjectService, unit: UnitObject): void
   }
   if (unit.supplyId) {
     objectService.delete<SupplyObject>(AppScope.Supply, { id: unit.supplyId, gameId, unitId });
+  }
+  if (unit.stealthId) {
+    objectService.delete<StealthObject>(AppScope.Stealth, { id: unit.stealthId, gameId, unitId });
   }
   if (!unit.transportId) {
     return;

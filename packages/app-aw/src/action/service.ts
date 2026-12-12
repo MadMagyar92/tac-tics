@@ -5,6 +5,7 @@ import { CaptureActionHandler } from "./command/capture";
 import { JoinActionHandler } from "./command/join";
 import { LoadActionHandler } from "./command/load";
 import { MoveActionHandler } from "./command/move";
+import { StealthActionHandler } from "./command/stealth";
 import { SupplyActionHandler } from "./command/supply";
 import { TransportActionHandler } from "./command/transport";
 import { WaitActionHandler } from "./command/wait";
@@ -41,6 +42,7 @@ export class AWActionServiceImpl extends ActionServiceImpl {
       RepairAllActionHandler,
       ResignActionHandler,
       SpendFuelActionHandler,
+      StealthActionHandler,
       SupplyActionHandler,
       SupplyAllActionHandler,
       TransportActionHandler,

@@ -15,6 +15,7 @@ export type UnitObject = UiBaseObject<GameReferenceId> & {
   transportId: string | undefined;
   captureId: string | undefined;
   supplyId: string | undefined;
+  stealthId: string | undefined;
 };
 
 export type UnitObjectInput = GameObjectInput & {

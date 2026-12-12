@@ -10,6 +10,7 @@ import {
   type MoveObject,
   type OutpostObject,
   type PlayerObject,
+  type StealthObject,
   type SupplyObject,
   type TerrainObject,
   type TransportObject,
@@ -127,7 +128,7 @@ export function fillNewUnit(
 };
 
 /**
- * Fill a new unit for a player, at full health, that has neither moved, acted nor started to capture an outpost.
+ * Fill a new unit for a player, at full health, that has neither moved, acted, started to capture an outpost nor gone into stealth.
  * The key and position are copied, so the unit does not share them with what it was made from.
  *
  * @param gameId game the unit is in
@@ -165,6 +166,7 @@ function _fillNewUnit(
     transportId,
     captureId: undefined,
     supplyId,
+    stealthId: undefined,
   };
 };
 
@@ -293,6 +295,23 @@ export function fillNewCapture(gameId: string, unitId: string, id: string, key: 
     identifier: { id, gameId, unitId },
     definition: { ...key },
     health: 20,
+  };
+};
+
+/**
+ * Fill a new stealth for a unit that goes into stealth, such as a sub that dives.
+ * It holds nothing but its identifier and a copy of its definition, whose cost in fuel the unit spends each day in place of its own daily fuel while it is in stealth.
+ *
+ * @param gameId game the unit is in
+ * @param unitId unit the stealth belongs to
+ * @param id identifier of the new stealth
+ * @param key stealth definition of the unit
+ * @returns the new stealth
+ */
+export function fillNewStealth(gameId: string, unitId: string, id: string, key: DefinitionKey): StealthObject {
+  return {
+    identifier: { id, gameId, unitId },
+    definition: { ...key },
   };
 };
 
@@ -428,4 +447,14 @@ export function generateDeployId(ids: string[]): string {
  */
 export function generateCaptureId(ids: string[]): string {
   return generateId(AppScope.Capture, ids);
+};
+
+/**
+ * Generate the next stealth identifier.
+ *
+ * @param ids identifiers already taken
+ * @returns the next stealth identifier
+ */
+export function generateStealthId(ids: string[]): string {
+  return generateId(AppScope.Stealth, ids);
 };

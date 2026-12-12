@@ -62,7 +62,7 @@ const scopesOf = ({ scope, children }: ObjectRoute): string => (children.length 
 
 describe("OBJECT_ROUTES", () => {
   it("puts the players, outposts and units under their game, the deploy of an outpost and the objects of a unit under them, and the terrain under its map", () => {
-    expect(OBJECT_ROUTES.map(scopesOf)).toEqual(["game > (player, outpost > (deploy), unit > (move, attack, transport, capture, supply))", "map > (terrain)"]);
+    expect(OBJECT_ROUTES.map(scopesOf)).toEqual(["game > (player, outpost > (deploy), unit > (move, attack, transport, capture, supply, stealth))", "map > (terrain)"]);
   });
 });
 

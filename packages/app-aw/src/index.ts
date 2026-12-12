@@ -20,6 +20,10 @@ export {
   MoveActionHandler,
 } from "./action/command/move";
 export {
+  STEALTH_ACTION,
+  StealthActionHandler,
+} from "./action/command/stealth";
+export {
   SUPPLY_ACTION,
   SupplyActionHandler,
 } from "./action/command/supply";
@@ -73,10 +77,12 @@ export {
 export {
   fillNewAttack,
   fillNewMove,
+  fillNewStealth,
   fillNewUnit,
   generateAttackId,
   generateId,
   generateMoveId,
+  generateStealthId,
   generateUnitId,
 } from "./common/fillers";
 export {
@@ -85,6 +91,7 @@ export {
 } from "./common/getters";
 export {
   inMoveRange,
+  isVisibleTo,
   sameGame,
 } from "./common/validators";
 export {
@@ -99,6 +106,9 @@ export {
 export {
   MoveDefinitionHandler,
 } from "./definition/action/move";
+export {
+  StealthDefinitionHandler,
+} from "./definition/action/stealth";
 export {
   SupplyDefinitionHandler,
 } from "./definition/action/supply";
@@ -138,6 +148,9 @@ export {
 export {
   MoveObjectHandler,
 } from "./object/action/move";
+export {
+  StealthObjectHandler,
+} from "./object/action/stealth";
 export {
   SupplyObjectHandler,
 } from "./object/action/supply";

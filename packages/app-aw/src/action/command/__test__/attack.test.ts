@@ -162,6 +162,9 @@ function createWorld(ammo: Record<string, number> = {}, units: UnitObject[] = []
       if (scope === "transport") {
         return new Map(transports.filter(({ identifier }) => identifier.gameId === gameId).map((transport) => [transport.identifier, transport])) as unknown as Map<O["identifier"], O>;
       }
+      if (scope === "unit") {
+        return new Map(units.filter(({ identifier }) => identifier.gameId === gameId).map((unit) => [unit.identifier, unit])) as unknown as Map<O["identifier"], O>;
+      }
       if (scope === "outpost") {
         const outposts = squares.filter((square): square is OutpostObject => square.definition.scope === "outpost" && "gameId" in square.identifier && square.identifier.gameId === gameId);
         return new Map(outposts.map((outpost) => [outpost.identifier, outpost])) as unknown as Map<O["identifier"], O>;
@@ -227,12 +230,12 @@ function createWorld(ammo: Record<string, number> = {}, units: UnitObject[] = []
 
 const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1" });
 
-type UnitOptions = { attack?: string[]; health?: number; gameId?: string; playerId?: string; x?: number; y?: number; transportId?: string; captureId?: string; supplyId?: string };
+type UnitOptions = { attack?: string[]; health?: number; gameId?: string; playerId?: string; x?: number; y?: number; transportId?: string; captureId?: string; supplyId?: string; stealthId?: string };
 
 const unit = (
   id: string,
   definition: string,
-  { attack = [], health = 100, gameId = "g1", playerId = id === "attacker" ? "p1" : "p2", x = id === "attacker" ? 0 : 1, y = 0, transportId = undefined, captureId = undefined, supplyId = undefined }: UnitOptions = {},
+  { attack = [], health = 100, gameId = "g1", playerId = id === "attacker" ? "p1" : "p2", x = id === "attacker" ? 0 : 1, y = 0, transportId = undefined, captureId = undefined, supplyId = undefined, stealthId = undefined }: UnitOptions = {},
 ): UnitObject => ({
   identifier: { id, gameId },
   definition: unitKey(definition),
@@ -243,6 +246,7 @@ const unit = (
   transportId,
   captureId,
   supplyId,
+  stealthId,
   moved: false,
   acted: false,
   moveId: "walk",
@@ -1129,5 +1133,22 @@ describe("AttackActionHandler", () => {
         expect(deletedTransports.map(({ unitId }) => unitId)).toEqual(["attacker"]);
       });
     });
+  });
+});
+
+describe("AttackActionHandler on a target in stealth", () => {
+  const hiddenTank = () => target("tank", { x: 3, stealthId: "stealth-1" });
+
+  it("refuses a target in stealth that none of the units of the attacker's player is next to, as they are saved", () => {
+    const { handler } = createWorld({}, [attacker("artillery"), hiddenTank()]);
+
+    expect(handler.plan(attack(attacker("artillery"), hiddenTank()))).toBeUndefined();
+  });
+
+  it("attacks a target in stealth that a unit of the attacker's player is next to", () => {
+    const ally = unit("ally", "infantry", { playerId: "p1", x: 2 });
+    const { handler } = createWorld({}, [attacker("artillery"), ally, hiddenTank()]);
+
+    expect(handler.plan(attack(attacker("artillery"), hiddenTank()))).toMatchObject({ target: hiddenTank() });
   });
 });

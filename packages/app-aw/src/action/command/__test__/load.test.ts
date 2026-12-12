@@ -34,6 +34,7 @@ const unitDefinition = (name: string, transport: string | undefined = undefined)
   capture: undefined,
   transport: transport === undefined ? undefined : key("transport", transport),
   supply: undefined,
+  stealth: undefined,
 });
 
 const transportDefinition = (name: string, maxUnits: number, allowed: string[]): TransportDefinition => ({
@@ -130,6 +131,7 @@ type UnitOptions = { x?: number; playerId?: string; gameId?: string; definition?
 const unit = (id: string, { x = 1, playerId = "p1", gameId = "g1", definition = "infantry", transportId = undefined, moved = false, acted = false }: UnitOptions = {}): UnitObject => ({
 captureId: undefined,
 supplyId: undefined,
+stealthId: undefined,
   identifier: { id, gameId },
   definition: key("unit", definition),
   position: { x, y: 1 },

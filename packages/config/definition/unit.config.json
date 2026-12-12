@@ -174,7 +174,8 @@
     "moveMax": 5,
     "ignoreDefense": false,
     "move": { "scope": "move", "name": "sea" },
-    "attacks": [{ "scope": "attack", "name": "sub" }]
+    "attacks": [{ "scope": "attack", "name": "sub" }],
+    "stealth": { "scope": "stealth", "name": "sub" }
   },
   {
     "definition": { "scope": "unit", "name": "battleship" },

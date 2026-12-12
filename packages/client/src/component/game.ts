@@ -156,7 +156,7 @@ export class TacGameElement extends HTMLElement {
     const ground = outpost ?? terrain;
     const place = `${ground ? getTitleFromName(ground.definition.name) : "Nothing"} at (${position.x}, ${position.y})`;
     const holder = outpost ? `, held by ${this.getPlayerTitleFromId(outpost.playerId)}` : "";
-    const occupant = unit ? ` · ${getTitleFromName(unit.definition.name)} of ${this.getPlayerTitleFromId(unit.playerId)}, ${unit.health} health${unit.acted ? ", acted" : ""}` : "";
+    const occupant = unit ? ` · ${getTitleFromName(unit.definition.name)} of ${this.getPlayerTitleFromId(unit.playerId)}, ${unit.health} health${unit.acted ? ", acted" : ""}${unit.stealthId ? ", in stealth" : ""}` : "";
     return place + holder + occupant;
   }
 

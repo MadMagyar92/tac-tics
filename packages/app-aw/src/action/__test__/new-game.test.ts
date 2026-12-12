@@ -44,6 +44,7 @@ const kind = (name: string, fuelMax: number, attacks: string[], transport?: stri
   capture: undefined,
   transport: transport === undefined ? undefined : key("transport", transport),
   supply: supply === undefined ? undefined : key("supply", supply),
+  stealth: undefined,
 });
 
 const outpostDefinition = (name: string, deploy?: string): OutpostDefinition => ({
@@ -282,6 +283,7 @@ describe("NewGameActionHandler", () => {
             attackIds: [],
             transportId: "transport-1",
             supplyId: "supply-1",
+            stealthId: undefined,
           },
         ]);
       });

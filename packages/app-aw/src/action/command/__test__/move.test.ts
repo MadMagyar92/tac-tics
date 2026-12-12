@@ -48,6 +48,7 @@ const infantry: UnitDefinition = {
   capture: undefined,
   transport: undefined,
   supply: undefined,
+  stealth: undefined,
 };
 
 const definitions: Definition[] = [
@@ -167,9 +168,9 @@ function createWorld(
 
 const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1" });
 
-type UnitOptions = { x?: number; y?: number; playerId?: string; gameId?: string; definition?: string; transportId?: string; captureId?: string };
+type UnitOptions = { x?: number; y?: number; playerId?: string; gameId?: string; definition?: string; transportId?: string; captureId?: string; stealthId?: string };
 
-const unit = (id: string, { x = 0, y = 0, playerId = "p1", gameId = "g1", definition = "infantry", transportId = undefined, captureId = undefined }: UnitOptions = {}): UnitObject => ({
+const unit = (id: string, { x = 0, y = 0, playerId = "p1", gameId = "g1", definition = "infantry", transportId = undefined, captureId = undefined, stealthId = undefined }: UnitOptions = {}): UnitObject => ({
   identifier: { id, gameId },
   definition: key("unit", definition),
   position: { x, y },
@@ -180,6 +181,7 @@ const unit = (id: string, { x = 0, y = 0, playerId = "p1", gameId = "g1", defini
   transportId,
   captureId,
   supplyId: undefined,
+  stealthId,
   moved: false,
   acted: false,
 });
@@ -624,5 +626,32 @@ describe("MoveActionHandler", () => {
       expect(executePlan(handler, handler.plan(multiMove(capturer(), [plain(1)]))!).capture).toBeUndefined();
       expect(deletedCaptures).toEqual([]);
     });
+  });
+});
+
+describe("MoveActionHandler with an enemy in stealth", () => {
+  /** An enemy in stealth at `x`. */
+  const hidden = (x: number) => unit("enemy", { x, playerId: "p2", stealthId: "stealth-1" });
+
+  it("plans a path through an enemy in stealth that none of the player's units is next to, and interrupts the move on the square before it", () => {
+    const world = createWorld([mover(), hidden(2)]);
+
+    const plan = world.handler.plan(multiMove(mover(), [plain(1), plain(2), plain(3)]))!;
+
+    expect(plan.others).toEqual([hidden(2)]);
+    expect(world.handler.preview(plan)).toMatchObject({ unit: { position: { x: 1, y: 0 }, moved: true }, interrupted: true });
+  });
+
+  it("plans a path that ends on an enemy in stealth the player cannot see, and interrupts the move before it", () => {
+    const world = createWorld([mover(), hidden(2)]);
+
+    const plan = world.handler.plan(multiMove(mover(), [plain(1), plain(2)]))!;
+
+    expect(world.handler.preview(plan)).toMatchObject({ unit: { position: { x: 1, y: 0 } }, interrupted: true });
+  });
+
+  it("refuses a path through an enemy in stealth next to one of the player's units, which they can see, the mover or another", () => {
+    expect(createWorld([mover(), hidden(1)]).handler.plan(multiMove(mover(), [plain(1), plain(2)]))).toBeUndefined();
+    expect(createWorld([mover(), ally(3), hidden(2)]).handler.plan(multiMove(mover(), [plain(1), plain(2)]))).toBeUndefined();
   });
 });

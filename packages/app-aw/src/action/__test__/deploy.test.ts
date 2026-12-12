@@ -45,6 +45,7 @@ const kind = (name: string, fundsCost: number, fuelMax: number, attacks: string[
   capture: undefined,
   transport: undefined,
   supply: undefined,
+  stealth: undefined,
 });
 
 const deployDefinition = (name: string, units: string[]): DeployDefinition => ({
@@ -168,6 +169,7 @@ const existing = (id: string, x: number, y: number, gameId = "g1", playerId = "p
   transportId: undefined,
   captureId: undefined,
   supplyId: undefined,
+  stealthId: undefined,
 });
 
 type Options = { gameTurn?: number; gameId?: string; where?: OutpostObject; what?: DefinitionKey };

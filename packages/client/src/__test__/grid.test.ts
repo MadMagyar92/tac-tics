@@ -29,6 +29,7 @@ const unitOf = (name: string, x: number, y: number): UnitObject => ({
   transportId: undefined,
   captureId: undefined,
   supplyId: undefined,
+  stealthId: undefined,
 });
 
 /** The names of the terrain of each row of `rows`, with `-` for a square that has none. */

@@ -36,6 +36,7 @@ const unitDefinition = (name: string, move: string, fundsCost: number, fuelMax: 
   capture: undefined,
   transport: undefined,
   supply: supply === undefined ? undefined : { scope: "supply", name: supply },
+  stealth: undefined,
 });
 
 const attackDefinition = (name: string, ammoMax: number): AttackDefinition => ({
@@ -167,6 +168,7 @@ const unit = (id: string, playerId: string, gameId = "g1"): UnitObject => ({
   transportId: undefined,
   captureId: undefined,
   supplyId: undefined,
+  stealthId: undefined,
 });
 
 /**
@@ -383,6 +385,7 @@ describe("RepairAllActionHandler", () => {
       health: 50,
       attackIds: ["attack-1"],
       supplyId: definition === "apc" ? "supply-1" : undefined,
+      stealthId: undefined,
     });
 
     /** The move of the unit `unitId`, with `fuel` left. */

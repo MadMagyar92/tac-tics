@@ -3,6 +3,7 @@ import { AttackDefinitionHandler } from "./action/attack";
 import { CaptureDefinitionHandler } from "./action/capture";
 import { DeployDefinitionHandler } from "./action/deploy";
 import { MoveDefinitionHandler } from "./action/move";
+import { StealthDefinitionHandler } from "./action/stealth";
 import { SupplyDefinitionHandler } from "./action/supply";
 import { TransportDefinitionHandler } from "./action/transport";
 import { GameDefinitionHandler } from "./game";
@@ -27,6 +28,7 @@ export class AWDefinitionServiceImpl extends DefinitionServiceImpl {
             MoveDefinitionHandler,
             OutpostDefinitionHandler,
             PlayerDefinitionHandler,
+            StealthDefinitionHandler,
             SupplyDefinitionHandler,
             TerrainDefinitionHandler,
             TransportDefinitionHandler,

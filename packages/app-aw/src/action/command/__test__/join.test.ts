@@ -36,6 +36,7 @@ const unitDefinition = (name: string, attacks: string[]): UnitDefinition => ({
   capture: undefined,
   transport: undefined,
   supply: undefined,
+  stealth: undefined,
 });
 
 const attackDefinition = (name: string, ammoMax: number): AttackDefinition => ({
@@ -136,6 +137,7 @@ const tank = (id: string, { gameId = "g1", definition = "tank", ...options }: Un
   transportId: undefined,
   captureId: undefined,
   supplyId: undefined,
+  stealthId: undefined,
   ...options,
 });
 

@@ -7,6 +7,8 @@ import {
   type SpendFuelActionInput,
   type SpendFuelActionPlan,
   type SpendFuelActionResult,
+  type StealthDefinition,
+  type StealthObject,
   type TransportObject,
   type UnitDefinition,
   type UnitObject,
@@ -18,8 +20,9 @@ export const SPEND_FUEL_ACTION = "spend-fuel";
 
 /**
  * Spends the daily fuel of the units of the player whose order the game has the turn of, first of all at the start of their turn: each of their units on
- * the map spends the daily fuel of its definition, such as 5 for a fighter, never below none, and a unit whose move definition is destroyed without fuel,
- * such as the move of an air or a sea unit, is destroyed once it has none, with everything it holds.
+ * the map spends the daily fuel of its definition, such as 5 for a fighter, or the cost of the definition of its stealth while it is in stealth, such as 5 for a
+ * dived sub, never below none, and a unit whose move definition is destroyed without fuel, such as the move of an air or a sea unit, is destroyed once it
+ * has none, with everything it holds.
  *
  * It has no route of its own. The repair and the supply of all units follow it, as they do on the cartridge, so a unit its outpost or an APC would refill
  * still runs out first. A unit a transporter holds spends nothing, a unit whose definitions or move are not known is left as it is, and a game in which no
@@ -48,7 +51,7 @@ export class SpendFuelActionHandler implements ActionHandler<SpendFuelActionInpu
     );
     const plan: SpendFuelActionPlan = { name: SPEND_FUEL_ACTION, moves: [], fuels: [], destroyed: [] };
     for (const unit of units) {
-      const fuelDaily = this.definitionService.get<UnitDefinition>(unit.definition)?.fuelDaily ?? 0;
+      const fuelDaily = this.getFuelDailyFromUnit(unit);
       const move = this.objectService.load<MoveObject>(AppScope.Move, { id: unit.moveId, gameId: unit.identifier.gameId, unitId: unit.identifier.id });
       if (!move || fuelDaily <= 0) {
         continue;
@@ -65,6 +68,13 @@ export class SpendFuelActionHandler implements ActionHandler<SpendFuelActionInpu
 
   private getPlayerFromGame(gameId: string, playerTurn: number): PlayerObject | undefined {
     return [...this.objectService.loadAllFromGame<PlayerObject>(AppScope.Player, gameId).values()].find(({ order }) => order === playerTurn);
+  }
+
+  private getFuelDailyFromUnit(unit: UnitObject): number {
+    const { id: unitId, gameId } = unit.identifier;
+    const stealth = unit.stealthId ? this.objectService.load<StealthObject>(AppScope.Stealth, { id: unit.stealthId, gameId, unitId }) : undefined;
+    const stealthDefinition = stealth && this.definitionService.get<StealthDefinition>(stealth.definition);
+    return stealthDefinition ? stealthDefinition.cost : (this.definitionService.get<UnitDefinition>(unit.definition)?.fuelDaily ?? 0);
   }
 
   private isDestroyedWithoutFuel(move: MoveObject): boolean {

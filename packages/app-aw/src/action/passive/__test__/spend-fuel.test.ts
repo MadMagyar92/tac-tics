@@ -1,5 +1,5 @@
 import type { BaseObject, Definition, DefinitionKey, DefinitionService, Id, ObjectService } from "@tac-tics/api";
-import type { GameObject, MoveDefinition, MoveObject, PlayerObject, SpendFuelActionInput, TransportObject, UnitDefinition, UnitObject } from "@tac-tics/api-aw";
+import type { GameObject, MoveDefinition, MoveObject, PlayerObject, SpendFuelActionInput, StealthDefinition, StealthObject, TransportObject, UnitDefinition, UnitObject } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
 import { executePlan } from "../../__test__/execute";
 import { SPEND_FUEL_ACTION, SpendFuelActionHandler } from "../spend-fuel";
@@ -18,6 +18,7 @@ const unitDefinition = (name: string, move: string, fuelDaily: number): UnitDefi
   capture: undefined,
   transport: undefined,
   supply: undefined,
+  stealth: undefined,
 });
 
 const moveDefinition = (name: string, destroyedWithoutFuel: boolean): MoveDefinition => ({ definition: key("move", name), cost: [], destroyedWithoutFuel });
@@ -32,6 +33,7 @@ const definitions: Definition[] = [
   moveDefinition("sea", true),
   moveDefinition("transport", true),
   moveDefinition("tread", false),
+  { definition: key("stealth", "dive"), cost: 5 } as StealthDefinition,
 ];
 
 /** The move definition of each kind of unit, and of the ghost, whose own definition is not known. */
@@ -57,6 +59,7 @@ const unitOf = (id: string, name: string, playerId = "p2", gameId = "g1"): UnitO
   transportId: name === "lander" ? `transport-${id}` : undefined,
   captureId: undefined,
   supplyId: undefined,
+  stealthId: undefined,
 });
 
 /** The move of the unit `unitId` of the kind `name`, with `fuel` left. */
@@ -77,7 +80,7 @@ const transportOf = (unitId: string, unitIds: string[]): TransportObject => ({
  * A spend-fuel handler on a definition service that knows `definitions`, and an object service that holds `units`, `moves`, `transports` and `players`.
  * It remembers every move saved, and the scope and id of every object deleted, in order.
  */
-function createWorld(units: UnitObject[], moves: MoveObject[], transports: TransportObject[] = [], players = twoPlayers) {
+function createWorld(units: UnitObject[], moves: MoveObject[], transports: TransportObject[] = [], players = twoPlayers, stealths: StealthObject[] = []) {
   const known = new Map(definitions.map((definition) => [`${definition.definition.scope}:${definition.definition.name}`, definition]));
   const definitionService: DefinitionService = {
     get<D extends Definition>({ scope, name }: DefinitionKey): D | undefined {
@@ -100,8 +103,8 @@ function createWorld(units: UnitObject[], moves: MoveObject[], transports: Trans
     },
     load<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]) {
       const { id, gameId, unitId } = identifier as MoveObject["identifier"];
-      const objects: BaseObject<Id>[] = scope === "move" ? moves : scope === "unit" ? units : unexpected(`load in the scope "${scope}"`);
-      const object = objects.find(({ identifier: candidate }) => JSON.stringify(candidate) === JSON.stringify(scope === "move" ? { id, gameId, unitId } : { id, gameId }));
+      const objects: BaseObject<Id>[] = scope === "move" ? moves : scope === "unit" ? units : scope === "stealth" ? stealths : unexpected(`load in the scope "${scope}"`);
+      const object = objects.find(({ identifier: candidate }) => JSON.stringify(candidate) === JSON.stringify(scope === "unit" ? { id, gameId } : { id, gameId, unitId }));
       return object && (structuredClone(object) as unknown as O);
     },
     delete<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]) {
@@ -178,6 +181,21 @@ describe("SpendFuelActionHandler", () => {
     const { handler } = createWorld(units, [moveOf("l1", "lander", 50), moveOf("f1", "fighter", 3)], [transportOf("l1", ["f1"])]);
 
     expect(handler.plan(spendFuel())).toEqual({ name: SPEND_FUEL_ACTION, moves: [moveOf("l1", "lander", 50)], fuels: [49], destroyed: [] });
+  });
+
+  it("spends the daily fuel of the definition of the stealth of a unit in stealth, in place of its own, such as a dived sub", () => {
+    const sub = { ...unitOf("u1", "cruiser"), stealthId: "stealth-1" };
+    const stealth: StealthObject = { identifier: { id: "stealth-1", gameId: "g1", unitId: "u1" }, definition: key("stealth", "dive") };
+    const { handler } = createWorld([sub], [moveOf("u1", "cruiser", 40)], [], twoPlayers, [stealth]);
+
+    expect(handler.plan(spendFuel())?.fuels).toEqual([35]);
+  });
+
+  it("spends the daily fuel of the unit's own definition when its stealth is not held", () => {
+    const sub = { ...unitOf("u1", "cruiser"), stealthId: "stealth-1" };
+    const { handler } = createWorld([sub], [moveOf("u1", "cruiser", 40)]);
+
+    expect(handler.plan(spendFuel())?.fuels).toEqual([39]);
   });
 
   it("spends only the fuel of the units of the player whose turn it is, in the game", () => {

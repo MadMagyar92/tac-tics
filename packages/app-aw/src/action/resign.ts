@@ -1,18 +1,14 @@
 import type { ActionHandler, ObjectService } from "@tac-tics/api";
 import {
   AppScope,
-  type AttackObject,
-  type CaptureObject,
-  type MoveObject,
   type OutpostObject,
   type PlayerObject,
   type ResignActionInput,
   type ResignActionPlan,
   type ResignActionResult,
-  type SupplyObject,
-  type TransportObject,
   type UnitObject,
 } from "@tac-tics/api-aw";
+import { deleteUnit } from "../common/deleters";
 
 export const RESIGN_ACTION = "resign";
 
@@ -56,30 +52,12 @@ export class ResignActionHandler implements ActionHandler<ResignActionInput, Res
 
   commit({ player, units, outposts }: ResignActionResult): boolean {
     for (const unit of units) {
-      this.deleteUnit(unit);
+      deleteUnit(this.objectService, unit);
     }
     for (const outpost of outposts) {
       this.objectService.save<OutpostObject>(AppScope.Outpost, outpost);
     }
     this.objectService.delete<PlayerObject>(AppScope.Player, player.identifier);
     return true;
-  }
-
-  private deleteUnit(unit: UnitObject): void {
-    const { id: unitId, gameId } = unit.identifier;
-    this.objectService.delete<UnitObject>(AppScope.Unit, unit.identifier);
-    this.objectService.delete<MoveObject>(AppScope.Move, { id: unit.moveId, gameId, unitId });
-    for (const id of unit.attackIds) {
-      this.objectService.delete<AttackObject>(AppScope.Attack, { id, gameId, unitId });
-    }
-    if (unit.captureId) {
-      this.objectService.delete<CaptureObject>(AppScope.Capture, { id: unit.captureId, gameId, unitId });
-    }
-    if (unit.supplyId) {
-      this.objectService.delete<SupplyObject>(AppScope.Supply, { id: unit.supplyId, gameId, unitId });
-    }
-    if (unit.transportId) {
-      this.objectService.delete<TransportObject>(AppScope.Transport, { id: unit.transportId, gameId, unitId });
-    }
   }
 };

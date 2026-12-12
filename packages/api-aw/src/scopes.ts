@@ -7,6 +7,7 @@ export enum AppScope {
   Move = "move",
   Outpost = "outpost",
   Player = "player",
+  Stealth = "stealth",
   Supply = "supply",
   Terrain = "terrain",
   Transport = "transport",

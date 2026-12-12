@@ -19,7 +19,7 @@ describe("definitionRouter", () => {
       const app = createApp();
       const res = await request(app).get("/definition");
       expect(res.status).toBe(200);
-      expect(res.body).toEqual(["attack", "capture", "deploy", "game", "map", "move", "outpost", "player", "supply", "terrain", "transport", "unit"]);
+      expect(res.body).toEqual(["attack", "capture", "deploy", "game", "map", "move", "outpost", "player", "stealth", "supply", "terrain", "transport", "unit"]);
       for (const scope of res.body) expect((await request(app).get(`/definition/${scope}`)).body, scope).toEqual(definitionsOf(scope));
     });
   });

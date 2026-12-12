@@ -3,18 +3,17 @@ import {
   AppScope,
   type AttackDefinition,
   type AttackObject,
-  type CaptureObject,
   type JoinActionInput,
   type JoinActionPlan,
   type JoinActionResult,
   type MoveObject,
   type PlayerObject,
-  type SupplyObject,
   type TransportObject,
   type UnitDefinition,
   type UnitObject,
 } from "@tac-tics/api-aw";
 import { sameKey, samePosition } from "@tac-tics/app";
+import { deleteUnit } from "../../common/deleters";
 import { isTransported, isPlayerTurn } from "../../common/validators";
 
 export const JOIN_ACTION = "join";
@@ -145,30 +144,12 @@ export class JoinActionHandler implements ActionHandler<JoinActionInput, JoinAct
   }
 
   commit({ unit, target, move, attacks }: JoinActionResult): boolean {
-    this.deleteUnit(unit);
+    deleteUnit(this.objectService, unit);
     this.objectService.save<UnitObject>(AppScope.Unit, target);
     this.objectService.save<MoveObject>(AppScope.Move, move);
     for (const attack of attacks) {
       this.objectService.save<AttackObject>(AppScope.Attack, attack);
     }
     return true;
-  }
-
-  private deleteUnit(unit: UnitObject): void {
-    const { id: unitId, gameId } = unit.identifier;
-    this.objectService.delete<UnitObject>(AppScope.Unit, unit.identifier);
-    this.objectService.delete<MoveObject>(AppScope.Move, { id: unit.moveId, gameId, unitId });
-    for (const id of unit.attackIds) {
-      this.objectService.delete<AttackObject>(AppScope.Attack, { id, gameId, unitId });
-    }
-    if (unit.captureId) {
-      this.objectService.delete<CaptureObject>(AppScope.Capture, { id: unit.captureId, gameId, unitId });
-    }
-    if (unit.supplyId) {
-      this.objectService.delete<SupplyObject>(AppScope.Supply, { id: unit.supplyId, gameId, unitId });
-    }
-    if (unit.transportId) {
-      this.objectService.delete<TransportObject>(AppScope.Transport, { id: unit.transportId, gameId, unitId });
-    }
   }
 };

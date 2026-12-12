@@ -17,7 +17,7 @@ import {
 } from "@tac-tics/api-aw";
 import { sameKey, samePosition } from "@tac-tics/app";
 import { deleteUnit } from "../../common/deleters";
-import { isTransported, isPlayerTurn } from "../../common/validators";
+import { isPlayerTurn, isTransported, isVisibleTo } from "../../common/validators";
 
 export const ATTACK_ACTION = "attack";
 
@@ -59,6 +59,11 @@ export class AttackActionHandler implements ActionHandler<AttackActionInput, Att
 
     const players = [...this.objectService.loadAllFromGame<PlayerObject>(AppScope.Player, game.identifier.id).values()];
     if (!isPlayerTurn(players, unit.playerId, game.playerTurn)) {
+      return undefined;
+    }
+
+    const units = [...this.objectService.loadAllFromGame<UnitObject>(AppScope.Unit, game.identifier.id).values()];
+    if (!isVisibleTo(target, unit.playerId, units)) {
       return undefined;
     }
 

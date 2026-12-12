@@ -24,6 +24,11 @@ export {
   type MoveActionResult,
 } from "./action/command/move";
 export {
+  type StealthActionInput,
+  type StealthActionPlan,
+  type StealthActionResult,
+} from "./action/command/stealth";
+export {
   type SupplyActionInput,
   type SupplyActionPlan,
   type SupplyActionResult,
@@ -100,6 +105,9 @@ export {
   type MoveDefinition,
 } from "./definition/action/move";
 export {
+  type StealthDefinition,
+} from "./definition/action/stealth";
+export {
   type SupplyAllowedDefinition,
   type SupplyDefinition,
 } from "./definition/action/supply";
@@ -140,6 +148,9 @@ export {
 export {
   type MoveObject,
 } from "./object/action/move";
+export {
+  type StealthObject,
+} from "./object/action/stealth";
 export {
   type SupplyObject,
 } from "./object/action/supply";

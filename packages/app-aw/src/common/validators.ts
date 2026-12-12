@@ -1,3 +1,4 @@
+import type { Position } from "@tac-tics/api";
 import {
   AppScope,
   type GameObject,
@@ -59,4 +60,21 @@ export function isTransported(transports: TransportObject[], unitId: string): bo
  */
 export function isPlayerTurn(players: PlayerObject[], playerId: string, playerTurn: number): boolean {
   return players.some(({ identifier, order }) => identifier.id === playerId && order === playerTurn);
+};
+
+/**
+ * Check if a player can see a unit: any unit of their own, any unit that is not in stealth, and a unit in stealth next to one of their units.
+ * Only the positions of the units given are compared, so they should be the units of a single game as they are saved.
+ *
+ * @param target unit that may be seen, with its player, stealth and position
+ * @param playerId id of the player who may see it
+ * @param units units to look through for one of the player's next to it
+ * @returns `true` if the player can see the unit, `false` otherwise
+ */
+export function isVisibleTo(target: UnitObject, playerId: string, units: UnitObject[]): boolean {
+  return target.playerId === playerId || !target.stealthId || units.some((unit) => unit.playerId === playerId && isNextTo(unit.position, target.position));
+};
+
+function isNextTo(a: Position, b: Position): boolean {
+  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1;
 };

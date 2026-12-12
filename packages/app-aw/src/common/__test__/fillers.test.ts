@@ -10,6 +10,7 @@ import {
   fillNewMove,
   fillNewOutpost,
   fillNewPlayer,
+  fillNewStealth,
   fillNewSupply,
   fillNewTerrain,
   fillNewTransport,
@@ -23,6 +24,7 @@ import {
   generateMoveId,
   generateOutpostId,
   generatePlayerId,
+  generateStealthId,
   generateSupplyId,
   generateTerrainId,
   generateTransportId,
@@ -104,6 +106,7 @@ const kind = (name: string, transport?: string, supply?: string): UnitDefinition
   capture: undefined,
   transport: transport === undefined ? undefined : key("transport", transport),
   supply: supply === undefined ? undefined : key("supply", supply),
+  stealth: undefined,
 });
 
 describe("fillNewUnit", () => {
@@ -124,6 +127,7 @@ describe("fillNewUnit", () => {
         transportId: undefined,
         captureId: undefined,
         supplyId: undefined,
+        stealthId: undefined,
       },
       move: fillNewMove("g1", "unit-1", "move-1", key("move", "tread"), 70),
       attacks: [fillNewAttack("g1", "unit-1", "attack-1", key("attack", "cannon"), 9), fillNewAttack("g1", "unit-1", "attack-2", key("attack", "machine-gun"), 99)],
@@ -377,5 +381,22 @@ describe("generateCaptureId", () => {
 describe("generateSupplyId", () => {
   it("is one past the highest supply id", () => {
     expect(generateSupplyId(["supply-1", "transport-9"])).toBe("supply-2");
+  });
+});
+
+describe("fillNewStealth", () => {
+  it("gives the stealth of the unit, which holds nothing but its identifier and a copy of its definition", () => {
+    const definition = key("stealth", "sub");
+    const stealth = fillNewStealth("g1", "unit-1", "stealth-1", definition);
+
+    expect(stealth).toEqual({ identifier: { id: "stealth-1", gameId: "g1", unitId: "unit-1" }, definition: key("stealth", "sub") });
+    expect(stealth.definition).not.toBe(definition);
+  });
+});
+
+describe("generateStealthId", () => {
+  it("gives the next stealth id, one past the highest", () => {
+    expect(generateStealthId([])).toBe("stealth-1");
+    expect(generateStealthId(["stealth-2", "capture-9"])).toBe("stealth-3");
   });
 });

@@ -64,6 +64,7 @@ const unit = (id: string, playerId: string, gameId = "g1"): UnitObject => ({
   transportId: undefined,
   captureId: undefined,
   supplyId: undefined,
+  stealthId: undefined,
 });
 
 const twoPlayers = [player("p1", 0), player("p2", 1)];
