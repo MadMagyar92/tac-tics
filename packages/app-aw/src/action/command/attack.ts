@@ -9,6 +9,8 @@ import {
   type OutpostDefinition,
   type OutpostObject,
   type PlayerObject,
+  type StealthDefinition,
+  type StealthObject,
   type TerrainDefinition,
   type TerrainObject,
   type TransportObject,
@@ -31,7 +33,7 @@ export const ATTACK_ACTION = "attack";
  * survives an attack that reaches no farther than 1 counterattacks, whether or not it has acted, with its own first attack that can damage the attacker,
  * reaches it and has a round left, and the attacker loses that damage, worked out the same way from the health the target has left. A unit left with no
  * health is destroyed, along with its move, its attacks, its capture, its supply, its transport and the units it transports, so a capture it was making
- * starts over.
+ * starts over. A unit in stealth can only be attacked, or counterattacked, by a unit its stealth definition allows, such as a cruiser or a sub for a dived sub.
  */
 export class AttackActionHandler implements ActionHandler<AttackActionInput, AttackActionPlan, AttackActionResult> {
   constructor(
@@ -87,6 +89,9 @@ export class AttackActionHandler implements ActionHandler<AttackActionInput, Att
   }
 
   private getAttackFromUnit(unit: UnitObject, target: UnitObject): AttackObject | undefined {
+    if (!this.canTargetInStealth(unit.definition, target)) {
+      return undefined;
+    }
     for (const id of unit.attackIds) {
       const attack = this.objectService.load<AttackObject>(AppScope.Attack, { id, gameId: unit.identifier.gameId, unitId: unit.identifier.id });
       if (!attack) {
@@ -102,6 +107,15 @@ export class AttackActionHandler implements ActionHandler<AttackActionInput, Att
       }
     }
     return undefined;
+  }
+
+  private canTargetInStealth(key: DefinitionKey, target: UnitObject): boolean {
+    if (!target.stealthId) {
+      return true;
+    }
+    const stealth = this.objectService.load<StealthObject>(AppScope.Stealth, { id: target.stealthId, gameId: target.identifier.gameId, unitId: target.identifier.id });
+    const definition = stealth && this.definitionService.get<StealthDefinition>(stealth.definition);
+    return definition?.allowed.some(({ unit }) => sameKey(unit, key)) ?? false;
   }
 
   private getAttackDefinition(key: DefinitionKey): AttackDefinition | undefined {

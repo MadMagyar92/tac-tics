@@ -22,7 +22,7 @@ import { executePlan } from "./execute";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
-const gameDefinition = (name: string, playersMax: number): GameDefinition => ({ definition: key("game", name), turnsMax: 100, playersMax });
+const gameDefinition = (name: string, playersMax: number): GameDefinition => ({ definition: key("game", name), turnsMax: 100, playersMax, unitsMax: 50 });
 
 const attackDefinition = (name: string, ammoMax: number): AttackDefinition => ({
   definition: key("attack", name),
@@ -125,7 +125,7 @@ const maps = [
   mapOf("map-9", "gone"), // a map whose definition is not defined
 ];
 
-const gameOf = (id: string): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 3, playerTurn: 1, mapId: "map-1", winnerId: undefined });
+const gameOf = (id: string): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 3, playerTurn: 1, mapId: "map-1", winId: undefined });
 
 /**
  * A definition service that knows `definitions`, and an object service that holds `games` and remembers every save, in order.

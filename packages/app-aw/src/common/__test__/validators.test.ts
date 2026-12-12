@@ -12,7 +12,7 @@ import { inMoveRange, isTransported, isVisibleTo, sameGame } from "../validators
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
 describe("sameGame", () => {
-  const game: GameObject = { identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winnerId: undefined };
+  const game: GameObject = { identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winId: undefined };
   const outpostIn = (gameId: string): OutpostObject => ({ identifier: { id: "outpost-1", gameId }, definition: key("outpost", "city"), position: { x: 0, y: 0 }, playerId: undefined, deployId: undefined });
   const terrainOn = (mapId: string): TerrainObject => ({ identifier: { id: "terrain-1", mapId }, definition: key("terrain", "plain"), position: { x: 0, y: 0 } });
 

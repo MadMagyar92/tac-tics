@@ -12,6 +12,7 @@ import { OutpostDefinitionHandler } from "./outpost";
 import { PlayerDefinitionHandler } from "./player";
 import { TerrainDefinitionHandler } from "./terrain";
 import { UnitDefinitionHandler } from "./unit";
+import { WinDefinitionHandler } from "./win";
 
 /**
  * Serves the definitions of every scope. At start-up it reads the app config at `appConfigPath` and loads the
@@ -33,6 +34,7 @@ export class AWDefinitionServiceImpl extends DefinitionServiceImpl {
             TerrainDefinitionHandler,
             TransportDefinitionHandler,
             UnitDefinitionHandler,
+            WinDefinitionHandler,
         ]);
     }
 };

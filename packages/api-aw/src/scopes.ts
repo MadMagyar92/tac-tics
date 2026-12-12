@@ -12,4 +12,5 @@ export enum AppScope {
   Terrain = "terrain",
   Transport = "transport",
   Unit = "unit",
+  Win = "win",
 };

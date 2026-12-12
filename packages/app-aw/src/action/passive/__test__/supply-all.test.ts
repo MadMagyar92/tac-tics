@@ -50,7 +50,7 @@ const definitions: Definition[] = [
 
 const storeKey = ({ id, gameId, unitId }: UnitReferenceId) => `${gameId}:${unitId}:${id}`;
 
-const game = (playerTurn = 1, id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winnerId: undefined });
+const game = (playerTurn = 1, id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winId: undefined });
 
 const player = (id: string, order: number, gameId = "g1"): PlayerObject => ({ identifier: { id, gameId }, definition: key("player", "orange-star"), order, funds: 0, defeated: false });
 

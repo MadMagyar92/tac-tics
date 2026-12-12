@@ -202,15 +202,16 @@ describe("ACTION_ROUTES", () => {
 });
 
 describe("PASSIVE_ROUTES", () => {
-  /** The routes that start a turn, and the end of the turn that follows a resignation, which all build on the game as it is saved. */
+  /** The routes that start a turn, the end of the game that can come first, and the end of the turn that follows a resignation, which all build on the game as it is saved. */
   const turnRoutes = () => PASSIVE_ROUTES.filter(({ follows }) => follows.includes("resign") || follows.includes("end-turn"));
   const routeOfPassive = (name: string, follows: string) => PASSIVE_ROUTES.find((route) => route.name === name && route.follows.includes(follows))!;
   const player = (id: string, order: number) => ({ identifier: { id, gameId: "game-1" }, definition: { scope: "player", name: "orange-star" }, order, funds: 0, defeated: true });
 
-  it("follow a resignation with the end of the turn, the start of a turn with the daily fuel, the funds, the repair and the supply of all units, and each win condition the action that can meet it", () => {
+  it("follow a resignation with the end of the turn, the end of a turn with the end of the game, the start of a turn with the daily fuel, the funds, the repair and the supply of all units, and each win condition the action that can meet it", () => {
     expect(PASSIVE_ROUTES.map(({ name, follows }) => [name, follows])).toEqual([
       ["end-turn", ["resign"]],
       ["end-turn", ["lose-units"]],
+      ["end-game", ["end-turn"]],
       ["spend-fuel", ["end-turn", "new-game"]],
       ["add-funds", ["end-turn", "new-game"]],
       ["repair-all", ["end-turn", "new-game"]],
@@ -225,6 +226,7 @@ describe("PASSIVE_ROUTES", () => {
     const result = { name: "end-turn", game: { ...game(), playerTurn: 1 }, units: [] };
     expect(turnRoutes().map(({ name, getInput }) => getInput(objects(), name, result))).toEqual([
       { name: "end-turn", game: game() },
+      { name: "end-game", game: game() },
       { name: "spend-fuel", game: game() },
       { name: "add-funds", game: game() },
       { name: "repair-all", game: game() },
@@ -234,14 +236,14 @@ describe("PASSIVE_ROUTES", () => {
 
   it("build nothing that starts a turn on a game that is not saved", () => {
     const result = { name: "end-turn", game: { ...game(), identifier: { id: "nope" } }, units: [] };
-    expect(turnRoutes().map(({ name, getInput }) => getInput(objects(), name, result))).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(turnRoutes().map(({ name, getInput }) => getInput(objects(), name, result))).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
   });
 
   it("build the end of the turn after a loss of units only when a defeated player had the turn, and the game goes on", () => {
     const route = routeOfPassive("end-turn", "lose-units");
     const defeat = (order: number) => ({ name: "lose-units", game: game(), players: [player("player-1", order)], outposts: [] });
     const over = objects();
-    over.save<GameObject>(AppScope.Game, { ...game(), winnerId: "player-2" });
+    over.save<GameObject>(AppScope.Game, { ...game(), winId: "win-1" });
 
     expect(route.getInput(objects(), "end-turn", defeat(0))).toEqual({ name: "end-turn", game: game() });
     expect(route.getInput(objects(), "end-turn", defeat(1))).toBeUndefined();

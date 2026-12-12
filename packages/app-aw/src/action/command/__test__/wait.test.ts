@@ -59,7 +59,7 @@ function createWorld(transports: TransportObject[] = []) {
   return { handler: new WaitActionHandler(objectService), calls, savedUnits };
 }
 
-const game = (playerTurn = 0): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winnerId: undefined });
+const game = (playerTurn = 0): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winId: undefined });
 
 type UnitOptions = { x?: number; y?: number; playerId?: string; gameId?: string; captureId?: string; moved?: boolean; acted?: boolean };
 

@@ -44,7 +44,7 @@ const player = (id: string, gameId: string): PlayerObject => ({ identifier: { id
  */
 function createObjects() {
   const objects = new AWObjectServiceImpl(realAppConfig);
-  objects.save<GameObject>("game", { identifier: { id: "game-2" }, definition: { scope: "game", name: "2-player" }, turn: 0, playerTurn: 0, mapId: "map-1", winnerId: undefined });
+  objects.save<GameObject>("game", { identifier: { id: "game-2" }, definition: { scope: "game", name: "2-player" }, turn: 0, playerTurn: 0, mapId: "map-1", winId: undefined });
   objects.save<PlayerObject>("player", player("player-1", "game-2"));
   objects.save<MoveObject>("move", { identifier: { id: "move-1", gameId: "game-1", unitId: "unit-9" }, definition: { scope: "move", name: "foot" }, fuel: 1 });
   objects.save<TerrainObject>("terrain", { identifier: { id: "terrain-018", mapId: "map-9" }, definition: { scope: "terrain", name: "sea" }, position: { x: 0, y: 0 } });
@@ -61,8 +61,8 @@ const idsOf = (body: { identifier: { id: string } }[]) => body.map(({ identifier
 const scopesOf = ({ scope, children }: ObjectRoute): string => (children.length > 0 ? `${scope} > (${children.map(scopesOf).join(", ")})` : scope);
 
 describe("OBJECT_ROUTES", () => {
-  it("puts the players, outposts and units under their game, the deploy of an outpost and the objects of a unit under them, and the terrain under its map", () => {
-    expect(OBJECT_ROUTES.map(scopesOf)).toEqual(["game > (player, outpost > (deploy), unit > (move, attack, transport, capture, supply, stealth))", "map > (terrain)"]);
+  it("puts the players, outposts, units and wins under their game, the deploy of an outpost and the objects of a unit under them, and the terrain under its map", () => {
+    expect(OBJECT_ROUTES.map(scopesOf)).toEqual(["game > (player, outpost > (deploy), unit > (move, attack, transport, capture, supply, stealth), win)", "map > (terrain)"]);
   });
 });
 
@@ -92,7 +92,7 @@ describe("objectRouter", () => {
     it("gives the objects saved after it was made", async () => {
       const objects = createObjects();
       const app = createApp(objects);
-      objects.save<GameObject>("game", { identifier: { id: "game-3" }, definition: { scope: "game", name: "2-player" }, turn: 0, playerTurn: 0, mapId: "map-1", winnerId: undefined });
+      objects.save<GameObject>("game", { identifier: { id: "game-3" }, definition: { scope: "game", name: "2-player" }, turn: 0, playerTurn: 0, mapId: "map-1", winId: undefined });
       expect(idsOf((await request(app).get("/game")).body)).toEqual(["game-1", "game-2", "game-3"]);
     });
   });

@@ -6,6 +6,7 @@ import { AWObjectServiceImpl } from "../../object/service";
 import { LOAD_ACTION } from "../command/load";
 import { MOVE_ACTION } from "../command/move";
 import { END_TURN_ACTION, EndTurnActionHandler } from "../end-turn";
+import { NEW_MAP_ACTION } from "../new-map";
 import { AWActionServiceImpl } from "../service";
 
 /** An action service on the definitions and objects of the repo's config, with the object service its handlers save to. */
@@ -64,6 +65,18 @@ describe("AWActionServiceImpl", () => {
     const unit = objectService.load<UnitObject>(AppScope.Unit, { id: "unit-1", gameId: "game-1" })!;
 
     expect(service.plan({ name: LOAD_ACTION, game: game(), unit, target: unit })).toBeUndefined();
+  });
+
+  it("refuses every action on a game that is over, one with a win, and plans those on a game that goes on, or on no game", () => {
+    const { service, objectService } = createWorld();
+    const unit = objectService.load<UnitObject>(AppScope.Unit, { id: "unit-1", gameId: "game-1" })!;
+    const terrain = objectService.load<TerrainObject>(AppScope.Terrain, { id: "terrain-034", mapId: "map-1" })!;
+    const over = { ...game(), winId: "win-1" };
+
+    expect(service.plan({ name: END_TURN_ACTION, game: over })).toBeUndefined();
+    expect(service.plan({ name: MOVE_ACTION, game: over, unit, targets: [terrain], canEndOnAlly: false })).toBeUndefined();
+    expect(service.plan({ name: END_TURN_ACTION, game: game() })).toBeDefined();
+    expect(service.plan({ name: NEW_MAP_ACTION, target: { scope: "map", name: "spann-island" } })).toBeDefined();
   });
 
   it("refuses to plan an action of no handler", () => {

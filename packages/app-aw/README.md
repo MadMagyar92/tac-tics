@@ -45,7 +45,7 @@ What end-turn, and the start of the next player's turn that follows it (spend-fu
 - [x] Funds stop at the player definition's `fundsMax`: add-funds never adds past it.
 - [x] Daily fuel: copters burn 2 a day, fighters and bombers 5, and ships 1, each unit definition's `fuelDaily`, which spend-fuel spends first at the start of each turn. A dived sub's 5 waits for subs to dive.
 - [x] Air units crash and ships sink when their fuel runs out: spend-fuel destroys a unit whose move definition sets `destroyedWithoutFuel` once it has none, before repair-all or an APC can refill it, as on the cartridge.
-- [ ] The game ends at the game definition's `turnsMax`, which is defined but never checked.
+- [x] The game ends at the game definition's `turnsMax`: end-game follows the end of the turn that reaches it, before the start of the next turn, and the undefeated player holding the most properties wins. Players who tie for the most draw, as on a day limit of Advance Wars By Web.
 
 ## Missing rules
 
@@ -56,19 +56,35 @@ What end-turn, and the start of the next player's turn that follows it (spend-fu
 - [x] A defeated player is flagged as `defeated` and kept in the game: the end of each turn skips them, and so do the funds, repair and supply that start a turn. A player defeated on their own turn by an attack ends their turn, unless the game is over.
 - [ ] A player defeated by fuel at the start of their own turn hands the turn on. The end of the turn cannot follow the defeat, since it is followed by the daily fuel the defeat follows, and the passive actions would loop. It only matters with three players or more.
 - [x] The player whose turn it is can resign: they leave the game with their units, their properties are left to no player, and the turn passes.
-- [x] A game records that it is over, and who won: its `winnerId`, once a defeat leaves one player. A resignation that leaves one player does not record them yet.
-- [ ] Actions are refused once a game is over.
+- [x] A game records that it is over, and who won: its `winId`, the id of a win of the win condition met (`headquarters`, `units` or `turns`), with the winner, or none for a draw, the turn it ended on, and the passive action that ended it as its `reason`. A resignation that leaves one player does not record a win yet.
+- [x] Actions are refused once a game is over: the action service refuses every action on a game with a `winId`, passive actions included.
 
 ### Units
 
 - [x] Join: a unit moves onto a damaged ally of its kind and merges into it, with health, fuel and ammo combined up to full. The ally keeps its square and its capture, and is marked as acted. Neither may hold units in its transport.
-- [x] Subs dive and surface: the stealth command takes a unit whose definition names a `stealth` into stealth, or out of it again, as its action. A unit in stealth holds an empty stealth object, and spends the `cost` of its stealth definition each day in place of its own `fuelDaily`, 5 for a dived sub. Only the players with a unit next to it can see it, attack it, or move into it without interruption. Any unit can take a stealth, such as the Stealth of later games.
-- [ ] Only cruisers and subs can attack a dived sub.
-- [ ] An army can have at most 50 units.
+- [x] Subs dive and surface: the stealth command takes a unit whose definition names a `stealth` into stealth, or out of it again, as its action. A unit in stealth holds an empty stealth object, and spends the `cost` of its stealth definition each day in place of its own `fuelDaily`, 5 for a dived sub. Only the players with a unit next to it can see it, or move into it without interruption, and only with the units its stealth allows can they attack it. Any unit can take a stealth, such as the Stealth of later games.
+- [x] Only cruisers and subs can attack a dived sub: the stealth definition's `allowed` lists the units that can attack a unit in stealth once it is seen, and only those can counterattack one.
+- [x] An army can have at most 50 units: the game definition's `unitsMax`, which deploy never goes past.
 
 ### Teams
 
 - [ ] Players on the same team share victory and cannot attack each other.
+
+### Server
+
+- [ ] Games are saved. Today the server keeps every change in memory only, and nothing calls the object handlers' `saveAll`.
+- [ ] The server knows which player is calling, so a player can only act on their own turn and see only what they should.
+- [ ] A computer opponent.
+
+### UI
+
+The text UI (`renderTerrain` in the client package) stays. Alongside it:
+
+- [x] Web components in the client package, as native custom elements, so it needs no React.
+- [x] A game component, `<tac-game>`: one overarching game object that loads its game, players, outposts, units and the terrain of its map in bulk, and holds the grid of its squares.
+- [x] Render the terrain, outposts and units of the game as components on a grid: each `<tac-square>` points to the `<tac-terrain>` or `<tac-outpost>` at its position and the `<tac-unit>` on it.
+- [ ] Final sprites, in place of the placeholders the client's `sprite.ts` draws.
+- [ ] Carry out actions from the UI: select a unit, preview its moves and actions with `GET`, and `POST` the one chosen.
 
 ### Fog of war
 
@@ -78,6 +94,21 @@ What end-turn, and the start of the next player's turn that follows it (spend-fu
 - [ ] Units in woods and reefs stay hidden unless an enemy is next to them.
 - [ ] Objects a player cannot see are left out of what the server gives that player.
 - [x] A move runs into a hidden enemy and stops: a unit in stealth the player cannot see interrupts it, and the action after it gives way to a wait where the move stops, with the move saved, unless the move stops on another unit's square. Fog will hide other units the same way.
+
+### Improvements
+
+- [x] Replace the game's `winnerId` with a `winId`, the id of a `win` object that holds the end of the match: the win condition met, the winner, or none for a draw, and the turn it ended on.
+- [ ] A win holds more statistics of the match, such as the units each player deployed and lost.
+
+### Advance Wars 2 and Dual Strike content
+
+- [ ] Units: Neotank, Megatank, Piperunner, Oozium, Stealth, Black Bomb, Carrier, Black Boat. Triple Front's three Neotanks are Md tanks for now.
+- [ ] Unit abilities: Stealth hides, Black Bomb explodes, Black Boat repairs.
+- [ ] Pipes and pipe seams. Triple Front's and The Circle's pipes are sea for now.
+- [ ] Missile silos, which fire once. Black Hole's, Meridian's and The Circle's silos are cities for now.
+- [ ] Comm towers, which raise the attack of their owner's units.
+- [ ] Labs.
+- [ ] The maps in `resources/` that need the content above: Devil Lake, Devil Lake DS, Red Sand Desert, Ripple Wave, Spanned Island and Trapped.
 
 ### Weather
 
@@ -90,29 +121,3 @@ What end-turn, and the start of the next player's turn that follows it (spend-fu
 - [ ] A power meter that fills from the damage a player deals and takes.
 - [ ] CO Powers and Super CO Powers, and their effects.
 - [ ] Tag powers, from Dual Strike.
-
-### Advance Wars 2 and Dual Strike content
-
-- [ ] Units: Neotank, Megatank, Piperunner, Oozium, Stealth, Black Bomb, Carrier, Black Boat. Triple Front's three Neotanks are Md tanks for now.
-- [ ] Unit abilities: Stealth hides, Black Bomb explodes, Black Boat repairs.
-- [ ] Pipes and pipe seams. Triple Front's and The Circle's pipes are sea for now.
-- [ ] Missile silos, which fire once. Black Hole's, Meridian's and The Circle's silos are cities for now.
-- [ ] Comm towers, which raise the attack of their owner's units.
-- [ ] Labs.
-- [ ] The maps in `resources/` that need the content above: Devil Lake, Devil Lake DS, Red Sand Desert, Ripple Wave, Spanned Island and Trapped.
-
-## Server
-
-- [ ] Games are saved. Today the server keeps every change in memory only, and nothing calls the object handlers' `saveAll`.
-- [ ] The server knows which player is calling, so a player can only act on their own turn and see only what they should.
-- [ ] A computer opponent.
-
-## UI
-
-The text UI (`renderTerrain` in the client package) stays. Alongside it:
-
-- [x] Web components in the client package, as native custom elements, so it needs no React.
-- [x] A game component, `<tac-game>`: one overarching game object that loads its game, players, outposts, units and the terrain of its map in bulk, and holds the grid of its squares.
-- [x] Render the terrain, outposts and units of the game as components on a grid: each `<tac-square>` points to the `<tac-terrain>` or `<tac-outpost>` at its position and the `<tac-unit>` on it.
-- [ ] Final sprites, in place of the placeholders the client's `sprite.ts` draws.
-- [ ] Carry out actions from the UI: select a unit, preview its moves and actions with `GET`, and `POST` the one chosen.

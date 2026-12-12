@@ -111,7 +111,7 @@ function createWorld({ units = [], transports = [], supplies = [supplyOf("apc")]
   return { handler: new SupplyActionHandler(objectService, definitionService), saves, savedUnits, savedMoves, savedAttacks };
 }
 
-const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winnerId: undefined });
+const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winId: undefined });
 
 /** A unit of the kind `definition` and of `playerId` at (`x`, `y`), which has moved but not acted, armed with the attack "attack-1", with the supply "supply-1" if it is an APC. */
 const unitAt = (id: string, x: number, y: number, playerId = "p1", definition = "infantry", gameId = "g1"): UnitObject => ({

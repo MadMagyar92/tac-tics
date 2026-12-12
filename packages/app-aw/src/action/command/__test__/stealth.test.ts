@@ -21,7 +21,7 @@ const unitDefinition = (name: string, stealth: string | undefined): UnitDefiniti
   stealth: stealth === undefined ? undefined : key("stealth", stealth),
 });
 
-const stealthDefinition: StealthDefinition = { definition: key("stealth", "dive"), cost: 5 };
+const stealthDefinition: StealthDefinition = { definition: key("stealth", "dive"), cost: 5, allowed: [{ unit: key("unit", "cruiser") }, { unit: key("unit", "sub") }] };
 
 /** A sub that dives, a cruiser that cannot, and a ghost whose stealth definition is not known. */
 const definitions: Definition[] = [unitDefinition("sub", "dive"), unitDefinition("cruiser", undefined), unitDefinition("ghost", "vanish"), stealthDefinition];
@@ -32,7 +32,7 @@ const players: PlayerObject[] = [
   { identifier: { id: "p2", gameId: "g1" }, definition: key("player", "blue-moon"), order: 1, funds: 0, defeated: false },
 ];
 
-const game = (): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winnerId: undefined });
+const game = (): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winId: undefined });
 
 /** The unit "u1" of the kind `name` and of `playerId`, in stealth with the stealth "stealth-1" when `stealthId` says so. */
 const unitOf = (name = "sub", playerId = "p1", stealthId: string | undefined = undefined): UnitObject => ({

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { executePlan } from "../../__test__/execute";
 import { ADD_FUNDS_ACTION, AddFundsActionHandler } from "../add-funds";
 
-const game = (playerTurn = 1, id = "g1"): GameObject => ({ identifier: { id }, definition: { scope: "game", name: "2-player" }, turn: 0, playerTurn, mapId: "m1", winnerId: undefined });
+const game = (playerTurn = 1, id = "g1"): GameObject => ({ identifier: { id }, definition: { scope: "game", name: "2-player" }, turn: 0, playerTurn, mapId: "m1", winId: undefined });
 
 const player = (id: string, order: number, funds = 500, gameId = "g1"): PlayerObject => ({ identifier: { id, gameId }, definition: { scope: "player", name: "orange-star" }, order, funds, defeated: false });
 

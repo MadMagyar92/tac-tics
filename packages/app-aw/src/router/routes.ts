@@ -71,6 +71,7 @@ import { END_TURN_ACTION } from "../action/end-turn";
 import { NEW_GAME_ACTION } from "../action/new-game";
 import { NEW_MAP_ACTION } from "../action/new-map";
 import { ADD_FUNDS_ACTION } from "../action/passive/add-funds";
+import { END_GAME_ACTION } from "../action/passive/end-game";
 import { LOSE_FUEL_ACTION } from "../action/passive/lose-fuel";
 import { LOSE_HEADQUARTERS_ACTION } from "../action/passive/lose-headquarters";
 import { LOSE_UNITS_ACTION } from "../action/passive/lose-units";
@@ -104,6 +105,7 @@ export const OBJECT_ROUTES: ObjectRoute[] = [
           { scope: AppScope.Stealth, children: [] },
         ],
       },
+      { scope: AppScope.Win, children: [] },
     ],
   },
   { scope: AppScope.Map, children: [{ scope: AppScope.Terrain, children: [] }] },
@@ -270,10 +272,12 @@ const START_TURN = [END_TURN_ACTION, NEW_GAME_ACTION];
  * then by the supply of all their units, and a resignation by the end of the turn of the player who resigns, which the same four follow in turn.
  * Each win condition follows the action that can meet it: a completed capture, which can take a headquarters, an attack that destroys the last units of either side, and the daily fuel that destroys
  * the last units of the player whose turn it is. A defeat on the turn of the defeated player, by an attack, is followed by the end of their turn, unless the game is over.
+ * The end of a turn that reaches the turns max of the game is followed by the end of the game first, so the start of the next turn is refused once the game is over.
  */
 export const PASSIVE_ROUTES: PassiveRoute<ActionResult>[] = [
   { name: END_TURN_ACTION, follows: [RESIGN_ACTION], getInput: getGameInput },
   { name: END_TURN_ACTION, follows: [LOSE_UNITS_ACTION], getInput: getInputFromDefeat },
+  { name: END_GAME_ACTION, follows: [END_TURN_ACTION], getInput: getGameInput },
   { name: SPEND_FUEL_ACTION, follows: START_TURN, getInput: getGameInput },
   { name: ADD_FUNDS_ACTION, follows: START_TURN, getInput: getGameInput },
   { name: REPAIR_ALL_ACTION, follows: START_TURN, getInput: getGameInput },
@@ -378,7 +382,7 @@ function getInputFromGameId(objectService: ObjectService, name: string, gameId: 
 
 function getInputFromDefeat(objectService: ObjectService, name: string, { game, players }: LoseUnitsActionResult): (ActionInput & GameObjectInput) | undefined {
   const input = getInputFromGameId(objectService, name, game.identifier.id);
-  return input && !input.game.winnerId && players.some(({ order }) => order === input.game.playerTurn) ? input : undefined;
+  return input && !input.game.winId && players.some(({ order }) => order === input.game.playerTurn) ? input : undefined;
 }
 
 function getInputFromCapture(objectService: ObjectService, name: string, { unit, capture }: CaptureActionResult): LoseHeadquartersActionInput | undefined {

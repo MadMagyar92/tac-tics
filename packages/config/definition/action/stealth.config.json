@@ -1,6 +1,10 @@
 [
   {
     "definition": { "scope": "stealth", "name": "sub" },
-    "cost": 5
+    "cost": 5,
+    "allowed": [
+      { "unit": { "scope": "unit", "name": "cruiser" } },
+      { "unit": { "scope": "unit", "name": "sub" } }
+    ]
   }
 ]

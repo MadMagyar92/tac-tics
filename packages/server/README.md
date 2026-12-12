@@ -95,6 +95,13 @@ An object's `definition` key (`{ scope, name }`) is the path to its definition.
 | `/game/{gameId}/unit/{unitId}/stealth` | the stealth of the unit, in a list, empty unless it is in stealth, such as a dived sub |
 | `/game/{gameId}/unit/{unitId}/stealth/{stealthId}` | the stealth of the unit, which holds nothing but its identifier and its definition |
 
+### Wins
+
+| URI | Returns |
+|---|---|
+| `/game/{gameId}/win` | the win of the game, in a list, empty while the game goes on |
+| `/game/{gameId}/win/{winId}` | the win of the game: its `definition`, the win condition met (`headquarters`, `units` or `turns`), the winner, `playerId`, left out for a draw, the `turn` the game ended on, and its `reason`, the name of the passive action that ended the game |
+
 ### Maps
 
 | URI | Returns |
@@ -126,7 +133,7 @@ Actions are under `action` of the object they act on; server actions are under `
 |---|---|---|
 | `/action/new-map/{map}` | `{ map, terrain }` | — |
 | `/map/{mapId}/action/new-game/{game}` | `{ game, players, outposts, deploys, units, moves, attacks, transports, supplies }`, then [the start of a turn](#the-start-of-a-turn) | — |
-| `/game/{gameId}/action/end-turn` | `{ game, units }`, then [the start of a turn](#the-start-of-a-turn) | — |
+| `/game/{gameId}/action/end-turn` | `{ game, units }`, then [end-game](#winning-and-losing) once the turns run out, or [the start of a turn](#the-start-of-a-turn) | — |
 | `/game/{gameId}/action/resign` | `{ game, player, units, outposts }`, then end-turn | — |
 | `/game/{gameId}/outpost/{outpostId}/action/deploy/{unit}` | `{ player, unit, move, attacks, transport, supply }` | — |
 | `/game/{gameId}/unit/{unitId}/action/attack/{targetId}[/{pathId}/…]` | `{ unit, target, attack, counterAttack }`, then [lose-units](#winning-and-losing) | target |
@@ -140,7 +147,7 @@ Actions are under `action` of the object they act on; server actions are under `
 - Each action of a unit ends with its path: terrain ids the unit moves through, each in turn, before it acts. The move is planned first, then the action on the unit where the move leaves it, and neither is saved unless both can be carried out. Left off, the unit acts where it stands. Otherwise `move` is the result of the move, `{ name, unit, move, interrupted, capture }`, where `capture` is the capture the unit gave up by leaving its outpost, deleted.
 - A unit that has acted cannot move or act again until its player's next turn, and only the player whose turn it is can act with their units. A unit that moves without acting waits, through the move route.
 - Only the move route can end its path on another unit: it joins the unit into the ally of its kind there, or loads it into the transporter there, as a capture captures the outpost its path ends on. Every other action of a unit is refused at the end of a path onto a unit.
-- A unit in stealth can only be seen by the players with a unit next to it, as the units are saved before the action. Any other player cannot attack it, and a move of theirs into it is interrupted on the square before it: the action of the unit becomes a wait there, with the move saved, or is refused if the move stops on another unit's square.
+- A unit in stealth can only be seen by the players with a unit next to it, as the units are saved before the action. Only those players can attack it, and only with the units its stealth definition's `allowed` lists, the only units that counterattack it too. A move of any other player's into it is interrupted on the square before it: the action of the unit becomes a wait there, with the move saved, or is refused if the move stops on another unit's square.
 - A path is never listed. Listing a transport gives all units the transporter holds onto all squares next to it, or all squares for one unit: `…/action/transport/{unitId}`.
 
 ### What each action does
@@ -148,7 +155,7 @@ Actions are under `action` of the object they act on; server actions are under `
 - **new-map:** a map that already exists comes back with `terrain: []`.
 - **new-game:** each outpost whose definition deploys units gets a deploy.
 - **resign:** the player who has the turn leaves the game with their units and everything each holds, and their outposts are left to no player. The last player of a game cannot resign.
-- **deploy:** only a unit the outpost's deploy allows: a factory deploys ground units, an airport air units, a port naval units, and a city or HQ nothing. The unit can neither move nor act until its player's next turn.
+- **deploy:** only a unit the outpost's deploy allows: a factory deploys ground units, an airport air units, a port naval units, and a city or HQ nothing. The unit can neither move nor act until its player's next turn, and a player cannot have more units than the game definition's `unitsMax`.
 - **attack:** the target loses the attack's damage × attacker health / 100 × (1 − defense stars × target health / 1000), rounded down, with no defense stars for a unit whose definition sets `ignoreDefense`. A target that survives an attack of range 1 counterattacks with its first weapon that can damage and reach the unit and has a round left, worked out the same way. A destroyed unit takes its capture with it.
 - **capture:** the capture of the outpost under the unit; at 0 capture health the outpost changes hands and the capture is deleted.
 - **transport:** the transporter unloads the unit onto the terrain next to it, as moved and acted.
@@ -170,13 +177,16 @@ Ending a turn starts the turn of the next player, and a new game the first turn 
 
 ### Winning and losing
 
-A player is defeated by one of three passive actions, each right after the action that can meet its win condition, and each returned after it on a `POST`. Each checks every player not yet defeated at once, and flags the players it defeats as `defeated`, which they stay: they are kept in the game, but the end of each turn skips them, as do the funds, repair and supply that start a turn.
+A game ends by one of four passive actions, each right after the action that can meet its win condition, and each returned after it on a `POST`. Each records the end in a `win`, whose definition names the win condition met and whose `reason` is the name of the passive action, and sets the game's `winId` to it; every action on the game is refused from then on.
 
-- **lose-headquarters**, after a completed capture, as `{ game, players, units, outposts }`: the players left with no headquarters, an outpost whose definition sets `headquarters`. Their `units` leave with everything each holds, and their `outposts` go to the player who captured.
-- **lose-units**, after an attack, as `{ game, players, outposts }`: the players of the units it destroys, the target's or the attacker's when a counterattack destroys it, once they have no units left. Their `outposts` are left to no player.
-- **lose-fuel**, after spend-fuel, as lose-units: the player whose last units run dry, at the start of their turn.
+The first three defeat players. Each checks every player not yet defeated at once, and flags the players it defeats as `defeated`, which they stay: they are kept in the game, but the end of each turn skips them, as do the funds, repair and supply that start a turn. The game ends once one player is left undefeated.
 
-`players` are the players defeated. Once one player is left undefeated, `game` records them as its `winnerId`. A player who lost no unit is never defeated by the loss of units, even one who has yet to deploy any, and a player defeated by an attack on their own turn ends it, unless the game is over: the start of the next player's turn follows.
+- **lose-headquarters**, after a completed capture, as `{ game, players, units, outposts, win }`: the players left with no headquarters, an outpost whose definition sets `headquarters`. Their `units` leave with everything each holds, and their `outposts` go to the player who captured. The win is a `headquarters` win.
+- **lose-units**, after an attack, as `{ game, players, outposts, win }`: the players of the units it destroys, the target's or the attacker's when a counterattack destroys it, once they have no units left. Their `outposts` are left to no player. The win is a `units` win.
+- **lose-fuel**, after spend-fuel, as lose-units: the player whose last units run dry, at the start of their turn. The win is a `units` win, with `lose-fuel` as its reason.
+- **end-game**, after an end-turn that reaches the `turnsMax` of the game definition, so every day up to it is played in full, as `{ game, win }`: a `turns` win for the undefeated player who holds the most outposts, or a draw, with no `playerId`, when players tie for the most, as on a day limit of Advance Wars By Web. It comes before the start of the next turn, which is then refused.
+
+`players` are the players defeated, and `win` is left out until one player is left undefeated. A player who lost no unit is never defeated by the loss of units, even one who has yet to deploy any, and a player defeated by an attack on their own turn ends it, unless the game is over: the start of the next player's turn follows.
 
 ## Errors
 

@@ -13,6 +13,7 @@ import type {
   GameObject,
   OutpostObject,
   PlayerObject,
+  StealthDefinition,
   TerrainObject,
   TransportObject,
   UnitDefinition,
@@ -41,6 +42,9 @@ const attackDefinition = (
 /** The definition of the unit `name`, as far as an attack reads it: whether it ignores the defense of the square under it. */
 const unitDefinition = (name: string, ignoreDefense: boolean): Definition & Pick<UnitDefinition, "ignoreDefense"> => ({ definition: unitKey(name), ignoreDefense });
 
+/** The stealth of every unit in stealth: only artillery and tanks can attack it. */
+const stealthDefinition: StealthDefinition = { definition: key("stealth", "dive"), cost: 5, allowed: [{ unit: unitKey("artillery") }, { unit: unitKey("tank") }] };
+
 const definitions: Definition[] = [
   attackDefinition("tank1", { damage: { recon: 85, tank: 55 } }), // cannon, 9 rounds: cannot hit infantry
   attackDefinition("tank2", { damage: { infantry: 75, recon: 40, copter: 65 }, ammoMax: 99 }), // machine gun, 99 rounds
@@ -57,6 +61,7 @@ const definitions: Definition[] = [
   ),
   unitDefinition("copter", true), // an air unit: no defense from any square
   unitDefinition("recon", false),
+  stealthDefinition,
 ];
 
 /** The attack objects that the attacker and the target each have: id, attack definition, and ammo when full. "orphan" has no definition. */
@@ -189,6 +194,11 @@ function createWorld(ammo: Record<string, number> = {}, units: UnitObject[] = []
       if (scope === "unit") {
         return units.find((unit) => unit.identifier.id === identifier.id && unit.identifier.gameId === (identifier as UnitReferenceId).gameId) as unknown as O | undefined;
       }
+      if (scope === "stealth") {
+        const { id, gameId, unitId } = identifier as UnitReferenceId;
+        const hidden = units.some((unit) => unit.identifier.id === unitId && unit.identifier.gameId === gameId && unit.stealthId === id);
+        return (hidden ? { identifier: { id, gameId, unitId }, definition: key("stealth", "dive") } : undefined) as unknown as O | undefined;
+      }
       attackOnly(scope);
       loaded.push(identifier as UnitReferenceId);
       return stored.get(storeKey(identifier as UnitReferenceId)) as unknown as O | undefined;
@@ -228,7 +238,7 @@ function createWorld(ammo: Record<string, number> = {}, units: UnitObject[] = []
   return { handler: new AttackActionHandler(objectService, definitionService), requested, loaded, saved, savedUnits, deletedUnits, deletedMoves, deletedAttacks, deletedTransports, deletedCaptures, deletedSupplies, saves, deletes, calls, stored };
 }
 
-const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winnerId: undefined });
+const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winId: undefined });
 
 type UnitOptions = { attack?: string[]; health?: number; gameId?: string; playerId?: string; x?: number; y?: number; transportId?: string; captureId?: string; supplyId?: string; stealthId?: string };
 
@@ -1145,10 +1155,26 @@ describe("AttackActionHandler on a target in stealth", () => {
     expect(handler.plan(attack(attacker("artillery"), hiddenTank()))).toBeUndefined();
   });
 
-  it("attacks a target in stealth that a unit of the attacker's player is next to", () => {
+  it("attacks a target in stealth that a unit of the attacker's player is next to, with a unit its stealth allows", () => {
     const ally = unit("ally", "infantry", { playerId: "p1", x: 2 });
     const { handler } = createWorld({}, [attacker("artillery"), ally, hiddenTank()]);
 
     expect(handler.plan(attack(attacker("artillery"), hiddenTank()))).toMatchObject({ target: hiddenTank() });
+  });
+
+  it("refuses an attacker that the stealth of the target does not allow, even next to it", () => {
+    const hiddenInfantry = target("infantry", { stealthId: "stealth-1" });
+
+    expect(createWorld({}, [attacker("infantry"), hiddenInfantry]).handler.plan(attack(attacker("infantry"), hiddenInfantry))).toBeUndefined();
+    expect(createWorld({}, [attacker("tank"), hiddenInfantry]).handler.plan(attack(attacker("tank"), hiddenInfantry))).toMatchObject({ target: hiddenInfantry });
+  });
+
+  it("is counterattacked in stealth only by a target that the stealth of the attacker allows", () => {
+    const hiddenAttacker = (kind: string) => attacker(kind, { stealthId: "stealth-1" });
+    const enemyInfantry = target("infantry", { attack: loadouts.infantry });
+    const enemyTank = target("tank", { attack: loadouts.tank });
+
+    expect(createWorld({}, [hiddenAttacker("infantry"), enemyInfantry]).handler.plan(attack(hiddenAttacker("infantry"), enemyInfantry))).toMatchObject({ counterAttack: undefined, counterDamage: 0 });
+    expect(createWorld({}, [hiddenAttacker("tank"), enemyTank]).handler.plan(attack(hiddenAttacker("tank"), enemyTank))).toMatchObject({ counterDamage: 24 });
   });
 });

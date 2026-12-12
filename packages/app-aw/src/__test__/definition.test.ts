@@ -19,7 +19,7 @@ import { cleanUp, copyConfig, getScopeFileFromConfig, realAppConfig } from "./co
 
 afterEach(cleanUp);
 
-const game = (name: string, playersMax = 2): GameDefinition => ({ definition: { scope: "game", name }, turnsMax: 100, playersMax });
+const game = (name: string, playersMax = 2): GameDefinition => ({ definition: { scope: "game", name }, turnsMax: 100, playersMax, unitsMax: 50 });
 
 describe.each([
     ["attack", (appConfig: string) => new AttackDefinitionHandler(appConfig, loadAppConfigFile(appConfig))],

@@ -11,5 +11,6 @@
   { "scope": "supply", "definition": "definition/action/supply.config.json", "object": "object/action/supply.json" },
   { "scope": "terrain", "definition": "definition/terrain.config.json", "object": "object/terrain.json" },
   { "scope": "transport", "definition": "definition/action/transport.config.json", "object": "object/action/transport.json" },
-  { "scope": "unit", "definition": "definition/unit.config.json", "object": "object/unit.json" }
+  { "scope": "unit", "definition": "definition/unit.config.json", "object": "object/unit.json" },
+  { "scope": "win", "definition": "definition/win.config.json", "object": "object/win.json" }
 ]

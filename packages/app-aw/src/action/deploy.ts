@@ -8,6 +8,7 @@ import {
   type DeployActionResult,
   type DeployDefinition,
   type DeployObject,
+  type GameDefinition,
   type GameObject,
   type MoveObject,
   type OutpostObject,
@@ -25,8 +26,8 @@ export const DEPLOY_ACTION = "deploy";
 
 /**
  * Deploys a new unit of a definition the deploy of an outpost allows onto the outpost, for the player whose turn it is, who must hold the outpost and have the funds for
- * the unit's cost, which are taken off them. The outpost must be empty, and the unit comes with a move of full fuel, an attack of full ammo for each of its attack
- * definitions, and a transport and a supply if its definition names them.
+ * the unit's cost, which are taken off them, and fewer units than the units max of the game's definition. The outpost must be empty, and the unit comes with a move of
+ * full fuel, an attack of full ammo for each of its attack definitions, and a transport and a supply if its definition names them.
  *
  * A unit deployed this turn is deployed as moved and acted, so it can neither move nor act until its player's next turn, when the end of the turn before it makes the
  * units of the player ready again.
@@ -68,6 +69,9 @@ export class DeployActionHandler implements ActionHandler<DeployActionInput, Dep
     if (getUnitAtPosition(units, outpost.position) || !outpost.deployId) {
       return undefined;
     }
+    if (!this.hasRoomForUnit(game.definition, player.identifier.id, units)) {
+      return undefined;
+    }
 
     const deploy = this.objectService.load<DeployObject>(AppScope.Deploy, { id: outpost.deployId, gameId: game.identifier.id, outpostId: outpost.identifier.id });
     const deployDefinition = deploy && this.definitionService.get<DeployDefinition>(deploy.definition);
@@ -104,6 +108,11 @@ export class DeployActionHandler implements ActionHandler<DeployActionInput, Dep
       return false;
     }
     return true;
+  }
+
+  private hasRoomForUnit(key: DefinitionKey, playerId: string, units: UnitObject[]): boolean {
+    const definition = this.definitionService.get<GameDefinition>(key);
+    return definition !== undefined && units.filter((unit) => unit.playerId === playerId).length < definition.unitsMax;
   }
 
   private getAttackDefinitions(keys: DefinitionKey[]): AttackDefinition[] | undefined {

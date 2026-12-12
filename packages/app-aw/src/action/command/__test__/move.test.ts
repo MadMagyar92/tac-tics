@@ -166,7 +166,7 @@ function createWorld(
   return { handler: new MoveActionHandler(objectService, definitionService), requested, loads, saves, savedUnits, savedMoves, deletedCaptures, calls };
 }
 
-const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winnerId: undefined });
+const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winId: undefined });
 
 type UnitOptions = { x?: number; y?: number; playerId?: string; gameId?: string; definition?: string; transportId?: string; captureId?: string; stealthId?: string };
 

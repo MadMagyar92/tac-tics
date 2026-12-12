@@ -69,6 +69,11 @@ export {
   type AddFundsActionResult,
 } from "./action/passive/add-funds";
 export {
+  type EndGameActionInput,
+  type EndGameActionPlan,
+  type EndGameActionResult,
+} from "./action/passive/end-game";
+export {
   type LoseHeadquartersActionInput,
   type LoseHeadquartersActionPlan,
   type LoseHeadquartersActionResult,
@@ -115,6 +120,7 @@ export {
   type MoveDefinition,
 } from "./definition/action/move";
 export {
+  type StealthAllowedDefinition,
   type StealthDefinition,
 } from "./definition/action/stealth";
 export {
@@ -146,6 +152,9 @@ export {
 export {
   type UnitDefinition,
 } from "./definition/unit";
+export {
+  type WinDefinition,
+} from "./definition/win";
 export {
   type AttackObject,
 } from "./object/action/attack";
@@ -194,6 +203,9 @@ export {
   type UnitObjectInput,
   type UnitReferenceId,
 } from "./object/unit";
+export {
+  type WinObject,
+} from "./object/win";
 export {
   AppScope,
 } from "./scopes";

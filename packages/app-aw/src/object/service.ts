@@ -12,6 +12,7 @@ import { OutpostObjectHandler } from "./outpost";
 import { PlayerObjectHandler } from "./player";
 import { TerrainObjectHandler } from "./terrain";
 import { UnitObjectHandler } from "./unit";
+import { WinObjectHandler } from "./win";
 
 export class AWObjectServiceImpl extends ObjectServiceImpl {
     constructor(appConfigPath: string) {
@@ -29,6 +30,7 @@ export class AWObjectServiceImpl extends ObjectServiceImpl {
             TerrainObjectHandler,
             TransportObjectHandler,
             UnitObjectHandler,
+            WinObjectHandler,
         ]);
     }
 };

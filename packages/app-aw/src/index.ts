@@ -56,6 +56,10 @@ export {
   AddFundsActionHandler,
 } from "./action/passive/add-funds";
 export {
+  END_GAME_ACTION,
+  EndGameActionHandler,
+} from "./action/passive/end-game";
+export {
   LOSE_FUEL_ACTION,
   LoseFuelActionHandler,
 } from "./action/passive/lose-fuel";
@@ -91,11 +95,13 @@ export {
   fillNewMove,
   fillNewStealth,
   fillNewUnit,
+  fillNewWin,
   generateAttackId,
   generateId,
   generateMoveId,
   generateStealthId,
   generateUnitId,
+  generateWinId,
 } from "./common/fillers";
 export {
   getMoveCost,
@@ -149,6 +155,9 @@ export {
   UnitDefinitionHandler,
 } from "./definition/unit";
 export {
+  WinDefinitionHandler,
+} from "./definition/win";
+export {
   AttackObjectHandler,
 } from "./object/action/attack";
 export {
@@ -190,6 +199,9 @@ export {
 export {
   UnitObjectHandler,
 } from "./object/unit";
+export {
+  WinObjectHandler,
+} from "./object/win";
 export {
   ACTION_ROUTES,
   OBJECT_ROUTES,

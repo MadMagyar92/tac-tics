@@ -12,6 +12,7 @@ import type {
   DeployActionInput,
   DeployDefinition,
   DeployObject,
+  GameDefinition,
   GameObject,
   MoveObject,
   OutpostObject,
@@ -48,6 +49,8 @@ const kind = (name: string, fundsCost: number, fuelMax: number, attacks: string[
   stealth: undefined,
 });
 
+const gameDefinition = (name: string, unitsMax: number): GameDefinition => ({ definition: key("game", name), turnsMax: 100, playersMax: 2, unitsMax });
+
 const deployDefinition = (name: string, units: string[]): DeployDefinition => ({
   definition: key("deploy", name),
   allowed: units.map((unit) => ({ unit: key("unit", unit) })),
@@ -64,6 +67,8 @@ const definitions: Definition[] = [
   kind("artillery", 6000, 50, ["cannon", "missing"]), // an attack that is not defined
   kind("zero", 1000, 5, ["empty"]), // an attack with a capacity of zero
   { ...kind("apc", 5000, 70, []), transport: key("transport", "apc"), supply: key("supply", "apc") },
+  gameDefinition("2-player", 50),
+  gameDefinition("small", 2), // a game in which each player can have two units at most
   deployDefinition("factory", ["tank", "infantry", "recon", "free", "artillery", "zero", "apc"]),
   deployDefinition("airport", ["fighter"]),
 ];
@@ -129,7 +134,7 @@ function createWorld(units: UnitObject[] = [], players: PlayerObject[] = [player
 
 const sameReference = (a: PlayerObject, b: PlayerObject): boolean => a.identifier.id === b.identifier.id && a.identifier.gameId === b.identifier.gameId;
 
-const game = (playerTurn = 0, id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winnerId: undefined });
+const game = (playerTurn = 0, id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winId: undefined });
 
 const player = (id = "p1", order = 0, funds = 10000, gameId = "g1"): PlayerObject => ({
   identifier: { id, gameId },
@@ -181,6 +186,9 @@ const deploy = ({ gameTurn = 0, gameId = "g1", where = outpost(3, 4), what = key
   outpost: where,
   target: what,
 });
+
+/** The deploy of a tank in a game of the definition "small". */
+const inSmallGame = (): DeployActionInput => ({ ...deploy(), game: { ...game(), definition: key("game", "small") } });
 
 /** The unit that `world` saves when it carries out `actionInput`. */
 const deployed = (world: ReturnType<typeof createWorld>, actionInput: DeployActionInput): UnitObject => {
@@ -283,6 +291,16 @@ describe("DeployActionHandler", () => {
       it("is true when the unit on that square is in another game", () => {
         expect(createWorld([existing("unit-1", 3, 4, "g2")]).handler.plan(deploy())).toBeDefined();
       });
+
+      it("is false when the player already has as many units as the units max of the game's definition", () => {
+        const units = [existing("unit-1", 0, 0, "g1", "p1"), existing("unit-2", 0, 1, "g1", "p1")];
+        expect(createWorld(units).handler.plan(inSmallGame())).toBeUndefined();
+      });
+
+      it("is true below the units max, counting only the units of the player", () => {
+        const units = [existing("unit-1", 0, 0, "g1", "p1"), existing("unit-2", 0, 1), existing("unit-3", 0, 2)];
+        expect(createWorld(units).handler.plan(inSmallGame())).toBeDefined();
+      });
     });
 
     describe("the game", () => {
@@ -292,6 +310,10 @@ describe("DeployActionHandler", () => {
 
       it("is false when the action is for another game than the outpost is in", () => {
         expect(createWorld().handler.plan(deploy({ gameId: "g2" }))).toBeUndefined();
+      });
+
+      it("is false when the game's definition is not known", () => {
+        expect(createWorld().handler.plan({ ...deploy(), game: { ...game(), definition: key("game", "unknown") } })).toBeUndefined();
       });
     });
 
@@ -312,10 +334,10 @@ describe("DeployActionHandler", () => {
     });
 
     describe("lookups", () => {
-      it("asks for the unit, then for the deploy definition of the outpost, then for each of the unit's attacks in order", () => {
+      it("asks for the unit, then for the game, then for the deploy definition of the outpost, then for each of the unit's attacks in order", () => {
         const { handler, requested } = createWorld();
         handler.plan(deploy());
-        expect(requested).toEqual([key("unit", "tank"), key("deploy", "factory"), key("attack", "cannon"), key("attack", "machine-gun")]);
+        expect(requested).toEqual([key("unit", "tank"), key("game", "2-player"), key("deploy", "factory"), key("attack", "cannon"), key("attack", "machine-gun")]);
       });
 
       it("asks for no attack when the player cannot deploy", () => {

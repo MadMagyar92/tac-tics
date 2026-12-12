@@ -1,4 +1,5 @@
-import type { DefinitionService, ObjectService } from "@tac-tics/api";
+import type { ActionInput, ActionPlan, DefinitionService, ObjectService } from "@tac-tics/api";
+import type { GameObjectInput } from "@tac-tics/api-aw";
 import { ActionServiceImpl } from "@tac-tics/app";
 import { AttackActionHandler } from "./command/attack";
 import { CaptureActionHandler } from "./command/capture";
@@ -14,6 +15,7 @@ import { EndTurnActionHandler } from "./end-turn";
 import { NewGameActionHandler } from "./new-game";
 import { NewMapActionHandler } from "./new-map";
 import { AddFundsActionHandler } from "./passive/add-funds";
+import { EndGameActionHandler } from "./passive/end-game";
 import { LoseFuelActionHandler } from "./passive/lose-fuel";
 import { LoseHeadquartersActionHandler } from "./passive/lose-headquarters";
 import { LoseUnitsActionHandler } from "./passive/lose-units";
@@ -27,7 +29,7 @@ import { ResignActionHandler } from "./resign";
  * is given.
  *
  * The move that each action of a unit can be carried out after has a handler here, though no route of its own, since the route of the action
- * plans it first.
+ * plans it first. Every action on a game that is over, one with a win, is refused, passive actions included.
  */
 export class AWActionServiceImpl extends ActionServiceImpl {
   constructor(objectService: ObjectService, definitionService: DefinitionService) {
@@ -36,6 +38,7 @@ export class AWActionServiceImpl extends ActionServiceImpl {
       AttackActionHandler,
       CaptureActionHandler,
       DeployActionHandler,
+      EndGameActionHandler,
       EndTurnActionHandler,
       JoinActionHandler,
       LoadActionHandler,
@@ -54,5 +57,14 @@ export class AWActionServiceImpl extends ActionServiceImpl {
       TransportActionHandler,
       WaitActionHandler,
     ]);
+  }
+
+  plan<I extends ActionInput, P extends ActionPlan>(input: I): P | undefined {
+    return this.isGameOver(input) ? undefined : super.plan<I, P>(input);
+  }
+
+  private isGameOver(input: ActionInput): boolean {
+    const { game } = input as Partial<GameObjectInput>;
+    return game?.winId !== undefined;
   }
 };

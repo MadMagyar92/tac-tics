@@ -22,7 +22,7 @@ const GAME_STYLE = `
  * `<tac-game>`: a game, drawn as the grid of the terrain and outposts of its map with its units on top, under a bar of the day and its players.
  *
  * It loads all it shows from the server in bulk whenever it is connected or its `game-id` or `server` attribute changes, and holds a `<tac-square>`
- * for each position of the grid. Clicking a square selects it and describes what is on it, below the grid, and the bar strikes out defeated players and names the winner of a game that is over.
+ * for each position of the grid. Clicking a square selects it and describes what is on it, below the grid, and the bar strikes out defeated players and names the winner of a game that is over, or a draw.
  */
 export class TacGameElement extends HTMLElement {
   static readonly observedAttributes = ["game-id", "server"];
@@ -123,17 +123,17 @@ export class TacGameElement extends HTMLElement {
     return element;
   }
 
-  private createHeader({ game, players }: GameState, colors: ReadonlyMap<string, string>): HTMLElement {
+  private createHeader({ game, players, win }: GameState, colors: ReadonlyMap<string, string>): HTMLElement {
     const header = document.createElement("header");
     const day = document.createElement("span");
     day.className = "day";
     day.textContent = `Day ${game.turn + 1}`;
     header.append(day, ...[...players].sort((a, b) => a.order - b.order).map((player) => this.createPlayer(player, colors, player.order === game.playerTurn)));
-    const winner = players.find(({ identifier }) => identifier.id === game.winnerId);
-    if (winner) {
+    if (win) {
+      const winner = players.find(({ identifier }) => identifier.id === win.playerId);
       const banner = document.createElement("span");
       banner.className = "winner";
-      banner.textContent = `${getTitleFromName(winner.definition.name)} wins`;
+      banner.textContent = winner ? `${getTitleFromName(winner.definition.name)} wins` : "Draw";
       header.append(banner);
     }
     return header;

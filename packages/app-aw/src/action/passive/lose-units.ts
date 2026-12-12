@@ -8,7 +8,9 @@ import {
   type OutpostObject,
   type PlayerObject,
   type UnitObject,
+  type WinObject,
 } from "@tac-tics/api-aw";
+import { fillNewWin, generateWinId } from "../../common/fillers";
 import { getWinnerIdFromPlayers } from "../../common/getters";
 
 export const LOSE_UNITS_ACTION = "lose-units";
@@ -19,7 +21,7 @@ export const LOSE_UNITS_ACTION = "lose-units";
  * defeated or not, and the outposts of each player it defeats are left to no player.
  *
  * It has no route of its own. A player who lost no unit to the attack is never defeated by it, even one who holds no units, such as a player who has yet to
- * deploy any, and once a single player is left undefeated, the game records them as its winner.
+ * deploy any, and once a single player is left undefeated, the game records them as its winner, in a win of the win definition units, whose reason is the name of this action.
  */
 export class LoseUnitsActionHandler implements ActionHandler<LoseUnitsActionInput, LoseUnitsActionPlan, LoseUnitsActionResult> {
   constructor(private objectService: ObjectService) {}
@@ -41,24 +43,34 @@ export class LoseUnitsActionHandler implements ActionHandler<LoseUnitsActionInpu
     const outposts = [...this.objectService.loadAllFromGame<OutpostObject>(AppScope.Outpost, game.identifier.id).values()].filter(
       ({ playerId }) => playerId !== undefined && defeatedIds.includes(playerId),
     );
-    return { name: this.getName(), game, players, outposts };
+    const winnerId = getWinnerIdFromPlayers(players);
+    return { name: this.getName(), game, players, outposts, win: winnerId ? this.createWin(game.identifier.id, winnerId, game.turn) : undefined };
   }
 
-  preview({ name, game, players, outposts }: LoseUnitsActionPlan): LoseUnitsActionResult {
+  private createWin(gameId: string, playerId: string, turn: number): WinObject {
+    const ids = [...this.objectService.loadAllFromGame<WinObject>(AppScope.Win, gameId).values()].map(({ identifier }) => identifier.id);
+    return fillNewWin(gameId, generateWinId(ids), { scope: AppScope.Win, name: "units" }, playerId, turn, this.getName());
+  }
+
+  preview({ name, game, players, outposts, win }: LoseUnitsActionPlan): LoseUnitsActionResult {
     return {
       name,
-      game: { ...game, winnerId: getWinnerIdFromPlayers(players) ?? game.winnerId },
+      game: { ...game, winId: win?.identifier.id ?? game.winId },
       players: players.filter(({ defeated }) => defeated),
       outposts: outposts.map((outpost) => ({ ...outpost, playerId: undefined })),
+      win,
     };
   }
 
-  commit({ game, players, outposts }: LoseUnitsActionResult): boolean {
+  commit({ game, players, outposts, win }: LoseUnitsActionResult): boolean {
     for (const outpost of outposts) {
       this.objectService.save<OutpostObject>(AppScope.Outpost, outpost);
     }
     for (const player of players) {
       this.objectService.save<PlayerObject>(AppScope.Player, player);
+    }
+    if (win) {
+      this.objectService.save<WinObject>(AppScope.Win, win);
     }
     this.objectService.save<GameObject>(AppScope.Game, game);
     return true;

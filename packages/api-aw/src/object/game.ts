@@ -8,7 +8,7 @@ export type GameObject = BaseObject<Id> & {
   turn: number;
   playerTurn: number;
   mapId: string;
-  winnerId: string | undefined;
+  winId: string | undefined;
 };
 
 export type GameObjectInput = ObjectInput & {

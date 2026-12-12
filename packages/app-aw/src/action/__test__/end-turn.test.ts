@@ -42,7 +42,7 @@ const game = (turn: number, playerTurn: number, id = "g1"): GameObject => ({
   turn,
   playerTurn,
   mapId: "m1",
-  winnerId: undefined,
+  winId: undefined,
 });
 
 const player = (id: string, order: number, gameId = "g1"): PlayerObject => ({

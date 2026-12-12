@@ -120,7 +120,7 @@ function createWorld(transports: TransportObject[] = [], { moves, attacks } = ob
   return { handler: new JoinActionHandler(objectService, definitionService), calls, saved };
 }
 
-const game = (playerTurn = 0): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winnerId: undefined });
+const game = (playerTurn = 0): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winId: undefined });
 
 type UnitOptions = Partial<Pick<UnitObject, "position" | "health" | "playerId" | "moveId" | "attackIds" | "transportId" | "captureId" | "supplyId" | "moved" | "acted">> & { gameId?: string; definition?: string };
 

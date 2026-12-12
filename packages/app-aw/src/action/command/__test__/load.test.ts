@@ -124,7 +124,7 @@ function createWorld(transports: TransportObject[] = ["apc", "lander", "barge"].
   return { handler: new LoadActionHandler(objectService, definitionService), saves, savedUnits, savedTransports };
 }
 
-const game = (playerTurn = 0): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winnerId: undefined });
+const game = (playerTurn = 0): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winId: undefined });
 
 type UnitOptions = { x?: number; playerId?: string; gameId?: string; definition?: string; transportId?: string; moved?: boolean; acted?: boolean };
 

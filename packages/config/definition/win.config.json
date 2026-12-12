@@ -1,0 +1,5 @@
+[
+  { "definition": { "scope": "win", "name": "headquarters" } },
+  { "definition": { "scope": "win", "name": "units" } },
+  { "definition": { "scope": "win", "name": "turns" } }
+]

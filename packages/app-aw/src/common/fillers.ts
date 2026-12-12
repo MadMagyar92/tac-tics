@@ -16,6 +16,7 @@ import {
   type TransportObject,
   type UnitDefinition,
   type UnitObject,
+  type WinObject,
 } from "@tac-tics/api-aw";
 
 /**
@@ -219,7 +220,7 @@ export function fillNewGame(id: string, key: DefinitionKey, mapId: string): Game
     turn: 0,
     playerTurn: 0,
     mapId,
-    winnerId: undefined,
+    winId: undefined,
   };
 };
 
@@ -314,6 +315,28 @@ export function fillNewStealth(gameId: string, unitId: string, id: string, key: 
   return {
     identifier: { id, gameId, unitId },
     definition: { ...key },
+  };
+};
+
+/**
+ * Fill a new win of a game, won by a player or drawn, on the turn the game ends, for the reason of the passive action that ends it.
+ * The key is copied, so the win does not share it with its definition, which names the win condition that is met.
+ *
+ * @param gameId game that is over
+ * @param id identifier of the new win
+ * @param key win definition of the win condition that is met
+ * @param playerId player who wins, or `undefined` for a draw
+ * @param turn turn the game ends on
+ * @param reason name of the passive action that ends the game
+ * @returns the new win
+ */
+export function fillNewWin(gameId: string, id: string, key: DefinitionKey, playerId: string | undefined, turn: number, reason: string): WinObject {
+  return {
+    identifier: { id, gameId },
+    definition: { ...key },
+    playerId,
+    turn,
+    reason,
   };
 };
 
@@ -459,4 +482,14 @@ export function generateCaptureId(ids: string[]): string {
  */
 export function generateStealthId(ids: string[]): string {
   return generateId(AppScope.Stealth, ids);
+};
+
+/**
+ * Generate the next win identifier.
+ *
+ * @param ids identifiers already taken
+ * @returns the next win identifier
+ */
+export function generateWinId(ids: string[]): string {
+  return generateId(AppScope.Win, ids);
 };

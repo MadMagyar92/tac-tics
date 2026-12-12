@@ -130,7 +130,7 @@ function createWorld(transports: TransportObject[] = [], captures: CaptureObject
   return { handler: new CaptureActionHandler(objectService, definitionService), calls, loaded, savedOutposts, savedUnits, savedCaptures, deletedCaptures };
 }
 
-const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winnerId: undefined });
+const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winId: undefined });
 
 type UnitOptions = { x?: number; health?: number; acted?: boolean; gameId?: string; definition?: string; captureId?: string };
 
