@@ -56,6 +56,10 @@ export {
   RepairAllActionHandler,
 } from "./action/passive/repair-all";
 export {
+  SPEND_FUEL_ACTION,
+  SpendFuelActionHandler,
+} from "./action/passive/spend-fuel";
+export {
   SUPPLY_ALL_ACTION,
   SupplyAllActionHandler,
 } from "./action/passive/supply-all";

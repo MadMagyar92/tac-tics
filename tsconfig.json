@@ -5,6 +5,7 @@
     { "path": "packages/api-aw" },
     { "path": "packages/app" },
     { "path": "packages/app-aw" },
-    { "path": "packages/server" }
+    { "path": "packages/server" },
+    { "path": "packages/client" }
   ]
 }

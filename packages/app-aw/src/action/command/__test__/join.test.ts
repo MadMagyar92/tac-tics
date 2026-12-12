@@ -28,6 +28,7 @@ const unitDefinition = (name: string, attacks: string[]): UnitDefinition => ({
   definition: key("unit", name),
   fundsCost: 7000,
   fuelMax: 60,
+  fuelDaily: 0,
   moveMax: 6,
   move: key("move", "tread"),
   ignoreDefense: false,

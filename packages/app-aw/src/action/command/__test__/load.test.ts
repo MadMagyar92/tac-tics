@@ -26,6 +26,7 @@ const unitDefinition = (name: string, transport: string | undefined = undefined)
   definition: key("unit", name),
   fundsCost: 1000,
   fuelMax: 99,
+  fuelDaily: 0,
   moveMax: 3,
   move: key("move", "foot"),
   ignoreDefense: false,

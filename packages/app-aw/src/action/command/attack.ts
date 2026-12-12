@@ -6,12 +6,9 @@ import {
   type AttackActionResult,
   type AttackDefinition,
   type AttackObject,
-  type CaptureObject,
-  type MoveObject,
   type OutpostDefinition,
   type OutpostObject,
   type PlayerObject,
-  type SupplyObject,
   type TerrainDefinition,
   type TerrainObject,
   type TransportObject,
@@ -19,6 +16,7 @@ import {
   type UnitObject,
 } from "@tac-tics/api-aw";
 import { sameKey, samePosition } from "@tac-tics/app";
+import { deleteUnit } from "../../common/deleters";
 import { isTransported, isPlayerTurn } from "../../common/validators";
 
 export const ATTACK_ACTION = "attack";
@@ -169,7 +167,7 @@ export class AttackActionHandler implements ActionHandler<AttackActionInput, Att
 
   commit({ unit, target, attack, counterAttack }: AttackActionResult): boolean {
     if (unit.health <= 0) {
-      this.deleteUnit(unit);
+      deleteUnit(this.objectService, unit);
     } else {
       this.objectService.save<AttackObject>(AppScope.Attack, attack);
       this.objectService.save<UnitObject>(AppScope.Unit, unit);
@@ -178,34 +176,10 @@ export class AttackActionHandler implements ActionHandler<AttackActionInput, Att
       this.objectService.save<AttackObject>(AppScope.Attack, counterAttack);
     }
     if (target.health <= 0) {
-      this.deleteUnit(target);
+      deleteUnit(this.objectService, target);
     } else {
       this.objectService.save<UnitObject>(AppScope.Unit, target);
     }
     return true;
-  }
-
-  private deleteUnit(unit: UnitObject): void {
-    this.objectService.delete<UnitObject>(AppScope.Unit, unit.identifier);
-    this.objectService.delete<MoveObject>(AppScope.Move, { id: unit.moveId, gameId: unit.identifier.gameId, unitId: unit.identifier.id });
-    for (const id of unit.attackIds) {
-      this.objectService.delete<AttackObject>(AppScope.Attack, { id, gameId: unit.identifier.gameId, unitId: unit.identifier.id });
-    }
-    if (unit.captureId) {
-      this.objectService.delete<CaptureObject>(AppScope.Capture, { id: unit.captureId, gameId: unit.identifier.gameId, unitId: unit.identifier.id });
-    }
-    if (unit.supplyId) {
-      this.objectService.delete<SupplyObject>(AppScope.Supply, { id: unit.supplyId, gameId: unit.identifier.gameId, unitId: unit.identifier.id });
-    }
-    if (!unit.transportId) {
-      return;
-    }
-    const transport = this.objectService.delete<TransportObject>(AppScope.Transport, { id: unit.transportId, gameId: unit.identifier.gameId, unitId: unit.identifier.id });
-    for (const id of transport?.unitIds ?? []) {
-      const loaded = this.objectService.load<UnitObject>(AppScope.Unit, { id, gameId: unit.identifier.gameId });
-      if (loaded) {
-        this.deleteUnit(loaded);
-      }
-    }
   }
 };

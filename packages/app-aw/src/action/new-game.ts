@@ -41,7 +41,7 @@ export const NEW_GAME_ACTION = "new-game";
 /**
  * Creates a game of a game definition on an existing map, with the players, outposts and units its map definition places, and a deploy for each outpost
  * whose definition deploys units. The players are the ones that hold the outposts and units of the map definition, taking their turns in the order they
- * first hold one, and the game starts on the first turn of the first of them.
+ * first hold one, and the game starts on the first turn of the first of them, whose daily fuel, funds, repair and supply follow it, as they follow the end of a turn.
  *
  * A game is refused when the definition of its map is not defined, when the map definition names no players or more than the game definition
  * allows, or when a player, outpost, unit or attack it names is not defined. Everything in the game is saved before the game itself,

@@ -54,6 +54,7 @@ describe("AWDefinitionServiceImpl", () => {
                 definition: { scope: "unit", name: "tank" },
                 fundsCost: 7000,
                 fuelMax: 60,
+                fuelDaily: 0,
                 moveMax: 6,
                 move: { scope: "move", name: "tread" },
                 ignoreDefense: false,

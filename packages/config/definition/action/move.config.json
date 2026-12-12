@@ -1,6 +1,7 @@
 [
   {
     "definition": { "scope": "move", "name": "air" },
+    "destroyedWithoutFuel": true,
     "cost": [
       { "terrain": { "scope": "outpost", "name": "airport" }, "cost": 1 },
       { "terrain": { "scope": "outpost", "name": "city" }, "cost": 1 },
@@ -20,6 +21,7 @@
   },
   {
     "definition": { "scope": "move", "name": "foot" },
+    "destroyedWithoutFuel": false,
     "cost": [
       { "terrain": { "scope": "outpost", "name": "airport" }, "cost": 1 },
       { "terrain": { "scope": "outpost", "name": "city" }, "cost": 1 },
@@ -37,6 +39,7 @@
   },
   {
     "definition": { "scope": "move", "name": "mech" },
+    "destroyedWithoutFuel": false,
     "cost": [
       { "terrain": { "scope": "outpost", "name": "airport" }, "cost": 1 },
       { "terrain": { "scope": "outpost", "name": "city" }, "cost": 1 },
@@ -54,6 +57,7 @@
   },
   {
     "definition": { "scope": "move", "name": "sea" },
+    "destroyedWithoutFuel": true,
     "cost": [
       { "terrain": { "scope": "outpost", "name": "port" }, "cost": 1 },
       { "terrain": { "scope": "terrain", "name": "reef" }, "cost": 2 },
@@ -62,6 +66,7 @@
   },
   {
     "definition": { "scope": "move", "name": "tire" },
+    "destroyedWithoutFuel": false,
     "cost": [
       { "terrain": { "scope": "outpost", "name": "airport" }, "cost": 1 },
       { "terrain": { "scope": "outpost", "name": "city" }, "cost": 1 },
@@ -77,6 +82,7 @@
   },
   {
     "definition": { "scope": "move", "name": "transport" },
+    "destroyedWithoutFuel": true,
     "cost": [
       { "terrain": { "scope": "outpost", "name": "port" }, "cost": 1 },
       { "terrain": { "scope": "terrain", "name": "reef" }, "cost": 2 },
@@ -86,6 +92,7 @@
   },
   {
     "definition": { "scope": "move", "name": "tread" },
+    "destroyedWithoutFuel": false,
     "cost": [
       { "terrain": { "scope": "outpost", "name": "airport" }, "cost": 1 },
       { "terrain": { "scope": "outpost", "name": "city" }, "cost": 1 },

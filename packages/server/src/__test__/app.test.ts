@@ -592,6 +592,7 @@ describe("createApp with a unit on a city", () => {
   it("hands the turn to the next player, then to the first of the next turn, and starts the turn of each right after", async () => {
     const app = start();
     const endTurn = "end-turn";
+    const spendFuel = "spend-fuel";
     const addFunds = "add-funds";
     const repairAll = "repair-all";
     const supplyAll = "supply-all";
@@ -600,12 +601,14 @@ describe("createApp with a unit on a city", () => {
     expect((await request(app).get("/game/game-1")).body).toMatchObject({ turn: 0, playerTurn: 0 });
     expect((await request(app).post("/game/game-1/a/end-turn")).body).toMatchObject([
       { name: endTurn, game: { turn: 0, playerTurn: 1 } },
+      { name: spendFuel, moves: [], destroyed: [] },
       { name: addFunds, player: { identifier: { id: "player-2" }, funds: 5000 } },
       { name: repairAll, player: { identifier: { id: "player-2" } } },
       { name: supplyAll, moves: [], attacks: [] },
     ]);
     expect((await request(app).post("/game/game-1/a/end-turn")).body).toMatchObject([
       { name: endTurn, game: { turn: 1, playerTurn: 0 } },
+      { name: spendFuel, moves: [], destroyed: [] },
       { name: addFunds, player: { identifier: { id: "player-1" }, funds: 5000 } },
       { name: repairAll, player: { identifier: { id: "player-1" } } },
       { name: supplyAll, moves: [], attacks: [] },
@@ -621,6 +624,7 @@ describe("createApp with a unit on a city", () => {
     expect((await request(app).post("/game/game-1/a/resign")).body).toMatchObject([
       { name: "resign", game: { turn: 0, playerTurn: 0 }, player: { identifier: { id: "player-1" } }, units: [{ identifier: { id: "unit-1" } }, { identifier: { id: "infantry-1" } }] },
       { name: "end-turn", game: { turn: 0, playerTurn: 1 } },
+      { name: "spend-fuel", moves: [], destroyed: [] },
       { name: "add-funds", player: { identifier: { id: "player-2" }, funds: 5000 } },
       { name: "repair-all", player: { identifier: { id: "player-2" } } },
       { name: "supply-all", moves: [], attacks: [] },
@@ -651,7 +655,7 @@ describe("createApp with a unit on a city", () => {
   it("adds 1000 to the funds of the player who has the turn next for each outpost they hold, before the repair of their units", async () => {
     const app = start();
 
-    const [, funded] = (await request(app).post("/game/game-1/a/end-turn")).body;
+    const [, , funded] = (await request(app).post("/game/game-1/a/end-turn")).body;
 
     expect(funded).toEqual({ name: "add-funds", player: { identifier: { id: "player-2", gameId: "game-1" }, definition: { scope: "player", name: "blue-moon" }, order: 1, funds: 5000 } }); // player-2 holds 5 outposts
     expect((await request(app).get("/game/game-1/player/player-2")).body.funds).toBe(5000);
@@ -690,7 +694,7 @@ describe("createApp with a unit on a city", () => {
     });
     const app = createApp({ appConfigPath: appConfig });
 
-    const [ended, , started] = (await request(app).post("/game/game-1/a/end-turn")).body;
+    const [ended, , , started] = (await request(app).post("/game/game-1/a/end-turn")).body;
 
     expect(ended.units).toContainEqual(expect.objectContaining({ identifier: { id: "infantry-2", gameId: "game-1" }, health: 50 }));
     expect(started.player).toMatchObject({ identifier: { id: "player-2" }, funds: 5800 }); // 1000, and 5000 for its 5 outposts, less 200: an infantry costs 1000
@@ -714,6 +718,23 @@ describe("createApp with a unit on a city", () => {
 
     expect(await suppliesOf(app, "infantry-2")).toEqual([70, 99, 99]);
     expect(await suppliesOf(app, "infantry-3")).toEqual([70, 99, 99]);
+  });
+
+  it("spends the daily fuel of the air and sea units of the next player first, and destroys one that runs out, with its move", async () => {
+    const { directory, appConfig } = copyConfig();
+    const flyer = (id: string, name: string) => ({ ...infantry, identifier: { id, gameId: "game-1" }, definition: { scope: "unit", name }, playerId: "player-2", attackIds: [] });
+    addObjects(directory, "unit", [{ ...flyer("fighter-1", "fighter"), position: { x: 0, y: 0 } }, { ...flyer("copter-1", "b-copter"), position: { x: 1, y: 0 } }]);
+    addObjects(directory, "move", [
+      { identifier: { id: "move-1", gameId: "game-1", unitId: "fighter-1" }, definition: { scope: "move", name: "air" }, fuel: 4 },
+      { identifier: { id: "move-1", gameId: "game-1", unitId: "copter-1" }, definition: { scope: "move", name: "air" }, fuel: 20 },
+    ]);
+    const app = createApp({ appConfigPath: appConfig });
+
+    const [, spent] = (await request(app).post("/game/game-1/a/end-turn")).body;
+
+    expect(spent).toMatchObject({ name: "spend-fuel", moves: [{ identifier: { unitId: "fighter-1" }, fuel: 0 }, { identifier: { unitId: "copter-1" }, fuel: 18 }], destroyed: [{ identifier: { id: "fighter-1" } }] });
+    expect((await request(app).get("/game/game-1/unit/fighter-1")).status).toBe(404);
+    expect((await request(app).get("/game/game-1/unit/copter-1/move/move-1")).body.fuel).toBe(18);
   });
 
   it("previews only the end of the turn, which neither repairs nor supplies anything", async () => {
@@ -752,7 +773,7 @@ describe("createApp with a unit on a city", () => {
     addWoundedOf(directory, "infantry-4", { x: 6, y: 6 }); // only diagonal to the APC
     const app = createApp({ appConfigPath: appConfig });
 
-    const [, , , supplied] = (await request(app).post("/game/game-1/a/end-turn")).body;
+    const [, , , , supplied] = (await request(app).post("/game/game-1/a/end-turn")).body;
 
     expect(supplied.name).toBe("supply-all");
     expect(supplied.moves.map(({ identifier }: any) => identifier.unitId)).toEqual(["infantry-3"]);
@@ -1625,7 +1646,7 @@ describe("createApp creating maps and games", () => {
       await request(app).post("/a/new-map/the-circle");
       const game = await request(app).post("/map/map-2/a/new-game/2-player");
 
-      const squares = await squaresOf(app, game.body.game.identifier.id);
+      const squares = await squaresOf(app, game.body[0].game.identifier.id);
 
       expect(squares).toHaveLength(size.x * size.y);
       expect(new Set(squares.map(({ position: { x, y } }: any) => `${x},${y}`)).size).toBe(size.x * size.y);
@@ -1637,7 +1658,7 @@ describe("createApp creating maps and games", () => {
       await request(app).post("/a/new-map/the-circle");
       const game = await request(app).post("/map/map-2/a/new-game/2-player");
 
-      const squares = (await squaresOf(app, game.body.game.identifier.id)).filter((square: any) => square.definition.scope === "terrain");
+      const squares = (await squaresOf(app, game.body[0].game.identifier.id)).filter((square: any) => square.definition.scope === "terrain");
 
       for (const square of squares) {
         const listed = terrain.find(({ positions }: any) => positions.some(({ x, y }: any) => x === square.position.x && y === square.position.y));
@@ -1658,14 +1679,16 @@ describe("createApp creating maps and games", () => {
 
   // GET and POST /map/map-1/a/new-game/2-player
   describe("games", () => {
-    it("creates a game of the game definition on the map, at the first turn of its first player, with the next id", async () => {
+    it("creates a game of the game definition on the map, at the first turn of its first player, with the next id, and starts that turn: the funds, the repair and the supply of the player follow it", async () => {
       const { app } = start();
 
       const res = await request(app).post("/map/map-1/a/new-game/2-player");
 
       expect(res.status).toBe(200);
-      expect(res.body.game).toEqual({ identifier: { id: "game-2" }, definition: { scope: "game", name: "2-player" }, turn: 0, playerTurn: 0, mapId: "map-1" });
-      expect((await request(app).get("/game/game-2")).body).toEqual(res.body.game);
+      expect(res.body.map(({ name }: any) => name)).toEqual(["new-game", "spend-fuel", "add-funds", "repair-all", "supply-all"]);
+      expect(res.body[0].game).toEqual({ identifier: { id: "game-2" }, definition: { scope: "game", name: "2-player" }, turn: 0, playerTurn: 0, mapId: "map-1" });
+      expect(res.body[2].player).toMatchObject({ identifier: { id: "player-1", gameId: "game-2" }, funds: 5000 }); // its 5 outposts
+      expect((await request(app).get("/game/game-2")).body).toEqual(res.body[0].game);
     });
 
     it("previews a new game without creating it", async () => {
@@ -1676,13 +1699,13 @@ describe("createApp creating maps and games", () => {
       expect((await request(app).get("/game")).body).toEqual(objectsOf("game"));
     });
 
-    it("gives the game the players of its map, in the order they first hold an outpost, with no funds", async () => {
+    it("gives the game the players of its map, in the order they first hold an outpost, with no funds but those of the start of the first player's turn", async () => {
       const { app } = start();
       await request(app).post("/map/map-1/a/new-game/2-player");
 
       const res = await request(app).get("/game/game-2/player");
 
-      expect(res.body).toEqual(objectsOf("player").map((player) => ({ ...player, identifier: { ...player.identifier, gameId: "game-2" } })));
+      expect(res.body).toEqual(objectsOf("player").map((player) => ({ ...player, identifier: { ...player.identifier, gameId: "game-2" }, funds: player.order === 0 ? 5000 : 0 })));
     });
 
     it("gives the game the outposts of its map, held by its players, on the static terrain of the map", async () => {

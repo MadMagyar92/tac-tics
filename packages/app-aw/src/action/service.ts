@@ -14,6 +14,7 @@ import { NewGameActionHandler } from "./new-game";
 import { NewMapActionHandler } from "./new-map";
 import { AddFundsActionHandler } from "./passive/add-funds";
 import { RepairAllActionHandler } from "./passive/repair-all";
+import { SpendFuelActionHandler } from "./passive/spend-fuel";
 import { SupplyAllActionHandler } from "./passive/supply-all";
 import { ResignActionHandler } from "./resign";
 
@@ -39,6 +40,7 @@ export class AWActionServiceImpl extends ActionServiceImpl {
       NewMapActionHandler,
       RepairAllActionHandler,
       ResignActionHandler,
+      SpendFuelActionHandler,
       SupplyActionHandler,
       SupplyAllActionHandler,
       TransportActionHandler,

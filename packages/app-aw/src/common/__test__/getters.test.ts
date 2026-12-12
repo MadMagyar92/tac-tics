@@ -28,6 +28,7 @@ const terrain = (name: string, x: number, y: number): TerrainObject => ({
 
 const moveOf = (costs: [string, number][], scope = "terrain"): MoveDefinition => ({
   definition: key("move", "walk"),
+  destroyedWithoutFuel: false,
   cost: costs.map(([name, cost]) => ({ terrain: key(scope, name), cost })),
 });
 

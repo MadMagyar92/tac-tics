@@ -36,6 +36,7 @@ const kind = (name: string, fuelMax: number, attacks: string[], transport?: stri
   definition: key("unit", name),
   fundsCost: 1000,
   fuelMax,
+  fuelDaily: 0,
   moveMax: 3,
   move: key("move", name === "apc" ? "tread" : "foot"),
   ignoreDefense: false,

@@ -28,6 +28,7 @@ const unitDefinition = (name: string, move: string, fundsCost: number, fuelMax: 
   definition: { scope: "unit", name },
   fundsCost,
   fuelMax,
+  fuelDaily: 0,
   moveMax: 3,
   move: { scope: "move", name: move },
   ignoreDefense: false,

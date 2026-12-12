@@ -177,12 +177,13 @@ describe("ACTION_ROUTES", () => {
 });
 
 describe("PASSIVE_ROUTES", () => {
-  it("follow a resignation with the end of the turn, and the end of a turn with the funds, then the repair of all units, then the supply of all units, and nothing else", () => {
+  it("follow a resignation with the end of the turn, and the start of a turn, at the end of a turn or in a new game, with the daily fuel, then the funds, then the repair of all units, then the supply of all units, and nothing else", () => {
     expect(PASSIVE_ROUTES.map(({ name, follows }) => [name, follows])).toEqual([
       ["end-turn", ["resign"]],
-      ["add-funds", ["end-turn"]],
-      ["repair-all", ["end-turn"]],
-      ["supply-all", ["end-turn"]],
+      ["spend-fuel", ["end-turn", "new-game"]],
+      ["add-funds", ["end-turn", "new-game"]],
+      ["repair-all", ["end-turn", "new-game"]],
+      ["supply-all", ["end-turn", "new-game"]],
     ]);
   });
 
@@ -190,6 +191,7 @@ describe("PASSIVE_ROUTES", () => {
     const result = { name: "end-turn", game: { ...game(), playerTurn: 1 }, units: [] };
     expect(PASSIVE_ROUTES.map(({ name, getInput }) => getInput(objects(), name, result))).toEqual([
       { name: "end-turn", game: game() },
+      { name: "spend-fuel", game: game() },
       { name: "add-funds", game: game() },
       { name: "repair-all", game: game() },
       { name: "supply-all", game: game() },
@@ -198,6 +200,6 @@ describe("PASSIVE_ROUTES", () => {
 
   it("build nothing on a game that is not saved", () => {
     const result = { name: "end-turn", game: { ...game(), identifier: { id: "nope" } }, units: [] };
-    expect(PASSIVE_ROUTES.map(({ name, getInput }) => getInput(objects(), name, result))).toEqual([undefined, undefined, undefined, undefined]);
+    expect(PASSIVE_ROUTES.map(({ name, getInput }) => getInput(objects(), name, result))).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 });

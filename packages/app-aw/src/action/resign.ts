@@ -21,8 +21,8 @@ export const RESIGN_ACTION = "resign";
  * and the transport of each, and their outposts are left to no player. A game in which no player has the order of the turn has no one to resign, and the
  * last player of a game cannot resign, since no one would be left to take the turn.
  *
- * Resigning does not pass the turn: the end of the turn does, and is carried out right after it, followed as always by the funds, the repair of all units
- * and the supply of all units of the next player.
+ * Resigning does not pass the turn: the end of the turn does, and is carried out right after it, followed as always by the daily fuel, the funds, the
+ * repair of all units and the supply of all units of the next player.
  */
 export class ResignActionHandler implements ActionHandler<ResignActionInput, ResignActionPlan, ResignActionResult> {
   constructor(private objectService: ObjectService) {}

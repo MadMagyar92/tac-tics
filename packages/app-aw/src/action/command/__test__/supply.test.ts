@@ -30,6 +30,7 @@ const unitDefinition = (name: string, fuelMax: number): UnitDefinition => ({
   definition: key("unit", name),
   fundsCost: 1000,
   fuelMax,
+  fuelDaily: 0,
   moveMax: 3,
   move: key("move", "foot"),
   ignoreDefense: false,

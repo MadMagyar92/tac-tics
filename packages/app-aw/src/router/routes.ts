@@ -65,6 +65,7 @@ import { NEW_GAME_ACTION } from "../action/new-game";
 import { NEW_MAP_ACTION } from "../action/new-map";
 import { ADD_FUNDS_ACTION } from "../action/passive/add-funds";
 import { REPAIR_ALL_ACTION } from "../action/passive/repair-all";
+import { SPEND_FUEL_ACTION } from "../action/passive/spend-fuel";
 import { SUPPLY_ALL_ACTION } from "../action/passive/supply-all";
 import { RESIGN_ACTION } from "../action/resign";
 import { getUnitAtPosition } from "../common/getters";
@@ -230,15 +231,20 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
   }),
 ];
 
+/** The actions that start the turn of a player: the end of the turn before it, and a new game, which starts the first turn of its first player. */
+const START_TURN = [END_TURN_ACTION, NEW_GAME_ACTION];
+
 /**
  * The routes of every passive action, each carried out on a POST to the route of an action it follows, right after that action, on the game as it is saved once the actions before it are carried out.
- * The end of a turn is followed by the funds of the next player, then by the repair of all their units, then by the supply of all their units, and a resignation by the end of the turn of the player who resigns, which the same three follow in turn.
+ * The start of a turn, at the end of the turn before it or in a new game, is followed by the daily fuel of the units of the player whose turn it is, then by their funds, then by the repair of all their units,
+ * then by the supply of all their units, and a resignation by the end of the turn of the player who resigns, which the same four follow in turn.
  */
 export const PASSIVE_ROUTES: PassiveRoute<ActionResult & GameObjectInput>[] = [
   { name: END_TURN_ACTION, follows: [RESIGN_ACTION], getInput: getGameInput },
-  { name: ADD_FUNDS_ACTION, follows: [END_TURN_ACTION], getInput: getGameInput },
-  { name: REPAIR_ALL_ACTION, follows: [END_TURN_ACTION], getInput: getGameInput },
-  { name: SUPPLY_ALL_ACTION, follows: [END_TURN_ACTION], getInput: getGameInput },
+  { name: SPEND_FUEL_ACTION, follows: START_TURN, getInput: getGameInput },
+  { name: ADD_FUNDS_ACTION, follows: START_TURN, getInput: getGameInput },
+  { name: REPAIR_ALL_ACTION, follows: START_TURN, getInput: getGameInput },
+  { name: SUPPLY_ALL_ACTION, follows: START_TURN, getInput: getGameInput },
 ];
 
 function defineAction<I extends ObjectInput, J extends ActionInput & I, R extends ActionResult>(

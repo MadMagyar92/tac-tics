@@ -96,6 +96,7 @@ const kind = (name: string, transport?: string, supply?: string): UnitDefinition
   definition: key("unit", name),
   fundsCost: 1000,
   fuelMax: 70,
+  fuelDaily: 0,
   moveMax: 3,
   move: key("move", "tread"),
   ignoreDefense: false,

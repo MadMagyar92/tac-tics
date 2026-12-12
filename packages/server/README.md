@@ -110,7 +110,7 @@ Actions are under `a` of the object they act on; server actions are under `/a`. 
 
 - `GET` previews the action and returns its result, `{ name, … }`. Nothing changes.
 - `GET` with trailing arguments left off (where marked *listable*) returns `[{ name, … }, …]`, one result for each option that can be carried out.
-- `POST` carries the action out and returns its result, `{ name, … }`. Ending a turn also starts the next one, so its `POST` returns the results of each action it carries out, in order: `[end-turn, add-funds, repair-all, supply-all]`. Resigning is followed by the end of the turn, and returns `[resign, end-turn, add-funds, repair-all, supply-all]`.
+- `POST` carries the action out and returns its result, `{ name, … }`. Ending a turn also starts the next one, so its `POST` returns the results of each action it carries out, in order: `[end-turn, spend-fuel, add-funds, repair-all, supply-all]`. A new game starts the first turn of its first player the same way, and returns `[new-game, spend-fuel, add-funds, repair-all, supply-all]`. Resigning is followed by the end of the turn, and returns `[resign, end-turn, spend-fuel, add-funds, repair-all, supply-all]`.
 - An action of a unit is carried out after the move along its path, so its `GET` and `POST` return both results, `{ move, action }`, with `move` left out when the unit acts where it stands. Listing returns `[{ action }, …]`.
 
 `name` is the name of the action, e.g. `"attack"`, and the rest of the result, or of `action` for an action of a unit, is what the table below lists.
@@ -118,8 +118,8 @@ Actions are under `a` of the object they act on; server actions are under `/a`. 
 | URI | Result | Listable |
 |---|---|---|
 | `/a/new-map/{map}` | `{ map, terrain }`; an existing map comes back with `terrain: []` | — |
-| `/map/{mapId}/a/new-game/{game}` | `{ game, players, outposts, deploys, units, moves, attacks, transports, supplies }`; each outpost whose definition deploys units gets a deploy | — |
-| `/game/{gameId}/a/end-turn` | `{ game, units }`: the next turn, and the units of the next player, ready again. A `POST` then carries out add-funds, `{ player }`, repair-all, `{ player, units, moves, attacks }`, and supply-all, `{ moves, attacks }`: what [the start of their turn](#the-start-of-a-turn) changes. A `GET` previews only the end of the turn | — |
+| `/map/{mapId}/a/new-game/{game}` | `{ game, players, outposts, deploys, units, moves, attacks, transports, supplies }`; each outpost whose definition deploys units gets a deploy. A `POST` then carries out spend-fuel, add-funds, repair-all and supply-all for the first player: [the start of their first turn](#the-start-of-a-turn). A `GET` previews only the new game | — |
+| `/game/{gameId}/a/end-turn` | `{ game, units }`: the next turn, and the units of the next player, ready again. A `POST` then carries out spend-fuel, `{ moves, destroyed }`, add-funds, `{ player }`, repair-all, `{ player, units, moves, attacks }`, and supply-all, `{ moves, attacks }`: what [the start of their turn](#the-start-of-a-turn) changes. A `GET` previews only the end of the turn | — |
 | `/game/{gameId}/a/resign` | `{ game, player, units, outposts }`: the player who has the turn leaves the game, with their `units`, and the move, attacks, capture, supply and transport of each; their `outposts` are left to no player. A `POST` then carries out end-turn on `game`, and the start of the next player's turn after it, as end-turn's `POST` does. A `GET` previews only the resignation. The last player of a game cannot resign | — |
 | `/game/{gameId}/outpost/{outpostId}/a/deploy/{unit}` | `{ player, unit, move, attacks, transport, supply }`; only a unit the outpost's deploy allows: a factory deploys ground units, an airport air units, a port naval units, and a city or HQ nothing. The unit is deployed as moved and acted, so it can neither move nor act until its player's next turn | — |
 | `/game/{gameId}/unit/{unitId}/a/attack/{targetId}[/{pathId}/…]` | `{ unit, target, attack, counterAttack }`; the target loses the attack's damage × attacker health / 100 × (1 − defense stars × target health / 1000), rounded down, with no defense stars for a unit whose definition sets `ignoreDefense`, as the air units' do. A target that survives an attack of range 1 counterattacks with its first weapon that can damage the unit, reaches it and has a round left: `counterAttack` is that weapon, with the round spent, and the unit loses its damage, worked out the same way from the health the target has left. A destroyed unit, the target or the attacker, takes its capture with it | target |
@@ -136,12 +136,13 @@ Actions are under `a` of the object they act on; server actions are under `/a`. 
 
 ### The start of a turn
 
-Ending a turn starts the turn of the next player. Only that player and their units change, in this order:
+Ending a turn starts the turn of the next player, and a new game the first turn of its first player. Only that player and their units change, in this order:
 
-1. **Ready:** each of their units can move and act again. End-turn does this as it hands the turn over.
-2. **Funds:** add-funds, right after, with no route of its own: the player gets 1000 for each outpost they hold, before any repair is paid for.
-3. **Repair:** repair-all, right after add-funds, also with no route of its own: each of their units on an outpost they hold whose repair allows the unit, such as a fighter on an airport or a tank on a city, is refilled with fuel and ammo for free. It is also repaired by 20 health, never past full, for a tenth of its cost per 10 health or part of it, or by 10 when the funds only cover that, as far as the funds go, in the order the units are held. Cities and HQs repair and refill the ground units a factory deploys, though they deploy nothing.
-4. **Supply:** supply-all, right after repair-all, also with no route of its own: each of their units with a supply, such as an APC, supplies the units beside it as the supply action would. It is not the unit's action, so the unit can still move and act.
+1. **Ready:** each of their units can move and act again. End-turn does this as it hands the turn over, and the units of a new game start ready.
+2. **Fuel:** spend-fuel, right after, with no route of its own: each of their units on the map spends the daily fuel of its definition, its `fuelDaily`, such as 2 for a copter, 5 for a fighter or a bomber and 1 for a ship, never below none. A unit whose move definition sets `destroyedWithoutFuel`, as the air and sea moves do, is destroyed once it has none, with everything it holds: it crashes or sinks before its outpost or an APC can refill it. A unit a transporter holds spends nothing.
+3. **Funds:** add-funds, right after spend-fuel, also with no route of its own: the player gets 1000 for each outpost they hold, never past the funds max of their definition, before any repair is paid for.
+4. **Repair:** repair-all, right after add-funds, also with no route of its own: each of their units on an outpost they hold whose repair allows the unit, such as a fighter on an airport or a tank on a city, is refilled with fuel and ammo for free. It is also repaired by 20 health, never past full, for a tenth of its cost per 10 health or part of it, or by 10 when the funds only cover that, as far as the funds go, in the order the units are held. Cities and HQs repair and refill the ground units a factory deploys, though they deploy nothing.
+5. **Supply:** supply-all, right after repair-all, also with no route of its own: each of their units with a supply, such as an APC, supplies the units beside it as the supply action would. It is not the unit's action, so the unit can still move and act.
 
 ## Errors
 

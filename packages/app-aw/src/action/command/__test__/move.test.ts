@@ -29,6 +29,7 @@ const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
 const moveDefinition = (name: string, costs: Record<string, number>, outposts: Record<string, number> = {}): MoveDefinition => ({
   definition: key("move", name),
+  destroyedWithoutFuel: false,
   cost: [
     ...Object.entries(costs).map(([terrain, cost]) => ({ terrain: key("terrain", terrain), cost })),
     ...Object.entries(outposts).map(([outpost, cost]) => ({ terrain: key("outpost", outpost), cost })),
@@ -39,6 +40,7 @@ const infantry: UnitDefinition = {
   definition: key("unit", "infantry"),
   fundsCost: 1000,
   fuelMax: 99,
+  fuelDaily: 0,
   moveMax: 3,
   move: key("move", "foot"),
   ignoreDefense: false,

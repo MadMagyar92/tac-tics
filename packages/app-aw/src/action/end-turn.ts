@@ -15,8 +15,8 @@ export const END_TURN_ACTION = "end-turn";
  * Hands the turn of a game to the player with the next order, or to the first player on the next turn after the last, and makes the units of that
  * player ready to move and act again.
  *
- * Ending a turn neither funds, repairs nor supplies anything: the funds, the repair of all units and the supply of all units of the next player do,
- * and are carried out right after the end of the turn is.
+ * Ending a turn neither spends fuel, funds, repairs nor supplies anything: the daily fuel, the funds, the repair of all units and the supply of all units
+ * of the next player do, and are carried out right after the end of the turn is.
  */
 export class EndTurnActionHandler implements ActionHandler<EndTurnActionInput, EndTurnActionPlan, EndTurnActionResult> {
   constructor(private objectService: ObjectService) {}

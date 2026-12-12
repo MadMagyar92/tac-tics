@@ -38,13 +38,13 @@ Names in this repo differ from the game's in a few places: an **outpost** is a p
 
 ## Ending a turn
 
-What end-turn, and the start of the next player's turn that follows it (add-funds, repair-all and supply-all), still has to do.
+What end-turn, and the start of the next player's turn that follows it (spend-fuel, add-funds, repair-all and supply-all), still has to do.
 
 - [x] Cities and HQs repair and refill ground units. Each outpost definition names the deploy definition of the units it repairs, its `repair`: cities, HQs and factories repair the units a factory deploys, airports and ports those they deploy.
-- [ ] The first player gets the start of their first turn (income, repair, supply). Today every player starts with 0 funds and nothing runs until the first end-turn.
-- [ ] Funds stop at the player definition's `fundsMax`, which is defined but never checked.
-- [ ] Daily fuel: copters burn 2 a day, fighters and bombers 5, and ships 1, or 5 for a dived sub once subs can dive.
-- [ ] Air units crash and ships sink when their fuel runs out.
+- [x] The first player gets the start of their first turn (fuel, income, repair, supply): spend-fuel, add-funds, repair-all and supply-all follow a new game, as they follow the end of a turn.
+- [x] Funds stop at the player definition's `fundsMax`: add-funds never adds past it.
+- [x] Daily fuel: copters burn 2 a day, fighters and bombers 5, and ships 1, each unit definition's `fuelDaily`, which spend-fuel spends first at the start of each turn. A dived sub's 5 waits for subs to dive.
+- [x] Air units crash and ships sink when their fuel runs out: spend-fuel destroys a unit whose move definition sets `destroyedWithoutFuel` once it has none, before repair-all or an APC can refill it, as on the cartridge.
 - [ ] The game ends at the game definition's `turnsMax`, which is defined but never checked.
 
 ## Missing rules

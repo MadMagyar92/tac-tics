@@ -7,4 +7,5 @@ export type MoveCostDefinition = {
 
 export type MoveDefinition = Definition & {
   cost: MoveCostDefinition[];
+  destroyedWithoutFuel: boolean;
 };

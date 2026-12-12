@@ -69,6 +69,11 @@ export {
   type RepairAllActionResult,
 } from "./action/passive/repair-all";
 export {
+  type SpendFuelActionInput,
+  type SpendFuelActionPlan,
+  type SpendFuelActionResult,
+} from "./action/passive/spend-fuel";
+export {
   type SupplyAllActionInput,
   type SupplyAllActionPlan,
   type SupplyAllActionResult,

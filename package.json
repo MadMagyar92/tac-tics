@@ -10,6 +10,7 @@
   "main": "index.js",
   "scripts": {
     "build": "tsc -b",
+    "start": "npm run start -w @tac-tics/client",
     "dev": "tsc -b --watch",
     "test": "npm run test --workspaces --if-present",
     "clean": "npm run clean --workspaces --if-present && node scripts/clean.mjs dist node_modules tsconfig.tsbuildinfo"
