@@ -108,4 +108,15 @@ describe("ResignActionHandler", () => {
     objectService.delete<PlayerObject>(AppScope.Player, { id: "player-2", gameId: "game-1" });
     expect(handler.plan(resign(objectService))).toBeUndefined();
   });
+
+  it("refuses a defeated player who has the turn, and the last player of a game the others are defeated in", () => {
+    const { handler, objectService } = createWorld();
+    const player = (id: string) => objectService.load<PlayerObject>(AppScope.Player, { id, gameId: "game-1" })!;
+
+    objectService.save<PlayerObject>(AppScope.Player, { ...player("player-1"), defeated: true });
+    expect(handler.plan(resign(objectService))).toBeUndefined();
+    objectService.save<PlayerObject>(AppScope.Player, { ...player("player-1"), defeated: false });
+    objectService.save<PlayerObject>(AppScope.Player, { ...player("player-2"), defeated: true });
+    expect(handler.plan(resign(objectService))).toBeUndefined();
+  });
 });

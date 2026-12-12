@@ -28,6 +28,9 @@ import {
   type JoinActionResult,
   type LoadActionInput,
   type LoadActionResult,
+  type LoseHeadquartersActionInput,
+  type LoseUnitsActionInput,
+  type LoseUnitsActionResult,
   type MapObjectInput,
   type MoveActionResult,
   type MoveObject,
@@ -39,6 +42,7 @@ import {
   type OutpostObjectInput,
   type ResignActionInput,
   type ResignActionResult,
+  type SpendFuelActionResult,
   type StealthActionInput,
   type StealthActionResult,
   type SupplyActionInput,
@@ -67,6 +71,9 @@ import { END_TURN_ACTION } from "../action/end-turn";
 import { NEW_GAME_ACTION } from "../action/new-game";
 import { NEW_MAP_ACTION } from "../action/new-map";
 import { ADD_FUNDS_ACTION } from "../action/passive/add-funds";
+import { LOSE_FUEL_ACTION } from "../action/passive/lose-fuel";
+import { LOSE_HEADQUARTERS_ACTION } from "../action/passive/lose-headquarters";
+import { LOSE_UNITS_ACTION } from "../action/passive/lose-units";
 import { REPAIR_ALL_ACTION } from "../action/passive/repair-all";
 import { SPEND_FUEL_ACTION } from "../action/passive/spend-fuel";
 import { SUPPLY_ALL_ACTION } from "../action/passive/supply-all";
@@ -261,13 +268,19 @@ const START_TURN = [END_TURN_ACTION, NEW_GAME_ACTION];
  * The routes of every passive action, each carried out on a POST to the route of an action it follows, right after that action, on the game as it is saved once the actions before it are carried out.
  * The start of a turn, at the end of the turn before it or in a new game, is followed by the daily fuel of the units of the player whose turn it is, then by their funds, then by the repair of all their units,
  * then by the supply of all their units, and a resignation by the end of the turn of the player who resigns, which the same four follow in turn.
+ * Each win condition follows the action that can meet it: a completed capture, which can take a headquarters, an attack that destroys the last units of either side, and the daily fuel that destroys
+ * the last units of the player whose turn it is. A defeat on the turn of the defeated player, by an attack, is followed by the end of their turn, unless the game is over.
  */
-export const PASSIVE_ROUTES: PassiveRoute<ActionResult & GameObjectInput>[] = [
+export const PASSIVE_ROUTES: PassiveRoute<ActionResult>[] = [
   { name: END_TURN_ACTION, follows: [RESIGN_ACTION], getInput: getGameInput },
+  { name: END_TURN_ACTION, follows: [LOSE_UNITS_ACTION], getInput: getInputFromDefeat },
   { name: SPEND_FUEL_ACTION, follows: START_TURN, getInput: getGameInput },
   { name: ADD_FUNDS_ACTION, follows: START_TURN, getInput: getGameInput },
   { name: REPAIR_ALL_ACTION, follows: START_TURN, getInput: getGameInput },
   { name: SUPPLY_ALL_ACTION, follows: START_TURN, getInput: getGameInput },
+  { name: LOSE_HEADQUARTERS_ACTION, follows: [CAPTURE_ACTION], getInput: getInputFromCapture },
+  { name: LOSE_UNITS_ACTION, follows: [ATTACK_ACTION], getInput: getInputFromAttack },
+  { name: LOSE_FUEL_ACTION, follows: [SPEND_FUEL_ACTION], getInput: getInputFromSpentFuel },
 ];
 
 function defineAction<I extends ObjectInput, J extends ActionInput & I, R extends ActionResult>(
@@ -354,7 +367,34 @@ function loadAllTerrainFromGame(objectService: ObjectService, game: GameObject):
   ];
 }
 
-function getGameInput(objectService: ObjectService, name: string, { game }: GameObjectInput): (ActionInput & GameObjectInput) | undefined {
-  const saved = objectService.load<GameObject>(AppScope.Game, game.identifier);
-  return saved && { name, game: saved };
+function getGameInput(objectService: ObjectService, name: string, { game }: ActionResult & GameObjectInput): (ActionInput & GameObjectInput) | undefined {
+  return getInputFromGameId(objectService, name, game.identifier.id);
+}
+
+function getInputFromGameId(objectService: ObjectService, name: string, gameId: string): (ActionInput & GameObjectInput) | undefined {
+  const game = objectService.load<GameObject>(AppScope.Game, { id: gameId });
+  return game && { name, game };
+}
+
+function getInputFromDefeat(objectService: ObjectService, name: string, { game, players }: LoseUnitsActionResult): (ActionInput & GameObjectInput) | undefined {
+  const input = getInputFromGameId(objectService, name, game.identifier.id);
+  return input && !input.game.winnerId && players.some(({ order }) => order === input.game.playerTurn) ? input : undefined;
+}
+
+function getInputFromCapture(objectService: ObjectService, name: string, { unit, capture }: CaptureActionResult): LoseHeadquartersActionInput | undefined {
+  const input = capture.health <= 0 ? getInputFromGameId(objectService, name, unit.identifier.gameId) : undefined;
+  return input && { ...input, playerId: unit.playerId };
+}
+
+function getInputFromAttack(objectService: ObjectService, name: string, { unit, target }: AttackActionResult): LoseUnitsActionInput | undefined {
+  return getInputFromDestroyed(objectService, name, [unit, target].filter(({ health }) => health <= 0));
+}
+
+function getInputFromDestroyed(objectService: ObjectService, name: string, destroyed: UnitObject[]): LoseUnitsActionInput | undefined {
+  const input = destroyed.length > 0 ? getInputFromGameId(objectService, name, destroyed[0].identifier.gameId) : undefined;
+  return input && { ...input, playerIds: destroyed.map(({ playerId }) => playerId) };
+}
+
+function getInputFromSpentFuel(objectService: ObjectService, name: string, { destroyed }: SpendFuelActionResult): LoseUnitsActionInput | undefined {
+  return getInputFromDestroyed(objectService, name, destroyed);
 }

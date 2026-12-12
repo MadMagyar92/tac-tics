@@ -58,7 +58,7 @@ export class RepairAllActionHandler implements ActionHandler<RepairAllActionInpu
   }
 
   private getPlayerFromGame(gameId: string, playerTurn: number): PlayerObject | undefined {
-    return [...this.objectService.loadAllFromGame<PlayerObject>(AppScope.Player, gameId).values()].find(({ order }) => order === playerTurn);
+    return [...this.objectService.loadAllFromGame<PlayerObject>(AppScope.Player, gameId).values()].find(({ order, defeated }) => order === playerTurn && !defeated);
   }
 
   private getRepairsFromUnits(units: UnitObject[], outposts: OutpostObject[]): Pick<RepairAllActionPlan, "repairs" | "costs"> {

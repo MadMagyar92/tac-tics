@@ -2,6 +2,7 @@ import { type BaseObject, type Position } from "@tac-tics/api";
 import type {
   MoveDefinition,
   OutpostObject,
+  PlayerObject,
   TerrainObject,
   UnitObject,
   UnitReferenceId,
@@ -48,4 +49,16 @@ export function getUniqueFromObjects<O extends BaseObject<UnitReferenceId>>(obje
     }
   }
   return [...unique.values()];
+};
+
+/**
+ * Get the id of the player who wins a game, from the players a win condition checks, each flagged whether it defeats them.
+ * A game is won once a single player is left undefeated, so players with more than one, or none, left undefeated have no winner.
+ *
+ * @param players players of the game not defeated before the win condition, each flagged whether it defeats them
+ * @returns the id of the only player left undefeated, or `undefined` if there is not exactly one
+ */
+export function getWinnerIdFromPlayers(players: PlayerObject[]): string | undefined {
+  const remaining = players.filter(({ defeated }) => !defeated);
+  return remaining.length === 1 ? remaining[0].identifier.id : undefined;
 };

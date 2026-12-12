@@ -19,8 +19,8 @@ const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
 /** The players of the game: p1, whose turn it is, and p2. */
 const players: PlayerObject[] = [
-  { identifier: { id: "p1", gameId: "g1" }, definition: key("player", "orange-star"), order: 0, funds: 0 },
-  { identifier: { id: "p2", gameId: "g1" }, definition: key("player", "blue-moon"), order: 1, funds: 0 },
+  { identifier: { id: "p1", gameId: "g1" }, definition: key("player", "orange-star"), order: 0, funds: 0, defeated: false },
+  { identifier: { id: "p2", gameId: "g1" }, definition: key("player", "blue-moon"), order: 1, funds: 0, defeated: false },
 ];
 
 /** The transport of the transporter `unitId`, holding the units `unitIds`. */
@@ -59,7 +59,7 @@ function createWorld(transports: TransportObject[] = []) {
   return { handler: new WaitActionHandler(objectService), calls, savedUnits };
 }
 
-const game = (playerTurn = 0): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1" });
+const game = (playerTurn = 0): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winnerId: undefined });
 
 type UnitOptions = { x?: number; y?: number; playerId?: string; gameId?: string; captureId?: string; moved?: boolean; acted?: boolean };
 

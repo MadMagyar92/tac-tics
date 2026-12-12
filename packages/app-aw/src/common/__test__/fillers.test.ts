@@ -220,12 +220,13 @@ describe("fillNewGame", () => {
 });
 
 describe("fillNewPlayer", () => {
-  it("gives the player of the game, at its turn, with no funds", () => {
+  it("gives the player of the game, at its turn, with no funds, and not defeated", () => {
     expect(fillNewPlayer("g1", "player-2", key("player", "blue-moon"), 1)).toEqual({
       identifier: { id: "player-2", gameId: "g1" },
       definition: key("player", "blue-moon"),
       order: 1,
       funds: 0,
+      defeated: false,
     });
   });
 

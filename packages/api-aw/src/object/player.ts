@@ -4,4 +4,5 @@ import type { GameReferenceId } from "./game";
 export type PlayerObject = BaseObject<GameReferenceId> & {
   order: number;
   funds: number;
+  defeated: boolean;
 };

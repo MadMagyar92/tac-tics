@@ -50,9 +50,9 @@ const definitions: Definition[] = [
 
 const storeKey = ({ id, gameId, unitId }: UnitReferenceId) => `${gameId}:${unitId}:${id}`;
 
-const game = (playerTurn = 1, id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1" });
+const game = (playerTurn = 1, id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winnerId: undefined });
 
-const player = (id: string, order: number, gameId = "g1"): PlayerObject => ({ identifier: { id, gameId }, definition: key("player", "orange-star"), order, funds: 0 });
+const player = (id: string, order: number, gameId = "g1"): PlayerObject => ({ identifier: { id, gameId }, definition: key("player", "orange-star"), order, funds: 0, defeated: false });
 
 const twoPlayers = [player("p1", 0), player("p2", 1)];
 
@@ -215,6 +215,11 @@ describe("SupplyAllActionHandler", () => {
   it("refuses a game in which no player has the order of the turn", () => {
     const { handler } = createWorld({ units: [apcAt("apc-1", 0, 0), unitAt("u1", 1, 0)] });
     expect(handler.plan(supplyAll(2))).toBeUndefined();
+  });
+
+  it("refuses a defeated player who has the turn", () => {
+    const { handler } = createWorld({ players: [player("p1", 0), { ...player("p2", 1), defeated: true }], units: [apcAt("apc-1", 0, 0), unitAt("u1", 1, 0)] });
+    expect(handler.plan(supplyAll())).toBeUndefined();
   });
 
   it("only looks at the players of the game", () => {

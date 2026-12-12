@@ -12,7 +12,7 @@ import {
 export const END_TURN_ACTION = "end-turn";
 
 /**
- * Hands the turn of a game to the player with the next order, or to the first player on the next turn after the last, and makes the units of that
+ * Hands the turn of a game to the undefeated player with the next order, or to the first on the next turn after the last, and makes the units of that
  * player ready to move and act again.
  *
  * Ending a turn neither spends fuel, funds, repairs nor supplies anything: the daily fuel, the funds, the repair of all units and the supply of all units
@@ -38,7 +38,7 @@ export class EndTurnActionHandler implements ActionHandler<EndTurnActionInput, E
   }
 
   private getPlayersFromGame(gameId: string): PlayerObject[] {
-    return [...this.objectService.loadAllFromGame<PlayerObject>(AppScope.Player, gameId).values()];
+    return [...this.objectService.loadAllFromGame<PlayerObject>(AppScope.Player, gameId).values()].filter(({ defeated }) => !defeated);
   }
 
   private getNextPlayer(players: PlayerObject[], playerTurn: number): PlayerObject {

@@ -55,6 +55,7 @@ const deployDefinition = (name: string, units: string[]): DeployDefinition => ({
 const outpostDefinition = (name: string, repair: string | undefined): OutpostDefinition => ({
   definition: { scope: "outpost", name },
   defense: 3,
+  headquarters: false,
   deploy: undefined,
   repair: repair === undefined ? undefined : { scope: "deploy", name: repair },
 });
@@ -146,6 +147,7 @@ const game = (turn: number, playerTurn: number, id = "g1"): GameObject => ({
   turn,
   playerTurn,
   mapId: "m1",
+  winnerId: undefined,
 });
 
 const player = (id: string, order: number, gameId = "g1", funds = 0): PlayerObject => ({
@@ -153,6 +155,7 @@ const player = (id: string, order: number, gameId = "g1", funds = 0): PlayerObje
   definition: { scope: "player", name: "orange-star" },
   order,
   funds,
+  defeated: false,
 });
 
 const unit = (id: string, playerId: string, gameId = "g1"): UnitObject => ({
@@ -224,6 +227,11 @@ describe("RepairAllActionHandler", () => {
 
     expect(handler.plan(repairAll(2))).toBeUndefined();
     expect(saves).toEqual([]);
+  });
+
+  it("refuses a defeated player who has the turn", () => {
+    const { handler } = createWorld([player("p1", 0), { ...player("p2", 1), defeated: true }]);
+    expect(handler.plan(repairAll())).toBeUndefined();
   });
 
   it("only looks at the players of the game", () => {

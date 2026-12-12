@@ -44,7 +44,7 @@ export class AddFundsActionHandler implements ActionHandler<AddFundsActionInput,
   }
 
   private getPlayerFromGame(gameId: string, playerTurn: number): PlayerObject | undefined {
-    return [...this.objectService.loadAllFromGame<PlayerObject>(AppScope.Player, gameId).values()].find(({ order }) => order === playerTurn);
+    return [...this.objectService.loadAllFromGame<PlayerObject>(AppScope.Player, gameId).values()].find(({ order, defeated }) => order === playerTurn && !defeated);
   }
 
   preview({ player, funds, fundsMax }: AddFundsActionPlan): AddFundsActionResult {

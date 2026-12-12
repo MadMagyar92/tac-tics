@@ -5,7 +5,7 @@ import { actionRouter } from "./action";
 /**
  * Mount this router at `/<scope>` of a route, or under the route of the object its objects belong to. It loads the
  * object of `/:<scope>Id` into `res.locals[scope]` (or responds 404), and mounts the routes of its children under that
- * object, and the routes of the actions of its scope under `/:<scope>Id/a`.
+ * object, and the routes of the actions of its scope under `/:<scope>Id/action`.
  *
  * - `GET /` lists the objects of the scope that belong to the object of the path, or every object of the scope for a route that is no child.
  * - `GET /:<scope>Id` returns the object of that id.
@@ -43,7 +43,7 @@ export function objectRouter(
     router.use(`/:${objectIdParam}/${child.scope}`, objectRouter(objectService, child, actionService, actions, passives, route));
   }
   for (const action of actions.filter(({ scope }) => scope === route.scope)) {
-    router.use(`/:${objectIdParam}/a/${action.name}`, actionRouter(objectService, actionService, action, passives));
+    router.use(`/:${objectIdParam}/action/${action.name}`, actionRouter(objectService, actionService, action, passives));
   }
 
   function getReferenceFromParent(res: Response): Record<string, string> {

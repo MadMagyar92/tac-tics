@@ -14,6 +14,9 @@ import { EndTurnActionHandler } from "./end-turn";
 import { NewGameActionHandler } from "./new-game";
 import { NewMapActionHandler } from "./new-map";
 import { AddFundsActionHandler } from "./passive/add-funds";
+import { LoseFuelActionHandler } from "./passive/lose-fuel";
+import { LoseHeadquartersActionHandler } from "./passive/lose-headquarters";
+import { LoseUnitsActionHandler } from "./passive/lose-units";
 import { RepairAllActionHandler } from "./passive/repair-all";
 import { SpendFuelActionHandler } from "./passive/spend-fuel";
 import { SupplyAllActionHandler } from "./passive/supply-all";
@@ -36,6 +39,9 @@ export class AWActionServiceImpl extends ActionServiceImpl {
       EndTurnActionHandler,
       JoinActionHandler,
       LoadActionHandler,
+      LoseFuelActionHandler,
+      LoseHeadquartersActionHandler,
+      LoseUnitsActionHandler,
       MoveActionHandler,
       NewGameActionHandler,
       NewMapActionHandler,

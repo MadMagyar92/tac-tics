@@ -42,6 +42,7 @@ const game = (turn: number, playerTurn: number, id = "g1"): GameObject => ({
   turn,
   playerTurn,
   mapId: "m1",
+  winnerId: undefined,
 });
 
 const player = (id: string, order: number, gameId = "g1"): PlayerObject => ({
@@ -49,6 +50,7 @@ const player = (id: string, order: number, gameId = "g1"): PlayerObject => ({
   definition: { scope: "player", name: "orange-star" },
   order,
   funds: 0,
+  defeated: false,
 });
 
 const unit = (id: string, playerId: string, gameId = "g1"): UnitObject => ({
@@ -113,6 +115,12 @@ describe("EndTurnActionHandler", () => {
   it("only looks at the players of the game", () => {
     const { handler } = createWorld([...twoPlayers, player("elsewhere", 2, "g2")]);
     expect(handler.preview(handler.plan(endTurn(0, 1))!).game).toMatchObject({ turn: 1, playerTurn: 0 });
+  });
+
+  it("skips the players who are defeated", () => {
+    const { handler } = createWorld([{ ...player("p1", 0), defeated: true }, player("p2", 1), { ...player("p3", 2), defeated: true }]);
+
+    expect(handler.preview(handler.plan(endTurn(0, 1))!).game).toMatchObject({ turn: 1, playerTurn: 1 });
   });
 
   it("makes the units of the next player ready again: none of them has moved or acted, and nothing else of them changes", () => {

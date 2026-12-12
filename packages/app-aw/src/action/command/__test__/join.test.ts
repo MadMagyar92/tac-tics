@@ -56,8 +56,8 @@ const definitions: Definition[] = [
 
 /** The players of the game: p1, whose turn it is, and p2. */
 const players: PlayerObject[] = [
-  { identifier: { id: "p1", gameId: "g1" }, definition: key("player", "orange-star"), order: 0, funds: 0 },
-  { identifier: { id: "p2", gameId: "g1" }, definition: key("player", "blue-moon"), order: 1, funds: 0 },
+  { identifier: { id: "p1", gameId: "g1" }, definition: key("player", "orange-star"), order: 0, funds: 0, defeated: false },
+  { identifier: { id: "p2", gameId: "g1" }, definition: key("player", "blue-moon"), order: 1, funds: 0, defeated: false },
 ];
 
 /** The move of the unit `unitId`, with `fuel`. */
@@ -120,7 +120,7 @@ function createWorld(transports: TransportObject[] = [], { moves, attacks } = ob
   return { handler: new JoinActionHandler(objectService, definitionService), calls, saved };
 }
 
-const game = (playerTurn = 0): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1" });
+const game = (playerTurn = 0): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winnerId: undefined });
 
 type UnitOptions = Partial<Pick<UnitObject, "position" | "health" | "playerId" | "moveId" | "attackIds" | "transportId" | "captureId" | "supplyId" | "moved" | "acted">> & { gameId?: string; definition?: string };
 

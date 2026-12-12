@@ -36,7 +36,7 @@ const actionService: ActionService = {
   execute: <P extends ActionPlan, R extends ActionResult>(plan: P): R => plan as ActionPlan as R,
 };
 
-const player = (id: string, gameId: string): PlayerObject => ({ identifier: { id, gameId }, definition: { scope: "player", name: "orange-star" }, order: 5, funds: 0 });
+const player = (id: string, gameId: string): PlayerObject => ({ identifier: { id, gameId }, definition: { scope: "player", name: "orange-star" }, order: 5, funds: 0, defeated: false });
 
 /**
  * The objects of the repo's config, whose game-1 on map-1 has player-1, player-2 and unit-1, with a game-2 that has a
@@ -44,7 +44,7 @@ const player = (id: string, gameId: string): PlayerObject => ({ identifier: { id
  */
 function createObjects() {
   const objects = new AWObjectServiceImpl(realAppConfig);
-  objects.save<GameObject>("game", { identifier: { id: "game-2" }, definition: { scope: "game", name: "2-player" }, turn: 0, playerTurn: 0, mapId: "map-1" });
+  objects.save<GameObject>("game", { identifier: { id: "game-2" }, definition: { scope: "game", name: "2-player" }, turn: 0, playerTurn: 0, mapId: "map-1", winnerId: undefined });
   objects.save<PlayerObject>("player", player("player-1", "game-2"));
   objects.save<MoveObject>("move", { identifier: { id: "move-1", gameId: "game-1", unitId: "unit-9" }, definition: { scope: "move", name: "foot" }, fuel: 1 });
   objects.save<TerrainObject>("terrain", { identifier: { id: "terrain-018", mapId: "map-9" }, definition: { scope: "terrain", name: "sea" }, position: { x: 0, y: 0 } });
@@ -92,7 +92,7 @@ describe("objectRouter", () => {
     it("gives the objects saved after it was made", async () => {
       const objects = createObjects();
       const app = createApp(objects);
-      objects.save<GameObject>("game", { identifier: { id: "game-3" }, definition: { scope: "game", name: "2-player" }, turn: 0, playerTurn: 0, mapId: "map-1" });
+      objects.save<GameObject>("game", { identifier: { id: "game-3" }, definition: { scope: "game", name: "2-player" }, turn: 0, playerTurn: 0, mapId: "map-1", winnerId: undefined });
       expect(idsOf((await request(app).get("/game")).body)).toEqual(["game-1", "game-2", "game-3"]);
     });
   });
@@ -147,8 +147,8 @@ describe("objectRouter", () => {
       const app = createApp(objects, [actionOn("poke", AppScope.Unit), actionOn("ping", AppScope.Game)]);
       const game = objects.load<GameObject>(AppScope.Game, { id: "game-1" });
       const unit = objects.load<UnitObject>(AppScope.Unit, { id: "unit-1", gameId: "game-1" });
-      expect((await request(app).get("/game/game-1/unit/unit-1/a/poke")).body).toEqual({ name: "poke", game, unit });
-      expect((await request(app).post("/game/game-1/a/ping")).body).toEqual({ name: "ping", game });
+      expect((await request(app).get("/game/game-1/unit/unit-1/action/poke")).body).toEqual({ name: "poke", game, unit });
+      expect((await request(app).post("/game/game-1/action/ping")).body).toEqual({ name: "ping", game });
     });
 
     it("are not right under an object, where its children are", async () => {
@@ -159,14 +159,14 @@ describe("objectRouter", () => {
 
     it("of another scope, or of no scope, are not under the objects of the route", async () => {
       const app = createApp(createObjects(), [actionOn("poke", AppScope.Unit), actionOn("create", undefined)]);
-      expect((await request(app).get("/game/game-1/a/poke")).status).toBe(404);
-      expect((await request(app).get("/game/game-1/a/create")).status).toBe(404);
-      expect((await request(app).get("/game/a/create")).status).toBe(404);
+      expect((await request(app).get("/game/game-1/action/poke")).status).toBe(404);
+      expect((await request(app).get("/game/game-1/action/create")).status).toBe(404);
+      expect((await request(app).get("/game/action/create")).status).toBe(404);
     });
 
     it("are not carried out on an object that does not exist", async () => {
       const app = createApp(createObjects(), [actionOn("poke", AppScope.Unit)]);
-      expect((await request(app).post("/game/game-1/unit/nope/a/poke")).body).toEqual({ error: "Unit nope not found in game game-1" });
+      expect((await request(app).post("/game/game-1/unit/nope/action/poke")).body).toEqual({ error: "Unit nope not found in game game-1" });
     });
   });
 

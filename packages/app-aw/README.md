@@ -51,11 +51,13 @@ What end-turn, and the start of the next player's turn that follows it (spend-fu
 
 ### Winning and losing
 
-- [ ] Capturing a player's HQ defeats them.
-- [ ] A player whose last unit is destroyed is defeated.
-- [ ] A defeated player's units leave the map. Where their properties go in games of three or four is still to decide: Days of Ruin gives them to whoever captured the HQ.
+- [x] Capturing a player's HQ defeats them: lose-headquarters follows a completed capture, and defeats every player left with no headquarters, an outpost whose definition sets `headquarters`. Their units leave the map, and the capturer gets their properties.
+- [x] A player whose last unit is destroyed is defeated: lose-units follows an attack, for either side, since a counterattack can destroy the attacker's last unit, and lose-fuel follows the daily fuel, for a player whose last units run dry. Their properties are left to no player. A player who lost no unit, such as one who has yet to deploy any, is never defeated.
+- [x] A defeated player is flagged as `defeated` and kept in the game: the end of each turn skips them, and so do the funds, repair and supply that start a turn. A player defeated on their own turn by an attack ends their turn, unless the game is over.
+- [ ] A player defeated by fuel at the start of their own turn hands the turn on. The end of the turn cannot follow the defeat, since it is followed by the daily fuel the defeat follows, and the passive actions would loop. It only matters with three players or more.
 - [x] The player whose turn it is can resign: they leave the game with their units, their properties are left to no player, and the turn passes.
-- [ ] A game records that it is over, and who won.
+- [x] A game records that it is over, and who won: its `winnerId`, once a defeat leaves one player. A resignation that leaves one player does not record them yet.
+- [ ] Actions are refused once a game is over.
 
 ### Units
 
@@ -63,6 +65,10 @@ What end-turn, and the start of the next player's turn that follows it (spend-fu
 - [x] Subs dive and surface: the stealth command takes a unit whose definition names a `stealth` into stealth, or out of it again, as its action. A unit in stealth holds an empty stealth object, and spends the `cost` of its stealth definition each day in place of its own `fuelDaily`, 5 for a dived sub. Only the players with a unit next to it can see it, attack it, or move into it without interruption. Any unit can take a stealth, such as the Stealth of later games.
 - [ ] Only cruisers and subs can attack a dived sub.
 - [ ] An army can have at most 50 units.
+
+### Teams
+
+- [ ] Players on the same team share victory and cannot attack each other.
 
 ### Fog of war
 
@@ -84,10 +90,6 @@ What end-turn, and the start of the next player's turn that follows it (spend-fu
 - [ ] A power meter that fills from the damage a player deals and takes.
 - [ ] CO Powers and Super CO Powers, and their effects.
 - [ ] Tag powers, from Dual Strike.
-
-### Teams
-
-- [ ] Players on the same team share victory and cannot attack each other.
 
 ### Advance Wars 2 and Dual Strike content
 

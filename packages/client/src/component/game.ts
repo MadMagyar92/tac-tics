@@ -10,6 +10,8 @@ const GAME_STYLE = `
   .day { font-weight: 700; letter-spacing: 0.02em; }
   .player { display: inline-flex; align-items: center; gap: 6px; opacity: 0.55; }
   .player.turn { opacity: 1; font-weight: 600; }
+  .player.defeated { text-decoration: line-through; }
+  .winner { font-weight: 700; color: #ffd166; }
   .swatch { width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.35); }
   .grid { display: grid; grid-auto-rows: var(--tac-square-size); border: 3px solid #20262e; border-radius: 6px; overflow: hidden; background: #20262e; }
   footer { color: #b9c2cf; }
@@ -20,7 +22,7 @@ const GAME_STYLE = `
  * `<tac-game>`: a game, drawn as the grid of the terrain and outposts of its map with its units on top, under a bar of the day and its players.
  *
  * It loads all it shows from the server in bulk whenever it is connected or its `game-id` or `server` attribute changes, and holds a `<tac-square>`
- * for each position of the grid. Clicking a square selects it and describes what is on it, below the grid.
+ * for each position of the grid. Clicking a square selects it and describes what is on it, below the grid, and the bar strikes out defeated players and names the winner of a game that is over.
  */
 export class TacGameElement extends HTMLElement {
   static readonly observedAttributes = ["game-id", "server"];
@@ -127,6 +129,13 @@ export class TacGameElement extends HTMLElement {
     day.className = "day";
     day.textContent = `Day ${game.turn + 1}`;
     header.append(day, ...[...players].sort((a, b) => a.order - b.order).map((player) => this.createPlayer(player, colors, player.order === game.playerTurn)));
+    const winner = players.find(({ identifier }) => identifier.id === game.winnerId);
+    if (winner) {
+      const banner = document.createElement("span");
+      banner.className = "winner";
+      banner.textContent = `${getTitleFromName(winner.definition.name)} wins`;
+      header.append(banner);
+    }
     return header;
   }
 
@@ -134,9 +143,10 @@ export class TacGameElement extends HTMLElement {
     const element = document.createElement("span");
     const swatch = document.createElement("span");
     element.className = isTurn ? "player turn" : "player";
+    element.classList.toggle("defeated", player.defeated);
     swatch.className = "swatch";
     swatch.style.background = colors.get(player.identifier.id) ?? "";
-    element.append(swatch, `${getTitleFromName(player.definition.name)} · ${player.funds} funds`);
+    element.append(swatch, `${getTitleFromName(player.definition.name)} · ${player.defeated ? "defeated" : `${player.funds} funds`}`);
     return element;
   }
 

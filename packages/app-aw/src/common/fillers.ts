@@ -219,11 +219,12 @@ export function fillNewGame(id: string, key: DefinitionKey, mapId: string): Game
     turn: 0,
     playerTurn: 0,
     mapId,
+    winnerId: undefined,
   };
 };
 
 /**
- * Fill a new player of a game, with no funds.
+ * Fill a new player of a game, with no funds, who is not defeated.
  * The key is copied, so the player does not share it with its definition.
  *
  * @param gameId game the player is in
@@ -238,6 +239,7 @@ export function fillNewPlayer(gameId: string, id: string, key: DefinitionKey, or
     definition: { ...key },
     order,
     funds: 0,
+    defeated: false,
   };
 };
 

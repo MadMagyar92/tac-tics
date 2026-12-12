@@ -53,8 +53,8 @@ const storeKey = ({ id, gameId, unitId }: UnitReferenceId) => `${gameId}:${unitI
 
 /** The players of the game: p1, whose turn it is, and p2. */
 const players: PlayerObject[] = [
-  { identifier: { id: "p1", gameId: "g1" }, definition: key("player", "orange-star"), order: 0, funds: 0 },
-  { identifier: { id: "p2", gameId: "g1" }, definition: key("player", "blue-moon"), order: 1, funds: 0 },
+  { identifier: { id: "p1", gameId: "g1" }, definition: key("player", "orange-star"), order: 0, funds: 0, defeated: false },
+  { identifier: { id: "p2", gameId: "g1" }, definition: key("player", "blue-moon"), order: 1, funds: 0, defeated: false },
 ];
 
 type World = { units?: UnitObject[]; transports?: TransportObject[]; supplies?: SupplyObject[]; moves?: MoveObject[]; attacks?: AttackObject[] };
@@ -111,7 +111,7 @@ function createWorld({ units = [], transports = [], supplies = [supplyOf("apc")]
   return { handler: new SupplyActionHandler(objectService, definitionService), saves, savedUnits, savedMoves, savedAttacks };
 }
 
-const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1" });
+const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winnerId: undefined });
 
 /** A unit of the kind `definition` and of `playerId` at (`x`, `y`), which has moved but not acted, armed with the attack "attack-1", with the supply "supply-1" if it is an APC. */
 const unitAt = (id: string, x: number, y: number, playerId = "p1", definition = "infantry", gameId = "g1"): UnitObject => ({

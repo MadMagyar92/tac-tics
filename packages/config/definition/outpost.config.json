@@ -2,28 +2,33 @@
   {
     "definition": { "scope": "outpost", "name": "airport" },
     "defense": 3,
+    "headquarters": false,
     "deploy": { "scope": "deploy", "name": "airport" },
     "repair": { "scope": "deploy", "name": "airport" }
   },
   {
     "definition": { "scope": "outpost", "name": "city" },
     "defense": 3,
+    "headquarters": false,
     "repair": { "scope": "deploy", "name": "factory" }
   },
   {
     "definition": { "scope": "outpost", "name": "factory" },
     "defense": 3,
+    "headquarters": false,
     "deploy": { "scope": "deploy", "name": "factory" },
     "repair": { "scope": "deploy", "name": "factory" }
   },
   {
     "definition": { "scope": "outpost", "name": "headquarters" },
     "defense": 4,
+    "headquarters": true,
     "repair": { "scope": "deploy", "name": "factory" }
   },
   {
     "definition": { "scope": "outpost", "name": "port" },
     "defense": 3,
+    "headquarters": false,
     "deploy": { "scope": "deploy", "name": "port" },
     "repair": { "scope": "deploy", "name": "port" }
   }

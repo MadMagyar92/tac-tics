@@ -64,8 +64,8 @@ const transportOf = (unitId: string, unitIds: string[] = []): TransportObject =>
 
 /** The players of the game: p1, whose turn it is, and p2. */
 const players: PlayerObject[] = [
-  { identifier: { id: "p1", gameId: "g1" }, definition: key("player", "orange-star"), order: 0, funds: 0 },
-  { identifier: { id: "p2", gameId: "g1" }, definition: key("player", "blue-moon"), order: 1, funds: 0 },
+  { identifier: { id: "p1", gameId: "g1" }, definition: key("player", "orange-star"), order: 0, funds: 0, defeated: false },
+  { identifier: { id: "p2", gameId: "g1" }, definition: key("player", "blue-moon"), order: 1, funds: 0, defeated: false },
 ];
 
 /**
@@ -127,7 +127,7 @@ function createWorld(units: UnitObject[] = [], transports: TransportObject[] = [
   return { handler: new TransportActionHandler(objectService, definitionService), saves, savedUnits, savedTransports };
 }
 
-const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1" });
+const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winnerId: undefined });
 
 type UnitOptions = { x?: number; y?: number; playerId?: string; gameId?: string; transportId?: string; moved?: boolean; acted?: boolean };
 

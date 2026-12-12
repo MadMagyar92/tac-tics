@@ -69,6 +69,16 @@ export {
   type AddFundsActionResult,
 } from "./action/passive/add-funds";
 export {
+  type LoseHeadquartersActionInput,
+  type LoseHeadquartersActionPlan,
+  type LoseHeadquartersActionResult,
+} from "./action/passive/lose-headquarters";
+export {
+  type LoseUnitsActionInput,
+  type LoseUnitsActionPlan,
+  type LoseUnitsActionResult,
+} from "./action/passive/lose-units";
+export {
   type RepairAllActionInput,
   type RepairAllActionPlan,
   type RepairAllActionResult,

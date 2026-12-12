@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadGameFromServer } from "../server";
 
 const game = { identifier: { id: "game-1" }, definition: { scope: "game", name: "2-player" }, turn: 0, playerTurn: 0, mapId: "map 1" };
-const players = [{ identifier: { id: "player-1", gameId: "game-1" }, definition: { scope: "player", name: "orange-star" }, order: 0, funds: 0 }];
+const players = [{ identifier: { id: "player-1", gameId: "game-1" }, definition: { scope: "player", name: "orange-star" }, order: 0, funds: 0, defeated: false }];
 const outposts = [{ identifier: { id: "outpost-1", gameId: "game-1" }, definition: { scope: "outpost", name: "city" }, position: { x: 1, y: 0 }, playerId: undefined, deployId: undefined }];
 const units = [{ identifier: { id: "unit-1", gameId: "game-1" }, definition: { scope: "unit", name: "tank" }, position: { x: 0, y: 0 } }];
 const terrain = [{ identifier: { id: "terrain-1", mapId: "map 1" }, definition: { scope: "terrain", name: "plain" }, position: { x: 0, y: 0 } }];

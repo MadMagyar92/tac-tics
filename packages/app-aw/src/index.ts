@@ -56,6 +56,18 @@ export {
   AddFundsActionHandler,
 } from "./action/passive/add-funds";
 export {
+  LOSE_FUEL_ACTION,
+  LoseFuelActionHandler,
+} from "./action/passive/lose-fuel";
+export {
+  LOSE_HEADQUARTERS_ACTION,
+  LoseHeadquartersActionHandler,
+} from "./action/passive/lose-headquarters";
+export {
+  LOSE_UNITS_ACTION,
+  LoseUnitsActionHandler,
+} from "./action/passive/lose-units";
+export {
   REPAIR_ALL_ACTION,
   RepairAllActionHandler,
 } from "./action/passive/repair-all";

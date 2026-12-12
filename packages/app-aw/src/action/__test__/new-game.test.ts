@@ -50,6 +50,7 @@ const kind = (name: string, fuelMax: number, attacks: string[], transport?: stri
 const outpostDefinition = (name: string, deploy?: string): OutpostDefinition => ({
   definition: key("outpost", name),
   defense: 3,
+  headquarters: false,
   deploy: deploy === undefined ? undefined : key("deploy", deploy),
   repair: undefined,
 });
@@ -124,7 +125,7 @@ const maps = [
   mapOf("map-9", "gone"), // a map whose definition is not defined
 ];
 
-const gameOf = (id: string): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 3, playerTurn: 1, mapId: "map-1" });
+const gameOf = (id: string): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 3, playerTurn: 1, mapId: "map-1", winnerId: undefined });
 
 /**
  * A definition service that knows `definitions`, and an object service that holds `games` and remembers every save, in order.
@@ -191,8 +192,8 @@ describe("NewGameActionHandler", () => {
     describe("the players", () => {
       it("are the players of the outposts and units of the map, in the order they first hold one, with no funds", () => {
         expect(planOf()?.players).toEqual([
-          { identifier: { id: "player-1", gameId: "game-2" }, definition: key("player", "blue-moon"), order: 0, funds: 0 },
-          { identifier: { id: "player-2", gameId: "game-2" }, definition: key("player", "orange-star"), order: 1, funds: 0 },
+          { identifier: { id: "player-1", gameId: "game-2" }, definition: key("player", "blue-moon"), order: 0, funds: 0, defeated: false },
+          { identifier: { id: "player-2", gameId: "game-2" }, definition: key("player", "orange-star"), order: 1, funds: 0, defeated: false },
         ]);
       });
 

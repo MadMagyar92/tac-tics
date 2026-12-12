@@ -39,9 +39,9 @@ const definitions: Definition[] = [
 /** The move definition of each kind of unit, and of the ghost, whose own definition is not known. */
 const MOVES: Record<string, string> = { fighter: "air", cruiser: "sea", lander: "transport", tank: "tread", rover: "tread", ghost: "air" };
 
-const game = (playerTurn = 1): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1" });
+const game = (playerTurn = 1): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winnerId: undefined });
 
-const player = (id: string, order: number): PlayerObject => ({ identifier: { id, gameId: "g1" }, definition: key("player", "orange-star"), order, funds: 0 });
+const player = (id: string, order: number): PlayerObject => ({ identifier: { id, gameId: "g1" }, definition: key("player", "orange-star"), order, funds: 0, defeated: false });
 
 const twoPlayers = [player("p1", 0), player("p2", 1)];
 

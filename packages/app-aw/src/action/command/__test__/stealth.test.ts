@@ -28,11 +28,11 @@ const definitions: Definition[] = [unitDefinition("sub", "dive"), unitDefinition
 
 /** The players of the game: p1, whose turn it is, and p2. */
 const players: PlayerObject[] = [
-  { identifier: { id: "p1", gameId: "g1" }, definition: key("player", "orange-star"), order: 0, funds: 0 },
-  { identifier: { id: "p2", gameId: "g1" }, definition: key("player", "blue-moon"), order: 1, funds: 0 },
+  { identifier: { id: "p1", gameId: "g1" }, definition: key("player", "orange-star"), order: 0, funds: 0, defeated: false },
+  { identifier: { id: "p2", gameId: "g1" }, definition: key("player", "blue-moon"), order: 1, funds: 0, defeated: false },
 ];
 
-const game = (): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1" });
+const game = (): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winnerId: undefined });
 
 /** The unit "u1" of the kind `name` and of `playerId`, in stealth with the stealth "stealth-1" when `stealthId` says so. */
 const unitOf = (name = "sub", playerId = "p1", stealthId: string | undefined = undefined): UnitObject => ({

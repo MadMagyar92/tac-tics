@@ -129,13 +129,14 @@ function createWorld(units: UnitObject[] = [], players: PlayerObject[] = [player
 
 const sameReference = (a: PlayerObject, b: PlayerObject): boolean => a.identifier.id === b.identifier.id && a.identifier.gameId === b.identifier.gameId;
 
-const game = (playerTurn = 0, id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1" });
+const game = (playerTurn = 0, id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winnerId: undefined });
 
 const player = (id = "p1", order = 0, funds = 10000, gameId = "g1"): PlayerObject => ({
   identifier: { id, gameId },
   definition: key("player", "orange-star"),
   order,
   funds,
+  defeated: false,
 });
 
 /** The outpost at (x, y), controlled by `playerId`, or by nobody when it is null, with the deploy `deployId`, or none when it is null. */

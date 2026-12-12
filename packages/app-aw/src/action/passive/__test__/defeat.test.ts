@@ -1,0 +1,208 @@
+import type { BaseObject, Definition, DefinitionKey, DefinitionService, Id, ObjectService } from "@tac-tics/api";
+import type { GameObject, LoseHeadquartersActionInput, LoseUnitsActionInput, OutpostDefinition, OutpostObject, PlayerObject, UnitObject } from "@tac-tics/api-aw";
+import { describe, expect, it } from "vitest";
+import { executePlan } from "../../__test__/execute";
+import { LOSE_FUEL_ACTION, LoseFuelActionHandler } from "../lose-fuel";
+import { LOSE_HEADQUARTERS_ACTION, LoseHeadquartersActionHandler } from "../lose-headquarters";
+import { LOSE_UNITS_ACTION, LoseUnitsActionHandler } from "../lose-units";
+
+const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
+
+const outpostDefinition = (name: string, headquarters: boolean): OutpostDefinition => ({
+  definition: key("outpost", name),
+  defense: 3,
+  headquarters,
+  deploy: undefined,
+  repair: undefined,
+});
+
+const definitions: Definition[] = [outpostDefinition("headquarters", true), outpostDefinition("city", false)];
+
+const game = (): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winnerId: undefined });
+
+const player = (id: string, order: number): PlayerObject => ({ identifier: { id, gameId: "g1" }, definition: key("player", "orange-star"), order, funds: 0, defeated: false });
+
+/** The unit `id` of `playerId`, with the move "move-<id>". */
+const unitOf = (id: string, playerId: string): UnitObject => ({
+  identifier: { id, gameId: "g1" },
+  definition: key("unit", "infantry"),
+  position: { x: 0, y: 0 },
+  moved: false,
+  acted: false,
+  health: 100,
+  playerId,
+  moveId: `move-${id}`,
+  attackIds: [],
+  transportId: undefined,
+  captureId: undefined,
+  supplyId: undefined,
+  stealthId: undefined,
+});
+
+/** The outpost `id` of the kind `name`, held by `playerId`. */
+const outpostOf = (id: string, name: string, playerId: string | undefined): OutpostObject => ({
+  identifier: { id, gameId: "g1" },
+  definition: key("outpost", name),
+  position: { x: 0, y: 0 },
+  playerId,
+  deployId: undefined,
+});
+
+/**
+ * An object service that holds `players`, `units` and `outposts`, and a definition service that knows `definitions`. It remembers every save and delete, as
+ * "save game" or "delete unit:u1", in order, and every object saved.
+ */
+function createServices(players: PlayerObject[], units: UnitObject[], outposts: OutpostObject[]) {
+  const known = new Map(definitions.map((definition) => [`${definition.definition.scope}:${definition.definition.name}`, definition]));
+  const definitionService: DefinitionService = {
+    get<D extends Definition>({ scope, name }: DefinitionKey): D | undefined {
+      return known.get(`${scope}:${name}`) as D | undefined;
+    },
+    loadAll: () => {
+      throw new Error("unexpected loadAll of definitions");
+    },
+  };
+  const calls: string[] = [];
+  const saved: BaseObject<Id>[] = [];
+  const unexpected = (what: string): never => {
+    throw new Error(`unexpected ${what}`);
+  };
+  const objectService: ObjectService = {
+    loadAll: () => unexpected("loadAll"),
+    loadAllFromGame<O extends BaseObject<Id>>(scope: string, gameId: string) {
+      const objects: BaseObject<Id>[] = scope === "player" ? players : scope === "unit" ? units : scope === "outpost" ? outposts : unexpected(`loadAllFromGame in the scope "${scope}"`);
+      return new Map(objects.filter(({ identifier }) => "gameId" in identifier && identifier.gameId === gameId).map((object) => [object.identifier, object])) as unknown as Map<O["identifier"], O>;
+    },
+    load: (scope) => unexpected(`load in the scope "${scope}"`),
+    delete<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]) {
+      calls.push(`delete ${scope}:${identifier.id}`);
+      return undefined;
+    },
+    save<O extends BaseObject<Id>>(scope: string, object: O) {
+      calls.push(`save ${scope}`);
+      saved.push(object);
+      return object.identifier;
+    },
+  };
+  return { objectService, definitionService, calls, saved };
+}
+
+const loseUnits = (...playerIds: string[]): LoseUnitsActionInput => ({ name: LOSE_UNITS_ACTION, game: game(), playerIds });
+
+const loseHeadquarters = (playerId: string): LoseHeadquartersActionInput => ({ name: LOSE_HEADQUARTERS_ACTION, game: game(), playerId });
+
+const defeated = (defeatedPlayer: PlayerObject): PlayerObject => ({ ...defeatedPlayer, defeated: true });
+
+describe("LoseUnitsActionHandler", () => {
+  const twoPlayers = [player("p1", 0), player("p2", 1)];
+
+  it("defeats a player the attack left with no units: they are flagged as defeated, their outposts are left to no player, and the player left wins", () => {
+    const services = createServices(twoPlayers, [unitOf("u1", "p1")], [outpostOf("o1", "city", "p2"), outpostOf("o2", "city", "p1")]);
+    const handler = new LoseUnitsActionHandler(services.objectService);
+
+    const result = executePlan(handler, handler.plan(loseUnits("p2"))!);
+
+    expect(result).toEqual({ name: LOSE_UNITS_ACTION, game: { ...game(), winnerId: "p1" }, players: [defeated(player("p2", 1))], outposts: [outpostOf("o1", "city", undefined)] });
+    expect(services.calls).toEqual(["save outpost", "save player", "save game"]);
+  });
+
+  it("defeats both sides of an attack that leaves both with no units, and names the player left the winner", () => {
+    const services = createServices([...twoPlayers, player("p3", 2)], [unitOf("u3", "p3")], []);
+    const handler = new LoseUnitsActionHandler(services.objectService);
+
+    const result = handler.preview(handler.plan(loseUnits("p1", "p2"))!);
+
+    expect(result).toMatchObject({ game: { winnerId: "p3" }, players: [defeated(player("p1", 0)), defeated(player("p2", 1))] });
+  });
+
+  it("defeats no player who still has a unit, nor one the attack took no unit from, even one with no units", () => {
+    const services = createServices(twoPlayers, [unitOf("u1", "p1")], []);
+    const handler = new LoseUnitsActionHandler(services.objectService);
+
+    expect(handler.plan(loseUnits("p1"))).toBeUndefined();
+    expect(handler.plan(loseUnits())).toBeUndefined();
+  });
+
+  it("skips the players already defeated", () => {
+    const services = createServices([player("p1", 0), defeated(player("p2", 1))], [unitOf("u1", "p1")], []);
+    const handler = new LoseUnitsActionHandler(services.objectService);
+
+    expect(handler.plan(loseUnits("p2"))).toBeUndefined();
+  });
+
+  it("names no winner while more than one player is left undefeated", () => {
+    const services = createServices([...twoPlayers, player("p3", 2)], [unitOf("u1", "p1"), unitOf("u3", "p3")], []);
+    const handler = new LoseUnitsActionHandler(services.objectService);
+
+    const result = executePlan(handler, handler.plan(loseUnits("p2"))!);
+
+    expect(result.players).toEqual([defeated(player("p2", 1))]);
+    expect(result.game.winnerId).toBeUndefined();
+  });
+
+  it("previews the defeat, and saves nothing", () => {
+    const services = createServices(twoPlayers, [], []);
+    const handler = new LoseUnitsActionHandler(services.objectService);
+    const plan = handler.plan(loseUnits("p2"))!;
+
+    expect(handler.preview(plan)).toEqual(handler.preview(plan));
+    expect(services.calls).toEqual([]);
+  });
+});
+
+describe("LoseFuelActionHandler", () => {
+  it("defeats a player left with no units as the loss of units to an attack does, under its own name", () => {
+    const services = createServices([player("p1", 0), player("p2", 1)], [unitOf("u2", "p2")], []);
+    const handler = new LoseFuelActionHandler(services.objectService);
+
+    const result = executePlan(handler, handler.plan({ ...loseUnits("p1"), name: LOSE_FUEL_ACTION })!);
+
+    expect(handler.getName()).toBe(LOSE_FUEL_ACTION);
+    expect(result).toMatchObject({ name: LOSE_FUEL_ACTION, game: { winnerId: "p2" }, players: [defeated(player("p1", 0))] });
+  });
+});
+
+describe("LoseHeadquartersActionHandler", () => {
+  const twoPlayers = [player("p1", 0), player("p2", 1)];
+
+  it("defeats a player left with no headquarters: they are flagged as defeated, their units go with everything each holds, and the capturer gets their outposts", () => {
+    const outposts = [outpostOf("hq1", "headquarters", "p1"), outpostOf("hq2", "headquarters", "p1"), outpostOf("o2", "city", "p2")];
+    const services = createServices(twoPlayers, [unitOf("u1", "p1"), unitOf("u2", "p2")], outposts);
+    const handler = new LoseHeadquartersActionHandler(services.objectService, services.definitionService);
+
+    const result = executePlan(handler, handler.plan(loseHeadquarters("p1"))!);
+
+    expect(result).toEqual({
+      name: LOSE_HEADQUARTERS_ACTION,
+      game: { ...game(), winnerId: "p1" },
+      players: [defeated(player("p2", 1))],
+      units: [unitOf("u2", "p2")],
+      outposts: [outpostOf("o2", "city", "p1")],
+    });
+    expect(services.calls).toEqual(["delete unit:u2", "delete move:move-u2", "save outpost", "save player", "save game"]);
+  });
+
+  it("names no winner while more than one player is left undefeated, and gives the capturer the outposts of the defeated player alone", () => {
+    const outposts = [outpostOf("hq1", "headquarters", "p1"), outpostOf("hq2", "headquarters", "p1"), outpostOf("o2", "city", "p2"), outpostOf("hq3", "headquarters", "p3"), outpostOf("o3", "city", "p3")];
+    const services = createServices([...twoPlayers, player("p3", 2)], [], outposts);
+    const handler = new LoseHeadquartersActionHandler(services.objectService, services.definitionService);
+
+    const result = executePlan(handler, handler.plan(loseHeadquarters("p1"))!);
+
+    expect(result).toMatchObject({ game: { winnerId: undefined }, players: [defeated(player("p2", 1))], outposts: [outpostOf("o2", "city", "p1")] });
+  });
+
+  it("defeats no one while every player holds a headquarters, such as after the capture of an outpost that is none", () => {
+    const services = createServices(twoPlayers, [], [outpostOf("hq1", "headquarters", "p1"), outpostOf("hq2", "headquarters", "p2"), outpostOf("o2", "city", "p1")]);
+    const handler = new LoseHeadquartersActionHandler(services.objectService, services.definitionService);
+
+    expect(handler.plan(loseHeadquarters("p1"))).toBeUndefined();
+  });
+
+  it("skips the players already defeated", () => {
+    const services = createServices([player("p1", 0), defeated(player("p2", 1))], [], [outpostOf("hq1", "headquarters", "p1")]);
+    const handler = new LoseHeadquartersActionHandler(services.objectService, services.definitionService);
+
+    expect(handler.plan(loseHeadquarters("p1"))).toBeUndefined();
+  });
+});
