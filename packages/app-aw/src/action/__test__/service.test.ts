@@ -7,7 +7,9 @@ import { LOAD_ACTION } from "../command/load";
 import { MOVE_ACTION } from "../command/move";
 import { END_TURN_ACTION, EndTurnActionHandler } from "../end-turn";
 import { NEW_MAP_ACTION } from "../new-map";
+import { SAVE_ALL_ACTION } from "../passive/save-all";
 import { AWActionServiceImpl } from "../service";
+import { SHUTDOWN_ACTION } from "../shutdown";
 
 /** An action service on the definitions and objects of the repo's config, with the object service its handlers save to. */
 function createWorld() {
@@ -77,6 +79,13 @@ describe("AWActionServiceImpl", () => {
     expect(service.plan({ name: MOVE_ACTION, game: over, unit, targets: [terrain], canEndOnAlly: false })).toBeUndefined();
     expect(service.plan({ name: END_TURN_ACTION, game: game() })).toBeDefined();
     expect(service.plan({ name: NEW_MAP_ACTION, target: { scope: "map", name: "spann-island" } })).toBeDefined();
+  });
+
+  it("plans the shutdown and the save of all objects with the handlers of their names, on no game", () => {
+    const { service } = createWorld();
+
+    expect(service.plan({ name: SHUTDOWN_ACTION })).toEqual({ name: SHUTDOWN_ACTION });
+    expect(service.plan({ name: SAVE_ALL_ACTION })).toEqual({ name: SAVE_ALL_ACTION });
   });
 
   it("refuses to plan an action of no handler", () => {

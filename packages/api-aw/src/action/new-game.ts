@@ -8,6 +8,7 @@ import type { GameObject } from "../object/game";
 import type { MapObjectInput } from "../object/map";
 import type { OutpostObject } from "../object/outpost";
 import type { PlayerObject } from "../object/player";
+import type { TeamObject } from "../object/team";
 import type { UnitObject } from "../object/unit";
 
 export type NewGameActionInput = ActionInput & MapObjectInput & {
@@ -17,6 +18,7 @@ export type NewGameActionInput = ActionInput & MapObjectInput & {
 export type NewGameActionPlan = ActionPlan & {
   game: GameObject;
   players: PlayerObject[];
+  teams: TeamObject[];
   outposts: OutpostObject[];
   deploys: DeployObject[];
   units: UnitObject[];
@@ -29,6 +31,7 @@ export type NewGameActionPlan = ActionPlan & {
 export type NewGameActionResult = ActionResult & {
   game: GameObject;
   players: PlayerObject[];
+  teams: TeamObject[];
   outposts: OutpostObject[];
   deploys: DeployObject[];
   units: UnitObject[];

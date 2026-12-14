@@ -61,8 +61,8 @@ const idsOf = (body: { identifier: { id: string } }[]) => body.map(({ identifier
 const scopesOf = ({ scope, children }: ObjectRoute): string => (children.length > 0 ? `${scope} > (${children.map(scopesOf).join(", ")})` : scope);
 
 describe("OBJECT_ROUTES", () => {
-  it("puts the players, outposts, units and wins under their game, the deploy of an outpost and the objects of a unit under them, and the terrain under its map", () => {
-    expect(OBJECT_ROUTES.map(scopesOf)).toEqual(["game > (player, outpost > (deploy), unit > (move, attack, transport, capture, supply, stealth), win)", "map > (terrain)"]);
+  it("puts the players, teams, outposts, units and wins under their game, the deploy of an outpost and the objects of a unit under them, and the terrain under its map", () => {
+    expect(OBJECT_ROUTES.map(scopesOf)).toEqual(["game > (player, team, outpost > (deploy), unit > (move, attack, transport, capture, supply, stealth), win)", "map > (terrain)"]);
   });
 });
 

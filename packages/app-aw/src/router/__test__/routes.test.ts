@@ -14,6 +14,7 @@ const tank = (): UnitObject => objects().load<UnitObject>(AppScope.Unit, { id: "
 describe("ACTION_ROUTES", () => {
   it.each([
     ["new-map", undefined, ["mapName"]],
+    ["shutdown", undefined, []],
     ["new-game", "map", ["gameName"]],
     ["end-turn", "game", []],
     ["resign", "game", []],
@@ -31,8 +32,12 @@ describe("ACTION_ROUTES", () => {
     expect(route.arguments.map(({ key }) => key)).toEqual(keys);
   });
 
-  it("has new maps as the only server action: a new game is made on its map", () => {
-    expect(ACTION_ROUTES.filter(({ scope }) => scope === undefined).map(({ name }) => name)).toEqual(["new-map"]);
+  it("has new maps and the shutdown as the only server actions: a new game is made on its map", () => {
+    expect(ACTION_ROUTES.filter(({ scope }) => scope === undefined).map(({ name }) => name)).toEqual(["new-map", "shutdown"]);
+  });
+
+  it("builds the shutdown by its name alone", () => {
+    expect(routeOf("shutdown").getInput(objects(), "shutdown", {}, [])).toEqual({ name: "shutdown" });
   });
 
   it("has no route for waiting, joining or loading: moving carries out each, as the square its path ends on implies", () => {
@@ -203,11 +208,11 @@ describe("ACTION_ROUTES", () => {
 
 describe("PASSIVE_ROUTES", () => {
   /** The routes that start a turn, the end of the game that can come first, and the end of the turn that follows a resignation, which all build on the game as it is saved. */
-  const turnRoutes = () => PASSIVE_ROUTES.filter(({ follows }) => follows.includes("resign") || follows.includes("end-turn"));
+  const turnRoutes = () => PASSIVE_ROUTES.filter(({ name, follows }) => name !== "save-all" && (follows.includes("resign") || follows.includes("end-turn")));
   const routeOfPassive = (name: string, follows: string) => PASSIVE_ROUTES.find((route) => route.name === name && route.follows.includes(follows))!;
   const player = (id: string, order: number) => ({ identifier: { id, gameId: "game-1" }, definition: { scope: "player", name: "orange-star" }, order, funds: 0, defeated: true });
 
-  it("follow a resignation with the end of the turn, the end of a turn with the end of the game, the start of a turn with the daily fuel, the funds, the repair and the supply of all units, and each win condition the action that can meet it", () => {
+  it("follow a resignation with the end of the turn, the end of a turn with the end of the game, the start of a turn with the daily fuel, the funds, the repair and the supply of all units, each win condition the action that can meet it, and the end of a turn and a shutdown with the save of all objects, last", () => {
     expect(PASSIVE_ROUTES.map(({ name, follows }) => [name, follows])).toEqual([
       ["end-turn", ["resign"]],
       ["end-turn", ["lose-units"]],
@@ -219,6 +224,7 @@ describe("PASSIVE_ROUTES", () => {
       ["lose-headquarters", ["capture"]],
       ["lose-units", ["attack"]],
       ["lose-fuel", ["spend-fuel"]],
+      ["save-all", ["end-turn", "shutdown"]],
     ]);
   });
 
@@ -237,6 +243,16 @@ describe("PASSIVE_ROUTES", () => {
   it("build nothing that starts a turn on a game that is not saved", () => {
     const result = { name: "end-turn", game: { ...game(), identifier: { id: "nope" } }, units: [] };
     expect(turnRoutes().map(({ name, getInput }) => getInput(objects(), name, result))).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
+  });
+
+  it("build the save of all objects by its name alone, whatever it follows, even a game that is not saved", () => {
+    const route = routeOfPassive("save-all", "end-turn");
+    const ended = { name: "end-turn", game: game(), units: [] };
+    const unsaved = { ...ended, game: { ...game(), identifier: { id: "nope" } } };
+
+    expect(route.getInput(objects(), "save-all", ended)).toEqual({ name: "save-all" });
+    expect(route.getInput(objects(), "save-all", unsaved)).toEqual({ name: "save-all" });
+    expect(route.getInput(objects(), "save-all", { name: "shutdown" })).toEqual({ name: "save-all" });
   });
 
   it("build the end of the turn after a loss of units only when a defeated player had the turn, and the game goes on", () => {

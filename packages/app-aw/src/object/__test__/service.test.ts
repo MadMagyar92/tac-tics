@@ -196,6 +196,22 @@ describe("AWObjectServiceImpl", () => {
         });
     });
 
+    describe("saving all", () => {
+        it("writes the objects every scope holds to its object file, which holds what was read until then", () => {
+            const { directory, appConfig } = copyConfig();
+            const service = new AWObjectServiceImpl(appConfig);
+            service.delete("unit", { id: "unit-1", gameId: "game-1" } as Id);
+            service.delete("game", { id: "game-1" });
+            expect(readObjects(objectFile(directory, "game")).map(({ identifier }) => identifier.id)).toContain("game-1");
+
+            service.saveAll();
+
+            expect(readObjects(objectFile(directory, "game")).map(({ identifier }) => identifier.id)).not.toContain("game-1");
+            expect(readObjects(objectFile(directory, "unit")).map(({ identifier }) => identifier.id)).not.toContain("unit-1");
+            for (const scope of scopes) expect(readObjects(objectFile(directory, scope)), scope).toEqual([...service.loadAll(scope).values()]);
+        });
+    });
+
     describe("rejecting a config that cannot be used", () => {
         it("fails when the app config cannot be read", () => {
             const { directory } = copyConfig();

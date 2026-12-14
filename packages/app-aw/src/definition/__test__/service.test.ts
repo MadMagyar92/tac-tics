@@ -24,11 +24,12 @@ describe("AWDefinitionServiceImpl", () => {
             ["attack", 20],
             ["capture", 2],
             ["deploy", 3],
-            ["game", 3],
+            ["game", 7],
             ["move", 7],
             ["outpost", 5],
             ["player", 5],
             ["supply", 1],
+            ["team", 3],
             ["terrain", 9],
             ["transport", 4],
             ["unit", 18],
@@ -41,7 +42,7 @@ describe("AWDefinitionServiceImpl", () => {
 
         it("serves what the files say", () => {
             const service = new AWDefinitionServiceImpl(realAppConfig);
-            expect(service.get({ scope: "game", name: "2-player" })).toEqual({ definition: { scope: "game", name: "2-player" }, turnsMax: 100, playersMax: 2, unitsMax: 50 });
+            expect(service.get({ scope: "game", name: "2-player" })).toEqual({ definition: { scope: "game", name: "2-player" }, turnsMax: 100, playersMax: 2, unitsMax: 50, teams: [] });
             expect(service.get({ scope: "stealth", name: "sub" })).toEqual({ definition: { scope: "stealth", name: "sub" }, cost: 5, allowed: ["cruiser", "sub"].map((name) => ({ unit: { scope: "unit", name } })) });
             expect(service.get({ scope: "player", name: "orange-star" })).toEqual({ definition: { scope: "player", name: "orange-star" }, fundsMax: 999999 });
             expect(service.get({ scope: "terrain", name: "mountain" })).toEqual({ definition: { scope: "terrain", name: "mountain" }, defense: 4 });

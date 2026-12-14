@@ -14,6 +14,7 @@ import type {
   OutpostObject,
   PlayerObject,
   StealthDefinition,
+  TeamObject,
   TerrainObject,
   TransportObject,
   UnitDefinition,
@@ -107,10 +108,10 @@ const players: PlayerObject[] = [
 ];
 
 /**
- * A definition service and an object service, holding the attack objects of the attacker and the target, `players`, `units`, `transports` and the `squares` of
- * terrain and outposts, that remember what they were asked for. Units can be saved too, but are only remembered: `savedUnits`.
+ * A definition service and an object service, holding the attack objects of the attacker and the target, `players`, `units`, `transports`, the `squares` of
+ * terrain and outposts and the `teams`, none by default, that remember what they were asked for. Units can be saved too, but are only remembered: `savedUnits`.
  */
-function createWorld(ammo: Record<string, number> = {}, units: UnitObject[] = [], transports: TransportObject[] = [], squares: (TerrainObject | OutpostObject)[] = []) {
+function createWorld(ammo: Record<string, number> = {}, units: UnitObject[] = [], transports: TransportObject[] = [], squares: (TerrainObject | OutpostObject)[] = [], teams: TeamObject[] = []) {
   const known = new Map(definitions.map((definition) => [`${definition.definition.scope}:${definition.definition.name}`, definition]));
   const requested: DefinitionKey[] = [];
   const definitionService: DefinitionService = {
@@ -167,6 +168,9 @@ function createWorld(ammo: Record<string, number> = {}, units: UnitObject[] = []
       if (scope === "transport") {
         return new Map(transports.filter(({ identifier }) => identifier.gameId === gameId).map((transport) => [transport.identifier, transport])) as unknown as Map<O["identifier"], O>;
       }
+      if (scope === "team") {
+        return new Map(teams.filter(({ identifier }) => identifier.gameId === gameId).map((team) => [team.identifier, team])) as unknown as Map<O["identifier"], O>;
+      }
       if (scope === "unit") {
         return new Map(units.filter(({ identifier }) => identifier.gameId === gameId).map((unit) => [unit.identifier, unit])) as unknown as Map<O["identifier"], O>;
       }
@@ -202,6 +206,9 @@ function createWorld(ammo: Record<string, number> = {}, units: UnitObject[] = []
       attackOnly(scope);
       loaded.push(identifier as UnitReferenceId);
       return stored.get(storeKey(identifier as UnitReferenceId)) as unknown as O | undefined;
+    },
+    saveAll: () => {
+      throw new Error("unexpected saveAll");
     },
     delete<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]) {
       deletes.push(scope);
@@ -288,6 +295,12 @@ const terrainAt = (name: string, x = 1, mapId = "m1"): TerrainObject => ({ ident
 /** The outpost of the kind `name` at (`x`, 0) of the game `gameId`. */
 const outpostAt = (name: string, x = 1, gameId = "g1"): OutpostObject => ({ identifier: { id: `${name}-${x}`, gameId }, definition: key("outpost", name), position: { x, y: 0 }, playerId: undefined, deployId: undefined });
 
+/** The teams of a game of teams: p1 and p3 on team-1, and p2 on team-2. */
+const teams: TeamObject[] = [
+  { identifier: { id: "team-1", gameId: "g1" }, definition: key("team", "2-player"), playerIds: ["p1", "p3"] },
+  { identifier: { id: "team-2", gameId: "g1" }, definition: key("team", "2-player"), playerIds: ["p2"] },
+];
+
 /** The saved units that are the target, leaving out the attacker. */
 const savedTargets = (savedUnits: UnitObject[]) => savedUnits.filter((unit) => unit.identifier.id === "target");
 
@@ -318,6 +331,16 @@ describe("AttackActionHandler", () => {
       it("is false when the target belongs to the same player", () => {
         const { handler } = createWorld();
         expect(handler.plan(attack(attacker("infantry", { playerId: "p1" }), target("infantry", { playerId: "p1" })))).toBeUndefined();
+      });
+
+      it("is false when the target belongs to a teammate of the attacker's player", () => {
+        const { handler } = createWorld({}, [], [], [], teams);
+        expect(handler.plan(attack(attacker("infantry"), target("infantry", { playerId: "p3" })))).toBeUndefined();
+      });
+
+      it("is true when the target belongs to a player on another team", () => {
+        const { handler } = createWorld({}, [], [], [], teams);
+        expect(handler.plan(attack(attacker("infantry"), target("infantry")))).toBeDefined();
       });
 
       it("is false when the attacker is not in the action's game", () => {
@@ -1158,6 +1181,13 @@ describe("AttackActionHandler on a target in stealth", () => {
   it("attacks a target in stealth that a unit of the attacker's player is next to, with a unit its stealth allows", () => {
     const ally = unit("ally", "infantry", { playerId: "p1", x: 2 });
     const { handler } = createWorld({}, [attacker("artillery"), ally, hiddenTank()]);
+
+    expect(handler.plan(attack(attacker("artillery"), hiddenTank()))).toMatchObject({ target: hiddenTank() });
+  });
+
+  it("attacks a target in stealth that a unit of a teammate of the attacker's player is next to, since a team shares what it sees", () => {
+    const teammate = unit("teammate", "infantry", { playerId: "p3", x: 2 });
+    const { handler } = createWorld({}, [attacker("artillery"), teammate, hiddenTank()], [], [], teams);
 
     expect(handler.plan(attack(attacker("artillery"), hiddenTank()))).toMatchObject({ target: hiddenTank() });
   });

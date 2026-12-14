@@ -42,11 +42,14 @@ import {
   type OutpostObjectInput,
   type ResignActionInput,
   type ResignActionResult,
+  type ShutdownActionInput,
+  type ShutdownActionResult,
   type SpendFuelActionResult,
   type StealthActionInput,
   type StealthActionResult,
   type SupplyActionInput,
   type SupplyActionResult,
+  type TeamObject,
   type TerrainObject,
   type TransportActionInput,
   type TransportActionResult,
@@ -76,10 +79,12 @@ import { LOSE_FUEL_ACTION } from "../action/passive/lose-fuel";
 import { LOSE_HEADQUARTERS_ACTION } from "../action/passive/lose-headquarters";
 import { LOSE_UNITS_ACTION } from "../action/passive/lose-units";
 import { REPAIR_ALL_ACTION } from "../action/passive/repair-all";
+import { SAVE_ALL_ACTION } from "../action/passive/save-all";
 import { SPEND_FUEL_ACTION } from "../action/passive/spend-fuel";
 import { SUPPLY_ALL_ACTION } from "../action/passive/supply-all";
 import { RESIGN_ACTION } from "../action/resign";
-import { getUnitAtPosition } from "../common/getters";
+import { SHUTDOWN_ACTION } from "../action/shutdown";
+import { getTeammateIdsFromTeams, getUnitAtPosition } from "../common/getters";
 import { isVisibleTo } from "../common/validators";
 
 /**
@@ -93,6 +98,7 @@ export const OBJECT_ROUTES: ObjectRoute[] = [
     scope: AppScope.Game,
     children: [
       { scope: AppScope.Player, children: [] },
+      { scope: AppScope.Team, children: [] },
       { scope: AppScope.Outpost, children: [{ scope: AppScope.Deploy, children: [] }] },
       {
         scope: AppScope.Unit,
@@ -113,12 +119,12 @@ export const OBJECT_ROUTES: ObjectRoute[] = [
 
 /**
  * The routes of every action, each linked to the route of the objects it acts on, with the arguments it reads from the sections of its path.
- * New maps are server actions, new games act on a map, ending the turn and resigning on a game, deploying on an outpost, and attacking, capturing, transporting (unloading), supplying, going into stealth or out of it, and moving on a unit.
+ * New maps and the shutdown are server actions, new games act on a map, ending the turn and resigning on a game, deploying on an outpost, and attacking, capturing, transporting (unloading), supplying, going into stealth or out of it, and moving on a unit.
  * The last argument of each action of a unit is the path the unit moves along before it acts, which is optional: left off, the unit acts where it stands. The move is
  * planned first, then the action on the unit as the move leaves it, before either is saved.
  * Moving carries out the action the square the move leaves the unit on implies: a wait on an empty square, or its own, and on another unit, the only other square a move
  * can end on, a join into the ally of its kind there, or else a load into the transporter there, found as a capture finds its outpost, and gives a join the unit's move
- * as the move leaves it, since it joins the fuel the path left. An attack lists and finds only the targets the unit's player can see.
+ * as the move leaves it, since it joins the fuel the path left. An attack lists and finds only the targets the unit's player and their teammates can see.
  * A move a unit the player cannot see interrupts, such as a dived sub, turns every action of a unit into a wait where the move stops, with the move saved, unless it
  * stops on another unit's square, which nothing can be carried out on.
  * The actions that follow another have their own routes, in {@link PASSIVE_ROUTES}.
@@ -137,6 +143,12 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
       const target = getValueFromKey<DefinitionKey>(values, "mapName");
       return { name, ...input, target };
     },
+  }),
+  defineAction<ObjectInput, ShutdownActionInput, ShutdownActionResult>({
+    name: SHUTDOWN_ACTION,
+    scope: undefined,
+    arguments: [],
+    getInput: (_objectService, name, input) => ({ name, ...input }),
   }),
   defineAction<MapObjectInput, NewGameActionInput, NewGameActionResult>({
     name: NEW_GAME_ACTION,
@@ -273,6 +285,7 @@ const START_TURN = [END_TURN_ACTION, NEW_GAME_ACTION];
  * Each win condition follows the action that can meet it: a completed capture, which can take a headquarters, an attack that destroys the last units of either side, and the daily fuel that destroys
  * the last units of the player whose turn it is. A defeat on the turn of the defeated player, by an attack, is followed by the end of their turn, unless the game is over.
  * The end of a turn that reaches the turns max of the game is followed by the end of the game first, so the start of the next turn is refused once the game is over.
+ * The end of a turn, once every action that follows it is carried out, and a shutdown are followed last by the save of all objects, which writes them to storage.
  */
 export const PASSIVE_ROUTES: PassiveRoute<ActionResult>[] = [
   { name: END_TURN_ACTION, follows: [RESIGN_ACTION], getInput: getGameInput },
@@ -285,6 +298,7 @@ export const PASSIVE_ROUTES: PassiveRoute<ActionResult>[] = [
   { name: LOSE_HEADQUARTERS_ACTION, follows: [CAPTURE_ACTION], getInput: getInputFromCapture },
   { name: LOSE_UNITS_ACTION, follows: [ATTACK_ACTION], getInput: getInputFromAttack },
   { name: LOSE_FUEL_ACTION, follows: [SPEND_FUEL_ACTION], getInput: getInputFromSpentFuel },
+  { name: SAVE_ALL_ACTION, follows: [END_TURN_ACTION, SHUTDOWN_ACTION], getInput: getServerInput },
 ];
 
 function defineAction<I extends ObjectInput, J extends ActionInput & I, R extends ActionResult>(
@@ -300,16 +314,21 @@ function getValueFromKey<O extends ActionRouteValue>(values: ActionRouteValueEnt
 function loadVisibleUnitFromGame(objectService: ObjectService, game: GameObject, unit: UnitObject, id: string): UnitObject | undefined {
   const target = loadUnitFromGame(objectService, game.identifier.id, id);
   const units = [...objectService.loadAllFromGame<UnitObject>(AppScope.Unit, game.identifier.id).values()];
-  return target && isVisibleTo(target, unit.playerId, units) ? target : undefined;
+  return target && isVisibleTo(target, loadTeammateIdsFromGame(objectService, game.identifier.id, unit.playerId), units) ? target : undefined;
 }
 
 function loadUnitFromGame(objectService: ObjectService, gameId: string, id: string): UnitObject | undefined {
   return objectService.load<UnitObject>(AppScope.Unit, { id, gameId });
 }
 
+function loadTeammateIdsFromGame(objectService: ObjectService, gameId: string, playerId: string): string[] {
+  return getTeammateIdsFromTeams([...objectService.loadAllFromGame<TeamObject>(AppScope.Team, gameId).values()], playerId);
+}
+
 function loadVisibleOthersFromGame(objectService: ObjectService, game: GameObject, unit: UnitObject): UnitObject[] {
   const units = [...objectService.loadAllFromGame<UnitObject>(AppScope.Unit, game.identifier.id).values()];
-  return units.filter((other) => other.identifier.id !== unit.identifier.id && isVisibleTo(other, unit.playerId, units));
+  const teammateIds = loadTeammateIdsFromGame(objectService, game.identifier.id, unit.playerId);
+  return units.filter((other) => other.identifier.id !== unit.identifier.id && isVisibleTo(other, teammateIds, units));
 }
 
 function getWaitInput(objectService: ObjectService, { game, unit }: UnitObjectInput): WaitActionInput | undefined {
@@ -401,4 +420,8 @@ function getInputFromDestroyed(objectService: ObjectService, name: string, destr
 
 function getInputFromSpentFuel(objectService: ObjectService, name: string, { destroyed }: SpendFuelActionResult): LoseUnitsActionInput | undefined {
   return getInputFromDestroyed(objectService, name, destroyed);
+}
+
+function getServerInput(_objectService: ObjectService, name: string): ActionInput {
+  return { name };
 }

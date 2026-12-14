@@ -12,6 +12,7 @@ import {
   type PlayerObject,
   type StealthObject,
   type SupplyObject,
+  type TeamObject,
   type TerrainObject,
   type TransportObject,
   type UnitDefinition,
@@ -245,6 +246,24 @@ export function fillNewPlayer(gameId: string, id: string, key: DefinitionKey, or
 };
 
 /**
+ * Fill a new team of a game, with the ids of the players on it.
+ * The key and the ids are copied, so the team shares neither with its definition or the list given.
+ *
+ * @param gameId game the team is in
+ * @param id identifier of the new team
+ * @param key team definition of the team
+ * @param playerIds ids of the players on the team
+ * @returns the new team
+ */
+export function fillNewTeam(gameId: string, id: string, key: DefinitionKey, playerIds: string[]): TeamObject {
+  return {
+    identifier: { id, gameId },
+    definition: { ...key },
+    playerIds: [...playerIds],
+  };
+};
+
+/**
  * Fill a new deploy for an outpost, which marks the outpost as one that deploys the units of its deploy definition.
  * The key is copied, so the deploy does not share it with its definition.
  *
@@ -319,22 +338,23 @@ export function fillNewStealth(gameId: string, unitId: string, id: string, key: 
 };
 
 /**
- * Fill a new win of a game, won by a player or drawn, on the turn the game ends, for the reason of the passive action that ends it.
+ * Fill a new win of a game, won by a player or a team, or drawn, on the turn the game ends, for the reason of the passive action that ends it.
  * The key is copied, so the win does not share it with its definition, which names the win condition that is met.
  *
  * @param gameId game that is over
  * @param id identifier of the new win
  * @param key win definition of the win condition that is met
- * @param playerId player who wins, or `undefined` for a draw
+ * @param winner player who wins a free-for-all, or team who wins a game of teams, neither for a draw
  * @param turn turn the game ends on
  * @param reason name of the passive action that ends the game
  * @returns the new win
  */
-export function fillNewWin(gameId: string, id: string, key: DefinitionKey, playerId: string | undefined, turn: number, reason: string): WinObject {
+export function fillNewWin(gameId: string, id: string, key: DefinitionKey, winner: Pick<WinObject, "playerId" | "teamId">, turn: number, reason: string): WinObject {
   return {
     identifier: { id, gameId },
     definition: { ...key },
-    playerId,
+    playerId: winner.playerId,
+    teamId: winner.teamId,
     turn,
     reason,
   };
@@ -482,6 +502,16 @@ export function generateCaptureId(ids: string[]): string {
  */
 export function generateStealthId(ids: string[]): string {
   return generateId(AppScope.Stealth, ids);
+};
+
+/**
+ * Generate the next team identifier.
+ *
+ * @param ids identifiers already taken
+ * @returns the next team identifier
+ */
+export function generateTeamId(ids: string[]): string {
+  return generateId(AppScope.Team, ids);
 };
 
 /**

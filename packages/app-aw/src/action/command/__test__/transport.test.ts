@@ -103,6 +103,7 @@ function createWorld(units: UnitObject[] = [], transports: TransportObject[] = [
       const objects: BaseObject<UnitReferenceId>[] = scope === "move" ? moves : scope === "transport" ? storedTransports : unexpected(`load in the scope "${scope}"`);
       return structuredClone(objects.find((loaded) => isSame(loaded.identifier, identifier as UnitReferenceId))) as O | undefined;
     },
+    saveAll: () => unexpected("saveAll"),
     delete: () => unexpected("delete"),
     save<O extends BaseObject<Id>>(scope: string, object: O) {
       saves.push(scope);

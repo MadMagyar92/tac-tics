@@ -8,12 +8,13 @@ import {
   type OutpostDefinition,
   type OutpostObject,
   type PlayerObject,
+  type TeamObject,
   type UnitObject,
   type WinObject,
 } from "@tac-tics/api-aw";
 import { deleteUnit } from "../../common/deleters";
 import { fillNewWin, generateWinId } from "../../common/fillers";
-import { getWinnerIdFromPlayers } from "../../common/getters";
+import { getWinnerFromTeams } from "../../common/getters";
 
 export const LOSE_HEADQUARTERS_ACTION = "lose-headquarters";
 
@@ -22,8 +23,8 @@ export const LOSE_HEADQUARTERS_ACTION = "lose-headquarters";
  * player not yet defeated is checked at once and flagged as defeated or not, the units of each player it defeats go, along with everything each holds, and
  * their outposts are given to the player who captured.
  *
- * It has no route of its own. Once a single player is left undefeated, the game records them as its winner, in a win of the win definition headquarters, whose reason is the name of this action;
- * until then, the turn of the capturer goes on.
+ * It has no route of its own. Once the players left undefeated are all teammates, or a single player is left in a free-for-all, the game records their team, or them, as its winner, in a win
+ * of the win definition headquarters, whose reason is the name of this action; until then, the turn of the capturer goes on.
  */
 export class LoseHeadquartersActionHandler implements ActionHandler<LoseHeadquartersActionInput, LoseHeadquartersActionPlan, LoseHeadquartersActionResult> {
   constructor(
@@ -48,8 +49,9 @@ export class LoseHeadquartersActionHandler implements ActionHandler<LoseHeadquar
 
     const units = [...this.objectService.loadAllFromGame<UnitObject>(AppScope.Unit, game.identifier.id).values()].filter((unit) => defeatedIds.includes(unit.playerId));
     const held = outposts.filter((outpost) => outpost.playerId !== undefined && defeatedIds.includes(outpost.playerId));
-    const winnerId = getWinnerIdFromPlayers(players);
-    const win = winnerId ? this.createWin(game.identifier.id, winnerId, game.turn) : undefined;
+    const teams = [...this.objectService.loadAllFromGame<TeamObject>(AppScope.Team, game.identifier.id).values()];
+    const winner = getWinnerFromTeams(teams, players.filter(({ defeated }) => !defeated).map(({ identifier }) => identifier.id));
+    const win = winner && this.createWin(game.identifier.id, winner, game.turn);
     return { name: LOSE_HEADQUARTERS_ACTION, game, playerId, players, units, outposts: held, win };
   }
 
@@ -57,9 +59,9 @@ export class LoseHeadquartersActionHandler implements ActionHandler<LoseHeadquar
     return this.definitionService.get<OutpostDefinition>(definition)?.headquarters ?? false;
   }
 
-  private createWin(gameId: string, playerId: string, turn: number): WinObject {
+  private createWin(gameId: string, winner: Pick<WinObject, "playerId" | "teamId">, turn: number): WinObject {
     const ids = [...this.objectService.loadAllFromGame<WinObject>(AppScope.Win, gameId).values()].map(({ identifier }) => identifier.id);
-    return fillNewWin(gameId, generateWinId(ids), { scope: AppScope.Win, name: "headquarters" }, playerId, turn, LOSE_HEADQUARTERS_ACTION);
+    return fillNewWin(gameId, generateWinId(ids), { scope: AppScope.Win, name: "headquarters" }, winner, turn, LOSE_HEADQUARTERS_ACTION);
   }
 
   preview({ game, playerId, players, units, outposts, win }: LoseHeadquartersActionPlan): LoseHeadquartersActionResult {

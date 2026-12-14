@@ -76,6 +76,10 @@ export {
   RepairAllActionHandler,
 } from "./action/passive/repair-all";
 export {
+  SAVE_ALL_ACTION,
+  SaveAllActionHandler,
+} from "./action/passive/save-all";
+export {
   SPEND_FUEL_ACTION,
   SpendFuelActionHandler,
 } from "./action/passive/spend-fuel";
@@ -91,21 +95,29 @@ export {
   AWActionServiceImpl,
 } from "./action/service";
 export {
+  SHUTDOWN_ACTION,
+  ShutdownActionHandler,
+} from "./action/shutdown";
+export {
   fillNewAttack,
   fillNewMove,
   fillNewStealth,
+  fillNewTeam,
   fillNewUnit,
   fillNewWin,
   generateAttackId,
   generateId,
   generateMoveId,
   generateStealthId,
+  generateTeamId,
   generateUnitId,
   generateWinId,
 } from "./common/fillers";
 export {
   getMoveCost,
+  getTeammateIdsFromTeams,
   getUnitAtPosition,
+  getWinnerFromTeams,
 } from "./common/getters";
 export {
   inMoveRange,
@@ -148,6 +160,9 @@ export {
 export {
   AWDefinitionServiceImpl,
 } from "./definition/service";
+export {
+  TeamDefinitionHandler,
+} from "./definition/team";
 export {
   TerrainDefinitionHandler,
 } from "./definition/terrain";
@@ -193,6 +208,9 @@ export {
 export {
   AWObjectServiceImpl,
 } from "./object/service";
+export {
+  TeamObjectHandler,
+} from "./object/team";
 export {
   TerrainObjectHandler,
 } from "./object/terrain";

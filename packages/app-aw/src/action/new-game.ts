@@ -1,4 +1,4 @@
-import type { ActionHandler, DefinitionKey, DefinitionService, ObjectService } from "@tac-tics/api";
+import type { ActionHandler, Definition, DefinitionKey, DefinitionService, ObjectService } from "@tac-tics/api";
 import {
   AppScope,
   type AttackDefinition,
@@ -18,6 +18,8 @@ import {
   type PlayerDefinition,
   type PlayerObject,
   type SupplyObject,
+  type TeamDefinition,
+  type TeamObject,
   type TransportObject,
   type UnitDefinition,
   type UnitObject,
@@ -28,11 +30,13 @@ import {
   fillNewGame,
   fillNewOutpost,
   fillNewPlayer,
+  fillNewTeam,
   fillNewUnit,
   generateDeployId,
   generateGameId,
   generateOutpostId,
   generatePlayerId,
+  generateTeamId,
   generateUnitId,
 } from "../common/fillers";
 
@@ -41,11 +45,13 @@ export const NEW_GAME_ACTION = "new-game";
 /**
  * Creates a game of a game definition on an existing map, with the players, outposts and units its map definition places, and a deploy for each outpost
  * whose definition deploys units. The players are the ones that hold the outposts and units of the map definition, taking their turns in the order they
- * first hold one, and the game starts on the first turn of the first of them, whose daily fuel, funds, repair and supply follow it, as they follow the end of a turn.
+ * first hold one, and dealt by that order onto the teams the game definition names, one onto each team in turn, passing over a team once it holds the
+ * players of its team definition, with a team no player is dealt onto left out, or onto no team in a free-for-all, whose game definition names none.
+ * The game starts on the first turn of the first of them, whose daily fuel, funds, repair and supply follow it, as they follow the end of a turn.
  *
- * A game is refused when the definition of its map is not defined, when the map definition names no players or more than the game definition
- * allows, or when a player, outpost, unit or attack it names is not defined. Everything in the game is saved before the game itself,
- * so a saved game always has its players, outposts and units.
+ * A game is refused when the definition of its map is not defined, when the map definition names no players, more than the game definition
+ * allows or more than its teams hold, or when a player, team, outpost, unit or attack it names is not defined. Everything in the game is saved
+ * before the game itself, so a saved game always has its players, outposts and units.
  */
 export class NewGameActionHandler implements ActionHandler<NewGameActionInput, NewGameActionPlan, NewGameActionResult> {
   constructor(
@@ -81,19 +87,30 @@ export class NewGameActionHandler implements ActionHandler<NewGameActionInput, N
       return undefined;
     }
 
-    const id = generateGameId([...this.objectService.loadAll<GameObject>(AppScope.Game).values()].map(({ identifier }) => identifier.id));
-    const players = this.fillPlayersFromMap(id, keys);
-    const outposts = this.fillOutpostsFromMap(id, players, mapDefinition.outposts);
-    const forces = this.fillUnitsFromMap(id, players, mapDefinition.units);
-    if (!outposts || !forces) {
+    const teamDefinitions = this.getDefinitions<TeamDefinition>(gameDefinition.teams);
+    if (!teamDefinitions) {
       return undefined;
     }
 
-    return { name: NEW_GAME_ACTION, game: fillNewGame(id, target, map.identifier.id), players, ...outposts, ...forces };
+    const id = generateGameId([...this.objectService.loadAll<GameObject>(AppScope.Game).values()].map(({ identifier }) => identifier.id));
+    const players = this.fillPlayersFromMap(id, keys);
+    const teams = this.fillTeamsFromPlayers(id, players.map(({ identifier }) => identifier.id), teamDefinitions);
+    const outposts = this.fillOutpostsFromMap(id, players, mapDefinition.outposts);
+    const forces = this.fillUnitsFromMap(id, players, mapDefinition.units);
+    if (!teams || !outposts || !forces) {
+      return undefined;
+    }
+
+    return { name: NEW_GAME_ACTION, game: fillNewGame(id, target, map.identifier.id), players, teams, ...outposts, ...forces };
   }
 
   private getPlayersFromMap(placements: (MapOutpostDefinition | MapUnitDefinition)[]): DefinitionKey[] {
     return placements.reduce<DefinitionKey[]>((players, { player }) => (player && !players.some((key) => sameKey(key, player)) ? [...players, { ...player }] : players), []);
+  }
+
+  private getDefinitions<T extends Definition>(keys: DefinitionKey[]): T[] | undefined {
+    const definitions = keys.map((key) => this.definitionService.get<T>(key));
+    return definitions.every((definition): definition is T => definition !== undefined) ? definitions : undefined;
   }
 
   private fillPlayersFromMap(gameId: string, keys: DefinitionKey[]): PlayerObject[] {
@@ -102,6 +119,31 @@ export class NewGameActionHandler implements ActionHandler<NewGameActionInput, N
       players.push(fillNewPlayer(gameId, generatePlayerId(players.map(({ identifier }) => identifier.id)), key, order));
     }
     return players;
+  }
+
+  private fillTeamsFromPlayers(gameId: string, playerIds: string[], definitions: TeamDefinition[]): TeamObject[] | undefined {
+    if (definitions.length === 0) {
+      return [];
+    }
+
+    const dealt = definitions.map((): string[] => []);
+    let next = 0;
+    for (const playerId of playerIds) {
+      const index = definitions.map((_definition, offset) => (next + offset) % definitions.length).find((team) => dealt[team].length < definitions[team].playersMax);
+      if (index === undefined) {
+        return undefined;
+      }
+      dealt[index].push(playerId);
+      next = index + 1;
+    }
+
+    const teams: TeamObject[] = [];
+    for (const [index, ids] of dealt.entries()) {
+      if (ids.length > 0) {
+        teams.push(fillNewTeam(gameId, generateTeamId(teams.map(({ identifier }) => identifier.id)), definitions[index].definition, ids));
+      }
+    }
+    return teams;
   }
 
   private fillOutpostsFromMap(gameId: string, players: PlayerObject[], placements: MapOutpostDefinition[]): Pick<NewGameActionPlan, "outposts" | "deploys"> | undefined {
@@ -139,7 +181,7 @@ export class NewGameActionHandler implements ActionHandler<NewGameActionInput, N
     for (const { definition: key, positions, player } of placements) {
       const playerId = this.getPlayerFromDefinition(players, player)?.identifier.id;
       const unitDefinition = this.definitionService.get<UnitDefinition>(key);
-      const attackDefinitions = unitDefinition && this.getAttackDefinitions(unitDefinition.attacks);
+      const attackDefinitions = unitDefinition && this.getDefinitions<AttackDefinition>(unitDefinition.attacks);
       if (!playerId || !unitDefinition || !attackDefinitions) {
         return undefined;
       }
@@ -160,18 +202,16 @@ export class NewGameActionHandler implements ActionHandler<NewGameActionInput, N
     return { units, moves, attacks, transports, supplies };
   }
 
-  private getAttackDefinitions(keys: DefinitionKey[]): AttackDefinition[] | undefined {
-    const definitions = keys.map((key) => this.definitionService.get<AttackDefinition>(key));
-    return definitions.every((definition): definition is AttackDefinition => definition !== undefined) ? definitions : undefined;
+  preview({ game, players, teams, outposts, deploys, units, moves, attacks, transports, supplies }: NewGameActionPlan): NewGameActionResult {
+    return { name: NEW_GAME_ACTION, game, players, teams, outposts, deploys, units, moves, attacks, transports, supplies };
   }
 
-  preview({ game, players, outposts, deploys, units, moves, attacks, transports, supplies }: NewGameActionPlan): NewGameActionResult {
-    return { name: NEW_GAME_ACTION, game, players, outposts, deploys, units, moves, attacks, transports, supplies };
-  }
-
-  commit({ game, players, outposts, deploys, units, moves, attacks, transports, supplies }: NewGameActionResult): boolean {
+  commit({ game, players, teams, outposts, deploys, units, moves, attacks, transports, supplies }: NewGameActionResult): boolean {
     for (const player of players) {
       this.objectService.save<PlayerObject>(AppScope.Player, player);
+    }
+    for (const team of teams) {
+      this.objectService.save<TeamObject>(AppScope.Team, team);
     }
     for (const outpost of outposts) {
       this.objectService.save<OutpostObject>(AppScope.Outpost, outpost);

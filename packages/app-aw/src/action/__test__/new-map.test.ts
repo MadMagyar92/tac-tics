@@ -66,6 +66,7 @@ function createWorld(maps: MapObject[] = [mapOf("map-1", "spann-island")]) {
     },
     loadAllFromGame: () => unexpected("loadAllFromGame"),
     load: () => unexpected("load"),
+    saveAll: () => unexpected("saveAll"),
     delete: () => unexpected("delete"),
     save<O extends BaseObject<Id>>(scope: string, object: O) {
       saves.push({ scope, object });

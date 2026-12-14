@@ -1,4 +1,4 @@
-import type { PlayerObject } from "@tac-tics/api-aw";
+import type { PlayerObject, TeamObject, WinObject } from "@tac-tics/api-aw";
 import { getRowsFromObjects, type Position, type Square } from "../grid.js";
 import { type GameState, loadGameFromServer } from "../server.js";
 import { getPlayerColor } from "../sprite.js";
@@ -22,7 +22,8 @@ const GAME_STYLE = `
  * `<tac-game>`: a game, drawn as the grid of the terrain and outposts of its map with its units on top, under a bar of the day and its players.
  *
  * It loads all it shows from the server in bulk whenever it is connected or its `game-id` or `server` attribute changes, and holds a `<tac-square>`
- * for each position of the grid. Clicking a square selects it and describes what is on it, below the grid, and the bar strikes out defeated players and names the winner of a game that is over, or a draw.
+ * for each position of the grid. Clicking a square selects it and describes what is on it, below the grid, and the bar names the team of each player on one, strikes out defeated players and names the
+ * winner of a game that is over, a player or the players of a team, or a draw.
  */
 export class TacGameElement extends HTMLElement {
   static readonly observedAttributes = ["game-id", "server"];
@@ -123,31 +124,46 @@ export class TacGameElement extends HTMLElement {
     return element;
   }
 
-  private createHeader({ game, players, win }: GameState, colors: ReadonlyMap<string, string>): HTMLElement {
+  private createHeader({ game, players, teams, win }: GameState, colors: ReadonlyMap<string, string>): HTMLElement {
     const header = document.createElement("header");
     const day = document.createElement("span");
     day.className = "day";
     day.textContent = `Day ${game.turn + 1}`;
-    header.append(day, ...[...players].sort((a, b) => a.order - b.order).map((player) => this.createPlayer(player, colors, player.order === game.playerTurn)));
+    const sorted = [...players].sort((a, b) => a.order - b.order);
+    header.append(day, ...sorted.map((player) => this.createPlayer(player, colors, player.order === game.playerTurn, this.getTeamNameFromPlayer(teams, player.identifier.id))));
     if (win) {
-      const winner = players.find(({ identifier }) => identifier.id === win.playerId);
       const banner = document.createElement("span");
       banner.className = "winner";
-      banner.textContent = winner ? `${getTitleFromName(winner.definition.name)} wins` : "Draw";
+      banner.textContent = this.describeWin(win, sorted, teams);
       header.append(banner);
     }
     return header;
   }
 
-  private createPlayer(player: PlayerObject, colors: ReadonlyMap<string, string>, isTurn: boolean): HTMLElement {
+  private createPlayer(player: PlayerObject, colors: ReadonlyMap<string, string>, isTurn: boolean, teamName: string | undefined): HTMLElement {
     const element = document.createElement("span");
     const swatch = document.createElement("span");
     element.className = isTurn ? "player turn" : "player";
     element.classList.toggle("defeated", player.defeated);
     swatch.className = "swatch";
     swatch.style.background = colors.get(player.identifier.id) ?? "";
-    element.append(swatch, `${getTitleFromName(player.definition.name)} · ${player.defeated ? "defeated" : `${player.funds} funds`}`);
+    const label = teamName ? ` · team ${teamName}` : "";
+    element.append(swatch, `${getTitleFromName(player.definition.name)}${label} · ${player.defeated ? "defeated" : `${player.funds} funds`}`);
     return element;
+  }
+
+  private getTeamNameFromPlayer(teams: TeamObject[], playerId: string): string | undefined {
+    const index = teams.findIndex(({ playerIds }) => playerIds.includes(playerId));
+    return index < 0 ? undefined : String.fromCharCode("A".charCodeAt(0) + index);
+  }
+
+  private describeWin(win: WinObject, players: PlayerObject[], teams: TeamObject[]): string {
+    const winnerIds = teams.find(({ identifier }) => identifier.id === win.teamId)?.playerIds ?? (win.playerId ? [win.playerId] : []);
+    const winners = players.filter(({ identifier }) => winnerIds.includes(identifier.id)).map(({ definition }) => getTitleFromName(definition.name));
+    if (winners.length === 0) {
+      return "Draw";
+    }
+    return winners.length === 1 ? `${winners[0]} wins` : `${winners.join(" and ")} win`;
   }
 
   private selectSquare(event: Event, footer: HTMLElement): void {

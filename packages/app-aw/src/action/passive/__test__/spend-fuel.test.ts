@@ -107,6 +107,7 @@ function createWorld(units: UnitObject[], moves: MoveObject[], transports: Trans
       const object = objects.find(({ identifier: candidate }) => JSON.stringify(candidate) === JSON.stringify(scope === "unit" ? { id, gameId } : { id, gameId, unitId }));
       return object && (structuredClone(object) as unknown as O);
     },
+    saveAll: () => unexpected("saveAll"),
     delete<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]) {
       deleted.push(`${scope}:${identifier.id}`);
       return (scope === "transport" ? transports.find(({ identifier: candidate }) => candidate.id === identifier.id) : undefined) as unknown as O | undefined;

@@ -63,16 +63,16 @@ export function isPlayerTurn(players: PlayerObject[], playerId: string, playerTu
 };
 
 /**
- * Check if a player can see a unit: any unit of their own, any unit that is not in stealth, and a unit in stealth next to one of their units.
- * Only the positions of the units given are compared, so they should be the units of a single game as they are saved.
+ * Check if a team can see a unit: any unit of the team, any unit that is not in stealth, and a unit in stealth next to one of the team's units.
+ * Only the positions of the units given are compared, so they should be the units of a single game as they are saved, and teammates share what they see.
  *
  * @param target unit that may be seen, with its player, stealth and position
- * @param playerId id of the player who may see it
- * @param units units to look through for one of the player's next to it
- * @returns `true` if the player can see the unit, `false` otherwise
+ * @param playerIds ids of the players on the team who may see it
+ * @param units units to look through for one of the team's next to it
+ * @returns `true` if the team can see the unit, `false` otherwise
  */
-export function isVisibleTo(target: UnitObject, playerId: string, units: UnitObject[]): boolean {
-  return target.playerId === playerId || !target.stealthId || units.some((unit) => unit.playerId === playerId && isNextTo(unit.position, target.position));
+export function isVisibleTo(target: UnitObject, playerIds: string[], units: UnitObject[]): boolean {
+  return playerIds.includes(target.playerId) || !target.stealthId || units.some((unit) => playerIds.includes(unit.playerId) && isNextTo(unit.position, target.position));
 };
 
 function isNextTo(a: Position, b: Position): boolean {

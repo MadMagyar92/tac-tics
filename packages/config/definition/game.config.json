@@ -3,18 +3,49 @@
     "definition": { "scope": "game", "name": "2-player" },
     "turnsMax": 100,
     "playersMax": 2,
-    "unitsMax": 50
+    "unitsMax": 50,
+    "teams": []
   },
   {
     "definition": { "scope": "game", "name": "3-player" },
     "turnsMax": 100,
     "playersMax": 3,
-    "unitsMax": 50
+    "unitsMax": 50,
+    "teams": []
   },
   {
     "definition": { "scope": "game", "name": "4-player" },
     "turnsMax": 100,
     "playersMax": 4,
-    "unitsMax": 50
+    "unitsMax": 50,
+    "teams": []
+  },
+  {
+    "definition": { "scope": "game", "name": "1-vs-2" },
+    "turnsMax": 100,
+    "playersMax": 3,
+    "unitsMax": 50,
+    "teams": [{ "scope": "team", "name": "1-player" }, { "scope": "team", "name": "2-player" }]
+  },
+  {
+    "definition": { "scope": "game", "name": "1-vs-3" },
+    "turnsMax": 100,
+    "playersMax": 4,
+    "unitsMax": 50,
+    "teams": [{ "scope": "team", "name": "1-player" }, { "scope": "team", "name": "3-player" }]
+  },
+  {
+    "definition": { "scope": "game", "name": "2-vs-2" },
+    "turnsMax": 100,
+    "playersMax": 4,
+    "unitsMax": 50,
+    "teams": [{ "scope": "team", "name": "2-player" }, { "scope": "team", "name": "2-player" }]
+  },
+  {
+    "definition": { "scope": "game", "name": "2-vs-1-vs-1" },
+    "turnsMax": 100,
+    "playersMax": 4,
+    "unitsMax": 50,
+    "teams": [{ "scope": "team", "name": "2-player" }, { "scope": "team", "name": "1-player" }, { "scope": "team", "name": "1-player" }]
   }
 ]

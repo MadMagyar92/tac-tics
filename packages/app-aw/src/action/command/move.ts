@@ -7,12 +7,13 @@ import {
   type MoveActionResult,
   type MoveDefinition,
   type MoveObject,
+  type TeamObject,
   type TransportObject,
   type UnitDefinition,
   type UnitObject,
 } from "@tac-tics/api-aw";
 import { samePosition } from "@tac-tics/app";
-import { getMoveCost, getUnitAtPosition } from "../../common/getters";
+import { getMoveCost, getTeammateIdsFromTeams, getUnitAtPosition } from "../../common/getters";
 import { inMoveRange, isTransported, isVisibleTo, sameGame } from "../../common/validators";
 
 export const MOVE_ACTION = "move";
@@ -21,10 +22,11 @@ export const MOVE_ACTION = "move";
  * Moves a unit along a path of terrain, one square at a time, for the action the unit takes at the end of it: the route of the action plans the move
  * first, then the action on the unit the move leaves, so a move has no route of its own. Each square must be next to the one before it, on the map or an outpost of
  * the game, and one the unit's move can enter for no more than its fuel. The whole path must fit within the unit's move range and its fuel,
- * no square of it may hold an enemy the unit's player can see, its last square may hold no other unit they can see but an ally, and only for a move that may end
- * on one, such as the move that joins or loads, and a unit that has moved or acted, or that a transporter holds, cannot move again.
+ * no square of it may hold an enemy the unit's player can see, one of a player on another team, though it may pass the units of teammates, its last square may hold
+ * no other unit they can see but an ally, and only for a move that may end on one, such as the move that joins or loads, and a unit that has moved or acted, or that
+ * a transporter holds, cannot move again.
  *
- * An enemy the player cannot see on the next square of the path, such as a dived sub none of their units is next to, interrupts the move: the unit stops where it is, spends only the fuel of the
+ * An enemy the player cannot see on the next square of the path, such as a dived sub none of their team's units is next to, interrupts the move: the unit stops where it is, spends only the fuel of the
  * squares it moved through, and still counts as moved, even when it never left its square. A move that ends on an ally leaves the unit on the ally's
  * square, for the action after it to take the unit off, as a join or a load does. A unit that leaves the outpost it is capturing gives up its capture, which is
  * deleted, so the capture starts over.
@@ -69,8 +71,9 @@ export class MoveActionHandler implements ActionHandler<MoveActionInput, MoveAct
       return undefined;
     }
 
+    const teammateIds = getTeammateIdsFromTeams([...this.objectService.loadAllFromGame<TeamObject>(AppScope.Team, game.identifier.id).values()], unit.playerId);
     const units = this.getOthersFromGame(game.identifier.id, unit.identifier.id);
-    const visible = units.filter((other) => isVisibleTo(other, unit.playerId, [unit, ...units]));
+    const visible = units.filter((other) => isVisibleTo(other, teammateIds, [unit, ...units]));
     const hidden = units.filter((other) => !visible.includes(other));
     const costs: number[] = [];
     const others: UnitObject[] = [];
@@ -78,11 +81,11 @@ export class MoveActionHandler implements ActionHandler<MoveActionInput, MoveAct
     for (const target of targets) {
       const cost = getMoveCost(moveDefinition, target);
       const other = getUnitAtPosition(visible, target.position);
-      if (!sameGame(game, target) || !inMoveRange(walker, target) || cost === undefined || cost > move.fuel || (other && other.playerId !== unit.playerId)) {
+      if (!sameGame(game, target) || !inMoveRange(walker, target) || cost === undefined || cost > move.fuel || (other && !teammateIds.includes(other.playerId))) {
         return undefined;
       }
       costs.push(cost);
-      const blocker = other ?? getUnitAtPosition(hidden, target.position);
+      const blocker = getUnitAtPosition(hidden, target.position);
       if (blocker) {
         others.push(blocker);
       }
@@ -119,8 +122,7 @@ export class MoveActionHandler implements ActionHandler<MoveActionInput, MoveAct
     let fuel = move.fuel;
     let interrupted = false;
     for (const [index, target] of targets.entries()) {
-      const other = getUnitAtPosition(others, target.position);
-      if (other && other.playerId !== unit.playerId) {
+      if (getUnitAtPosition(others, target.position)) {
         interrupted = true;
         break;
       }

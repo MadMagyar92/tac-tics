@@ -89,6 +89,11 @@ export {
   type RepairAllActionResult,
 } from "./action/passive/repair-all";
 export {
+  type SaveAllActionInput,
+  type SaveAllActionPlan,
+  type SaveAllActionResult,
+} from "./action/passive/save-all";
+export {
   type SpendFuelActionInput,
   type SpendFuelActionPlan,
   type SpendFuelActionResult,
@@ -103,6 +108,11 @@ export {
   type ResignActionPlan,
   type ResignActionResult,
 } from "./action/resign";
+export {
+  type ShutdownActionInput,
+  type ShutdownActionPlan,
+  type ShutdownActionResult,
+} from "./action/shutdown";
 export {
   type AttackDamageDefinition,
   type AttackDefinition,
@@ -146,6 +156,9 @@ export {
 export {
   type PlayerDefinition,
 } from "./definition/player";
+export {
+  type TeamDefinition,
+} from "./definition/team";
 export {
   type TerrainDefinition,
 } from "./definition/terrain";
@@ -194,6 +207,9 @@ export {
 export {
   type PlayerObject,
 } from "./object/player";
+export {
+  type TeamObject,
+} from "./object/team";
 export {
   type TerrainObject,
   type TerrainReferenceId,

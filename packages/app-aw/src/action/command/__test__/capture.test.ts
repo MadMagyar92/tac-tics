@@ -13,6 +13,7 @@ import type {
   GameObject,
   OutpostObject,
   PlayerObject,
+  TeamObject,
   TransportObject,
   UnitDefinition,
   UnitObject,
@@ -61,10 +62,10 @@ const players: PlayerObject[] = [
 ];
 
 /**
- * A capture handler on a definition service that knows `definitions`, and an object service that holds the `players`, `transports` and `captures`.
+ * A capture handler on a definition service that knows `definitions`, and an object service that holds the `players`, `transports`, `captures` and `teams`, none by default.
  * It remembers every save and delete, in order, and a saved capture is held from then on, so a later capture goes on with it.
  */
-function createWorld(transports: TransportObject[] = [], captures: CaptureObject[] = []) {
+function createWorld(transports: TransportObject[] = [], captures: CaptureObject[] = [], teams: TeamObject[] = []) {
   const known = new Map(definitions.map((definition) => [`${definition.definition.scope}:${definition.definition.name}`, definition]));
   const definitionService: DefinitionService = {
     get<D extends Definition>(requestedKey: DefinitionKey): D | undefined {
@@ -89,7 +90,7 @@ function createWorld(transports: TransportObject[] = [], captures: CaptureObject
   const objectService: ObjectService = {
     loadAll: () => unexpected("loadAll"),
     loadAllFromGame<O extends BaseObject<Id>>(scope: string, gameId: string) {
-      const objects: BaseObject<Id>[] = scope === "transport" ? transports : scope === "player" ? players : unexpected(`loadAllFromGame in the scope "${scope}"`);
+      const objects: BaseObject<Id>[] = scope === "transport" ? transports : scope === "player" ? players : scope === "team" ? teams : unexpected(`loadAllFromGame in the scope "${scope}"`);
       return new Map(objects.filter(({ identifier }) => "gameId" in identifier && identifier.gameId === gameId).map((object) => [object.identifier, object])) as unknown as Map<O["identifier"], O>;
     },
     load<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]) {
@@ -100,6 +101,7 @@ function createWorld(transports: TransportObject[] = [], captures: CaptureObject
       const capture = held.get(captureKey(identifier as UnitReferenceId));
       return capture && (structuredClone(capture) as unknown as O);
     },
+    saveAll: () => unexpected("saveAll"),
     delete<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]) {
       if (scope !== "capture") {
         return unexpected(`delete in the scope "${scope}"`);
@@ -244,6 +246,18 @@ describe("CaptureActionHandler", () => {
 
     expect(savedOutposts).toEqual([city({ playerId: "p1" })]);
     expect(savedUnits.map(({ captureId }) => captureId)).toEqual(["capture-1", undefined]);
+  });
+
+  it("refuses an outpost a teammate of the unit's player holds, and captures one a player on another team holds", () => {
+    const teams: TeamObject[] = [
+      { identifier: { id: "team-1", gameId: "g1" }, definition: key("team", "2-player"), playerIds: ["p1", "p3"] },
+      { identifier: { id: "team-2", gameId: "g1" }, definition: key("team", "2-player"), playerIds: ["p2"] },
+    ];
+    const { handler, calls } = createWorld([], [], teams);
+
+    expect(handler.plan(capture(capturer(), city({ playerId: "p3" })))).toBeUndefined();
+    expect(calls).toEqual([]);
+    expect(handler.plan(capture(capturer(), city({ playerId: "p2" })))).toBeDefined();
   });
 
   it("marks the unit as acted, names its capture, and changes nothing else about it", () => {

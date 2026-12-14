@@ -44,6 +44,7 @@ function createWorld(players: PlayerObject[] = twoPlayers, outposts: OutpostObje
       return new Map(objects.filter(({ identifier }) => "gameId" in identifier && identifier.gameId === gameId).map((object) => [object.identifier, object])) as unknown as Map<O["identifier"], O>;
     },
     load: () => unexpected("load"),
+    saveAll: () => unexpected("saveAll"),
     delete: () => unexpected("delete"),
     save<O extends BaseObject<Id>>(scope: string, object: O) {
       if (scope !== "player") {

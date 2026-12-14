@@ -109,6 +109,12 @@ export class ObjectServiceImpl implements ObjectService {
         return this.getHandler(scope).loadAllFromGame(gameId) as Map<O["identifier"], O>;
     }
 
+    saveAll(): void {
+        for (const handler of this.handlers) {
+            handler.saveAll();
+        }
+    }
+
     save<O extends BaseObject<Id>>(scope: string, object: O): O["identifier"] {
         return this.getHandler(scope).save(object) as O["identifier"];
     }

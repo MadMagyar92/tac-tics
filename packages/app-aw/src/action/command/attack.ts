@@ -11,6 +11,7 @@ import {
   type PlayerObject,
   type StealthDefinition,
   type StealthObject,
+  type TeamObject,
   type TerrainDefinition,
   type TerrainObject,
   type TransportObject,
@@ -19,12 +20,13 @@ import {
 } from "@tac-tics/api-aw";
 import { sameKey, samePosition } from "@tac-tics/app";
 import { deleteUnit } from "../../common/deleters";
+import { getTeammateIdsFromTeams } from "../../common/getters";
 import { isPlayerTurn, isTransported, isVisibleTo } from "../../common/validators";
 
 export const ATTACK_ACTION = "attack";
 
 /**
- * Attacks an enemy unit with the first attack of the unit that can damage it, reaches it and has a round left, from where the unit is given, which may be where a move
+ * Attacks an enemy unit, of a player on another team, with the first attack of the unit that can damage it, reaches it and has a round left, from where the unit is given, which may be where a move
  * not yet saved leaves it. Neither unit may be transported by a transporter, only the player whose turn it is can attack, a unit that has acted cannot attack again,
  * and an attack that reaches beyond 1 cannot fire once its unit has moved.
  *
@@ -51,10 +53,6 @@ export class AttackActionHandler implements ActionHandler<AttackActionInput, Att
       return undefined;
     }
 
-    if (unit.playerId === target.playerId) {
-      return undefined;
-    }
-
     if (unit.acted) {
       return undefined;
     }
@@ -64,8 +62,13 @@ export class AttackActionHandler implements ActionHandler<AttackActionInput, Att
       return undefined;
     }
 
+    const teammateIds = getTeammateIdsFromTeams([...this.objectService.loadAllFromGame<TeamObject>(AppScope.Team, game.identifier.id).values()], unit.playerId);
+    if (teammateIds.includes(target.playerId)) {
+      return undefined;
+    }
+
     const units = [...this.objectService.loadAllFromGame<UnitObject>(AppScope.Unit, game.identifier.id).values()];
-    if (!isVisibleTo(target, unit.playerId, units)) {
+    if (!isVisibleTo(target, teammateIds, units)) {
       return undefined;
     }
 

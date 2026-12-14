@@ -10,6 +10,7 @@ import { GameObjectHandler } from "./game";
 import { MapObjectHandler } from "./map";
 import { OutpostObjectHandler } from "./outpost";
 import { PlayerObjectHandler } from "./player";
+import { TeamObjectHandler } from "./team";
 import { TerrainObjectHandler } from "./terrain";
 import { UnitObjectHandler } from "./unit";
 import { WinObjectHandler } from "./win";
@@ -27,6 +28,7 @@ export class AWObjectServiceImpl extends ObjectServiceImpl {
             PlayerObjectHandler,
             StealthObjectHandler,
             SupplyObjectHandler,
+            TeamObjectHandler,
             TerrainObjectHandler,
             TransportObjectHandler,
             UnitObjectHandler,

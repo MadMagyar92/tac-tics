@@ -118,22 +118,27 @@ describe("isVisibleTo", () => {
   });
 
   it("is true for a unit that is not in stealth, wherever it is", () => {
-    expect(isVisibleTo(at("sub", "p2", 9, 9), "p1", [at("tank", "p1", 0, 0)])).toBe(true);
+    expect(isVisibleTo(at("sub", "p2", 9, 9), ["p1"], [at("tank", "p1", 0, 0)])).toBe(true);
   });
 
   it("is true for a unit of the player's own in stealth", () => {
-    expect(isVisibleTo(at("sub", "p1", 9, 9, true), "p1", [])).toBe(true);
+    expect(isVisibleTo(at("sub", "p1", 9, 9, true), ["p1"], [])).toBe(true);
   });
 
   it("is true for a unit in stealth next to a unit of the player, on any side", () => {
     for (const [x, y] of [[4, 5], [6, 5], [5, 4], [5, 6]]) {
-      expect(isVisibleTo(at("sub", "p2", 5, 5, true), "p1", [at("tank", "p1", x, y)]), `${x},${y}`).toBe(true);
+      expect(isVisibleTo(at("sub", "p2", 5, 5, true), ["p1"], [at("tank", "p1", x, y)]), `${x},${y}`).toBe(true);
     }
   });
 
   it("is false for a unit in stealth that no unit of the player is next to, even one on a corner or two squares off, or one of another player next to it", () => {
     const units = [at("tank", "p1", 6, 6), at("recon", "p1", 7, 5), at("ally", "p3", 4, 5)];
 
-    expect(isVisibleTo(at("sub", "p2", 5, 5, true), "p1", units)).toBe(false);
+    expect(isVisibleTo(at("sub", "p2", 5, 5, true), ["p1"], units)).toBe(false);
+  });
+
+  it("is true for a unit in stealth next to a unit of a teammate, and for a teammate's own unit in stealth, since a team shares what it sees", () => {
+    expect(isVisibleTo(at("sub", "p2", 5, 5, true), ["p1", "p3"], [at("tank", "p3", 4, 5)])).toBe(true);
+    expect(isVisibleTo(at("sub", "p3", 9, 9, true), ["p1", "p3"], [])).toBe(true);
   });
 });

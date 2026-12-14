@@ -12,9 +12,11 @@ import {
   fillNewPlayer,
   fillNewStealth,
   fillNewSupply,
+  fillNewTeam,
   fillNewTerrain,
   fillNewTransport,
   fillNewUnit,
+  fillNewWin,
   generateAttackId,
   generateCaptureId,
   generateDeployId,
@@ -26,9 +28,11 @@ import {
   generatePlayerId,
   generateStealthId,
   generateSupplyId,
+  generateTeamId,
   generateTerrainId,
   generateTransportId,
   generateUnitId,
+  generateWinId,
 } from "../fillers";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
@@ -236,6 +240,24 @@ describe("fillNewPlayer", () => {
   });
 });
 
+describe("fillNewTeam", () => {
+  it("gives the team of the game, with the ids of the players on it", () => {
+    expect(fillNewTeam("g1", "team-1", key("team", "2-player"), ["player-1", "player-3"])).toEqual({
+      identifier: { id: "team-1", gameId: "g1" },
+      definition: key("team", "2-player"),
+      playerIds: ["player-1", "player-3"],
+    });
+  });
+
+  it("copies the key and the ids, so the team shares neither", () => {
+    const a = key("team", "2-player");
+    const playerIds = ["player-1"];
+    const team = fillNewTeam("g1", "team-1", a, playerIds);
+    expect(team.definition).not.toBe(a);
+    expect(team.playerIds).not.toBe(playerIds);
+  });
+});
+
 describe("fillNewDeploy", () => {
   it("gives the deploy of the outpost, in its game", () => {
     expect(fillNewDeploy("g1", "outpost-1", "deploy-1", key("deploy", "factory"))).toEqual({
@@ -399,5 +421,37 @@ describe("generateStealthId", () => {
   it("gives the next stealth id, one past the highest", () => {
     expect(generateStealthId([])).toBe("stealth-1");
     expect(generateStealthId(["stealth-2", "capture-9"])).toBe("stealth-3");
+  });
+});
+
+describe("generateTeamId", () => {
+  it("gives the next team id, one past the highest", () => {
+    expect(generateTeamId([])).toBe("team-1");
+    expect(generateTeamId(["team-2", "player-9"])).toBe("team-3");
+  });
+});
+
+describe("fillNewWin", () => {
+  it("gives the win of the game, by the player or the team who wins, on the turn it ends, for the reason given", () => {
+    expect(fillNewWin("g1", "win-1", key("win", "units"), { playerId: undefined, teamId: "team-2" }, 12, "lose-units")).toEqual({
+      identifier: { id: "win-1", gameId: "g1" },
+      definition: key("win", "units"),
+      playerId: undefined,
+      teamId: "team-2",
+      turn: 12,
+      reason: "lose-units",
+    });
+  });
+
+  it("copies the key, so the win does not share it", () => {
+    const turns = key("win", "turns");
+    expect(fillNewWin("g1", "win-1", turns, { playerId: undefined, teamId: undefined }, 100, "end-game").definition).not.toBe(turns);
+  });
+});
+
+describe("generateWinId", () => {
+  it("gives the next win id, one past the highest", () => {
+    expect(generateWinId([])).toBe("win-1");
+    expect(generateWinId(["win-1", "team-4"])).toBe("win-2");
   });
 });

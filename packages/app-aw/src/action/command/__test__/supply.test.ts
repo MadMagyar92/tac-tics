@@ -92,6 +92,7 @@ function createWorld({ units = [], transports = [], supplies = [supplyOf("apc")]
       const object = loaded.get(`${scope}:${storeKey(identifier as UnitReferenceId)}`);
       return object && (structuredClone(object) as unknown as O);
     },
+    saveAll: () => unexpected("saveAll"),
     delete: () => unexpected("delete"),
     save<O extends BaseObject<Id>>(scope: string, object: O) {
       saves.push(scope);

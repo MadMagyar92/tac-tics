@@ -56,7 +56,7 @@ What end-turn, and the start of the next player's turn that follows it (spend-fu
 - [x] A defeated player is flagged as `defeated` and kept in the game: the end of each turn skips them, and so do the funds, repair and supply that start a turn. A player defeated on their own turn by an attack ends their turn, unless the game is over.
 - [ ] A player defeated by fuel at the start of their own turn hands the turn on. The end of the turn cannot follow the defeat, since it is followed by the daily fuel the defeat follows, and the passive actions would loop. It only matters with three players or more.
 - [x] The player whose turn it is can resign: they leave the game with their units, their properties are left to no player, and the turn passes.
-- [x] A game records that it is over, and who won: its `winId`, the id of a win of the win condition met (`headquarters`, `units` or `turns`), with the winner, or none for a draw, the turn it ended on, and the passive action that ended it as its `reason`. A resignation that leaves one player does not record a win yet.
+- [x] A game records that it is over, and who won: its `winId`, the id of a win of the win condition met (`headquarters`, `units` or `turns`), with the winner, a player of a free-for-all or a team, or none for a draw, the turn it ended on, and the passive action that ended it as its `reason`. A resignation that leaves one player, or one team, does not record a win yet.
 - [x] Actions are refused once a game is over: the action service refuses every action on a game with a `winId`, passive actions included.
 
 ### Units
@@ -68,11 +68,14 @@ What end-turn, and the start of the next player's turn that follows it (spend-fu
 
 ### Teams
 
-- [ ] Players on the same team share victory and cannot attack each other.
+- [x] Players on the same team share victory and cannot attack each other: a team is an object of its game, with the `playerIds` of the players on it. The game definition's `teams` names a team definition for each of its teams, one for each number of players a team holds, such as `1-player`, `2-player` or `3-player`, with more to come as larger teams are allowed. The players are dealt onto the teams by their turn order, passing over a full team, and the teams leave that order as it is. A free-for-all names none, and its players are on no team.
+- [x] Teammates cannot capture each other's properties, and a move can pass through a teammate's units, but not end on them.
+- [x] Teammates share what they see: a unit in stealth next to a teammate's unit can be seen, and attacked, by the whole team.
+- [x] The game ends once the players left undefeated are all on one team, which wins with its defeated players, and at the day limit, the team whose players hold the most properties together wins.
 
 ### Server
 
-- [ ] Games are saved. Today the server keeps every change in memory only, and nothing calls the object handlers' `saveAll`.
+- [x] Games are saved: the passive action save-all writes every object held in memory to the object file of its scope, each file in full before anything else is carried out. It follows the end of a turn, last, after every action that follows it, and the server action shutdown, after which the server stops.
 - [ ] The server knows which player is calling, so a player can only act on their own turn and see only what they should.
 - [ ] A computer opponent.
 
@@ -99,6 +102,8 @@ The text UI (`renderTerrain` in the client package) stays. Alongside it:
 
 - [x] Replace the game's `winnerId` with a `winId`, the id of a `win` object that holds the end of the match: the win condition met, the winner, or none for a draw, and the turn it ended on.
 - [ ] A win holds more statistics of the match, such as the units each player deployed and lost.
+- [ ] Games of up to 8 players: game definitions past `4-player`, up to `8-player`, team games to match, such as `4-vs-4` with a `4-player` team definition, and maps that place that many players.
+- [ ] Three more player types, for eight in all: player definitions after `black-hole`, each with its color in the client's `sprite.ts` and its army in the gallery.
 
 ### Advance Wars 2 and Dual Strike content
 

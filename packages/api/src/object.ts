@@ -148,6 +148,12 @@ export interface ObjectService {
   loadAllFromGame<O extends BaseObject<Id>>(scope: string, gameId: string): Map<O["identifier"], O>;
 
   /**
+   * Write the objects of every scope back to the object file of their scope, each file in full before the next.
+   * Until then, saving an object only changes what the handler of its scope holds in memory.
+   */
+  saveAll(): void;
+
+  /**
    * Save an object to the handler of a scope.
    * Saving to a scope no handler holds throws an error.
    *

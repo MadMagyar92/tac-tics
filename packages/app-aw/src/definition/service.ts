@@ -10,6 +10,7 @@ import { GameDefinitionHandler } from "./game";
 import { MapDefinitionHandler } from "./map";
 import { OutpostDefinitionHandler } from "./outpost";
 import { PlayerDefinitionHandler } from "./player";
+import { TeamDefinitionHandler } from "./team";
 import { TerrainDefinitionHandler } from "./terrain";
 import { UnitDefinitionHandler } from "./unit";
 import { WinDefinitionHandler } from "./win";
@@ -31,6 +32,7 @@ export class AWDefinitionServiceImpl extends DefinitionServiceImpl {
             PlayerDefinitionHandler,
             StealthDefinitionHandler,
             SupplyDefinitionHandler,
+            TeamDefinitionHandler,
             TerrainDefinitionHandler,
             TransportDefinitionHandler,
             UnitDefinitionHandler,

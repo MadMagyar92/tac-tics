@@ -605,6 +605,7 @@ describe("createApp with a unit on a city", () => {
       { name: addFunds, player: { identifier: { id: "player-2" }, funds: 5000 } },
       { name: repairAll, player: { identifier: { id: "player-2" } } },
       { name: supplyAll, moves: [], attacks: [] },
+      { name: "save-all" },
     ]);
     expect((await request(app).post("/game/game-1/action/end-turn")).body).toMatchObject([
       { name: endTurn, game: { turn: 1, playerTurn: 0 } },
@@ -612,6 +613,7 @@ describe("createApp with a unit on a city", () => {
       { name: addFunds, player: { identifier: { id: "player-1" }, funds: 5000 } },
       { name: repairAll, player: { identifier: { id: "player-1" } } },
       { name: supplyAll, moves: [], attacks: [] },
+      { name: "save-all" },
     ]);
     expect((await request(app).get("/game/game-1")).body).toMatchObject({ turn: 1, playerTurn: 0 });
   });
@@ -628,6 +630,7 @@ describe("createApp with a unit on a city", () => {
       { name: "add-funds", player: { identifier: { id: "player-2" }, funds: 5000 } },
       { name: "repair-all", player: { identifier: { id: "player-2" } } },
       { name: "supply-all", moves: [], attacks: [] },
+      { name: "save-all" },
     ]);
     expect((await request(app).get("/game/game-1/player/player-1")).status).toBe(404);
     expect((await request(app).get("/game/game-1/unit/unit-1")).status).toBe(404);
@@ -1771,6 +1774,31 @@ describe("createApp creating maps and games", () => {
       expect((await request(app).get("/game")).body.map(({ identifier }: any) => identifier.id)).toEqual(["game-1", "game-2"]);
     });
 
+    it("deals the players of a game of teams onto its teams by the order of their turns, passing over a full team, and those of a free-for-all onto none", async () => {
+      const { app } = start();
+      await request(app).post("/action/new-map/black-hole");
+
+      await request(app).post("/map/map-2/action/new-game/2-vs-2");
+      await request(app).post("/map/map-2/action/new-game/1-vs-3");
+      await request(app).post("/map/map-2/action/new-game/2-vs-1-vs-1");
+      await request(app).post("/map/map-2/action/new-game/4-player");
+
+      expect((await request(app).get("/game/game-2/team")).body).toEqual([
+        { identifier: { id: "team-1", gameId: "game-2" }, definition: { scope: "team", name: "2-player" }, playerIds: ["player-1", "player-3"] },
+        { identifier: { id: "team-2", gameId: "game-2" }, definition: { scope: "team", name: "2-player" }, playerIds: ["player-2", "player-4"] },
+      ]);
+      expect((await request(app).get("/game/game-3/team")).body).toEqual([
+        { identifier: { id: "team-1", gameId: "game-3" }, definition: { scope: "team", name: "1-player" }, playerIds: ["player-1"] },
+        { identifier: { id: "team-2", gameId: "game-3" }, definition: { scope: "team", name: "3-player" }, playerIds: ["player-2", "player-3", "player-4"] },
+      ]);
+      expect((await request(app).get("/game/game-4/team")).body).toEqual([
+        { identifier: { id: "team-1", gameId: "game-4" }, definition: { scope: "team", name: "2-player" }, playerIds: ["player-1", "player-4"] },
+        { identifier: { id: "team-2", gameId: "game-4" }, definition: { scope: "team", name: "1-player" }, playerIds: ["player-2"] },
+        { identifier: { id: "team-3", gameId: "game-4" }, definition: { scope: "team", name: "1-player" }, playerIds: ["player-3"] },
+      ]);
+      expect((await request(app).get("/game/game-5/team")).body).toEqual([]);
+    });
+
     it("returns 404 for a map that does not exist, and refuses a game definition that does not", async () => {
       const { app } = start();
       const noMap = await request(app).post("/map/map-2/action/new-game/2-player");
@@ -1984,7 +2012,7 @@ describe("createApp winning and losing", () => {
 
     const res = await request(app).post("/game/game-1/unit/unit-1/action/attack/tank-2");
 
-    expect(res.body.slice(1).map(({ name }: any) => name)).toEqual(["lose-units", "end-turn", "spend-fuel", "add-funds", "repair-all", "supply-all"]);
+    expect(res.body.slice(1).map(({ name }: any) => name)).toEqual(["lose-units", "end-turn", "spend-fuel", "add-funds", "repair-all", "supply-all", "save-all"]);
     expect(res.body[1].players).toMatchObject([{ identifier: { id: "player-1" }, defeated: true }]);
     expect(await gameOf(app)).toMatchObject({ playerTurn: 1 });
     expect(await gameOf(app)).not.toHaveProperty("winId");
@@ -2002,7 +2030,7 @@ describe("createApp winning and losing", () => {
 
     const res = await request(app).post("/game/game-1/action/end-turn");
 
-    expect(res.body.map(({ name }: any) => name)).toEqual(["end-turn", "spend-fuel", "lose-fuel"]);
+    expect(res.body.map(({ name }: any) => name)).toEqual(["end-turn", "spend-fuel", "lose-fuel", "save-all"]);
     expect(res.body[2]).toMatchObject({ players: [{ identifier: { id: "player-2" }, defeated: true }], game: { winId: "win-1" }, win: { definition: { name: "units" }, playerId: "player-1", reason: "lose-fuel" } });
     expect(await gameOf(app)).toMatchObject({ winId: "win-1" });
   });
@@ -2017,7 +2045,7 @@ describe("createApp winning and losing", () => {
 
     const res = await request(app).post("/game/game-1/action/end-turn");
 
-    expect(res.body.map(({ name }: any) => name)).toEqual(["end-turn", "end-game"]); // both players hold five outposts
+    expect(res.body.map(({ name }: any) => name)).toEqual(["end-turn", "end-game", "save-all"]); // both players hold five outposts
     expect(res.body[1]).toMatchObject({ game: { turn: 100, winId: "win-1" }, win: { definition: { scope: "win", name: "turns" }, turn: 100, reason: "end-game" } });
     expect(res.body[1].win).not.toHaveProperty("playerId");
     expect((await request(app).get("/game/game-1/win")).body).toHaveLength(1);
@@ -2037,5 +2065,77 @@ describe("createApp winning and losing", () => {
     const res = await request(app).post("/game/game-1/action/end-turn");
 
     expect(res.body[1]).toMatchObject({ name: "end-game", win: { playerId: "player-2" } });
+  });
+});
+
+describe("createApp saving", () => {
+  /** What the object file of `scope` holds in a config directory made by `copyConfig`. */
+  const savedOf = (directory: string, scope: string): any[] => JSON.parse(readFileSync(getScopeFileFromConfig(directory, scope, "object"), "utf8"));
+
+  it("writes every object to its object file after the end of a turn, once every action that follows it is carried out, before it responds", async () => {
+    const { directory, appConfig } = copyConfig();
+    const app = createApp({ appConfigPath: appConfig });
+
+    await request(app).get("/game/game-1/action/end-turn");
+    expect(savedOf(directory, "game")[0]).toMatchObject({ turn: 0, playerTurn: 0 });
+
+    const res = await request(app).post("/game/game-1/action/end-turn");
+
+    expect(res.body.at(-1)).toEqual({ name: "save-all" });
+    expect(savedOf(directory, "game")[0]).toMatchObject({ turn: 0, playerTurn: 1 });
+    expect(savedOf(directory, "player")[1]).toMatchObject({ identifier: { id: "player-2" }, funds: 5000 });
+  });
+
+  it("writes nothing after any other action until a shutdown, which writes every object and returns the save after it", async () => {
+    const { directory, appConfig } = copyConfig();
+    const app = createApp({ appConfigPath: appConfig });
+
+    await request(app).post("/action/new-map/black-hole");
+    expect(savedOf(directory, "map")).toHaveLength(1);
+
+    const res = await request(app).post("/action/shutdown");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([{ name: "shutdown" }, { name: "save-all" }]);
+    expect(savedOf(directory, "map").map(({ identifier }) => identifier.id)).toEqual(["map-1", "map-2"]);
+    expect(savedOf(directory, "terrain").some(({ identifier }) => identifier.mapId === "map-2")).toBe(true);
+  });
+
+  it("starts again on what it wrote, as it was left", async () => {
+    const { appConfig } = copyConfig();
+    const app = createApp({ appConfigPath: appConfig });
+    await request(app).post("/action/new-map/black-hole");
+    await request(app).post("/map/map-2/action/new-game/2-vs-2");
+    await request(app).post("/action/shutdown");
+
+    const again = createApp({ appConfigPath: appConfig });
+
+    expect((await request(again).get("/game/game-2/team")).body).toEqual((await request(app).get("/game/game-2/team")).body);
+    expect((await request(again).get("/game/game-2/unit")).body).toEqual((await request(app).get("/game/game-2/unit")).body);
+  });
+
+  it("shuts down once the response to a shutdown is sent, with every object written first, and never on its preview", async () => {
+    const { directory, appConfig } = copyConfig();
+    const written: number[] = [];
+    let shut: () => void = () => undefined;
+    const shutdown = new Promise<void>((resolve) => {
+      shut = resolve;
+    });
+    const app = createApp({
+      appConfigPath: appConfig,
+      onShutdown: () => {
+        written.push(savedOf(directory, "map").length);
+        shut();
+      },
+    });
+    await request(app).post("/action/new-map/black-hole");
+
+    expect((await request(app).get("/action/shutdown")).body).toEqual({ name: "shutdown" });
+    expect(written).toEqual([]);
+
+    await request(app).post("/action/shutdown");
+    await shutdown;
+
+    expect(written).toEqual([2]);
   });
 });

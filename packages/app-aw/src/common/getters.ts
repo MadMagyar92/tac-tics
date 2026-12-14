@@ -2,10 +2,11 @@ import { type BaseObject, type Position } from "@tac-tics/api";
 import type {
   MoveDefinition,
   OutpostObject,
-  PlayerObject,
+  TeamObject,
   TerrainObject,
   UnitObject,
   UnitReferenceId,
+  WinObject,
 } from "@tac-tics/api-aw";
 import { sameKey, samePosition } from "@tac-tics/app";
 
@@ -52,13 +53,30 @@ export function getUniqueFromObjects<O extends BaseObject<UnitReferenceId>>(obje
 };
 
 /**
- * Get the id of the player who wins a game, from the players a win condition checks, each flagged whether it defeats them.
- * A game is won once a single player is left undefeated, so players with more than one, or none, left undefeated have no winner.
+ * Get the ids of the players on the team of a player, the player among them, from the teams of a game.
+ * A player on no team, as every player of a free-for-all is, is on a team of their own, so the list should hold the teams of a single game.
  *
- * @param players players of the game not defeated before the win condition, each flagged whether it defeats them
- * @returns the id of the only player left undefeated, or `undefined` if there is not exactly one
+ * @param teams teams of the game, none in a free-for-all
+ * @param playerId id of the player whose team it is
+ * @returns the ids of the players on the player's team, or only the player's if they are on none
  */
-export function getWinnerIdFromPlayers(players: PlayerObject[]): string | undefined {
-  const remaining = players.filter(({ defeated }) => !defeated);
-  return remaining.length === 1 ? remaining[0].identifier.id : undefined;
+export function getTeammateIdsFromTeams(teams: TeamObject[], playerId: string): string[] {
+  return teams.find(({ playerIds }) => playerIds.includes(playerId))?.playerIds ?? [playerId];
+};
+
+/**
+ * Get the winner of a game from the players left on it, once they are all teammates: the team they are on, which shares the win with its defeated players, or the only player left in a free-for-all.
+ * Players left on more than one team, or none left at all, have no winner yet.
+ *
+ * @param teams teams of the game, none in a free-for-all
+ * @param playerIds ids of the players left undefeated
+ * @returns the team or the player who wins, or `undefined` if there is no winner
+ */
+export function getWinnerFromTeams(teams: TeamObject[], playerIds: string[]): Pick<WinObject, "playerId" | "teamId"> | undefined {
+  const [playerId] = playerIds;
+  if (playerId === undefined || !playerIds.every((id) => getTeammateIdsFromTeams(teams, playerId).includes(id))) {
+    return undefined;
+  }
+  const team = teams.find((other) => other.playerIds.includes(playerId));
+  return { playerId: team ? undefined : playerId, teamId: team?.identifier.id };
 };

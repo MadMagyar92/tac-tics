@@ -19,6 +19,7 @@ function createWorld(players: PlayerObject[], units: UnitObject[] = []) {
       return new Map(objects.filter(({ identifier }) => "gameId" in identifier && identifier.gameId === gameId).map((object) => [object.identifier, object])) as unknown as Map<O["identifier"], O>;
     },
     load: (scope) => unexpected(`load in the scope "${scope}"`),
+    saveAll: () => unexpected("saveAll"),
     delete: () => unexpected("delete"),
     save<O extends BaseObject<Id>>(scope: string, object: O) {
       saves.push(scope);

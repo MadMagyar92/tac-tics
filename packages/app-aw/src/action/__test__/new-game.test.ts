@@ -14,6 +14,7 @@ import type {
   MapObject,
   NewGameActionInput,
   OutpostDefinition,
+  TeamDefinition,
   UnitDefinition,
 } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
@@ -22,7 +23,16 @@ import { executePlan } from "./execute";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
-const gameDefinition = (name: string, playersMax: number): GameDefinition => ({ definition: key("game", name), turnsMax: 100, playersMax, unitsMax: 50 });
+/** The game definition `name` for up to `playersMax` players, on a team of each of the team definitions `teams`, or a free-for-all when there are none. */
+const gameDefinition = (name: string, playersMax: number, teams: string[] = []): GameDefinition => ({
+  definition: key("game", name),
+  turnsMax: 100,
+  playersMax,
+  unitsMax: 50,
+  teams: teams.map((team) => key("team", team)),
+});
+
+const teamDefinition = (name: string, playersMax: number): TeamDefinition => ({ definition: key("team", name), playersMax });
 
 const attackDefinition = (name: string, ammoMax: number): AttackDefinition => ({
   definition: key("attack", name),
@@ -90,7 +100,14 @@ const duel = mapDefinition("duel", {
 const definitions: Definition[] = [
   gameDefinition("2-player", 2),
   gameDefinition("4-player", 4),
+  gameDefinition("1-vs-2", 3, ["1-player", "2-player"]),
+  gameDefinition("2-vs-2", 4, ["2-player", "2-player"]),
+  gameDefinition("1-vs-1-vs-1", 3, ["1-player", "1-player", "1-player"]),
+  gameDefinition("1-vs-1", 3, ["1-player", "1-player"]),
+  gameDefinition("unknown-team", 4, ["1-player", "nope"]),
   ...["orange-star", "blue-moon", "green-earth"].map((name) => ({ definition: key("player", name) })),
+  teamDefinition("1-player", 1),
+  teamDefinition("2-player", 2),
   attackDefinition("rifle", 9),
   attackDefinition("cannon", 9),
   attackDefinition("machine-gun", 99),
@@ -154,6 +171,7 @@ function createWorld(games: GameObject[] = [gameOf("game-1")]) {
     },
     loadAllFromGame: () => unexpected("loadAllFromGame"),
     load: (scope) => unexpected(`load in the scope "${scope}"`),
+    saveAll: () => unexpected("saveAll"),
     delete: () => unexpected("delete"),
     save<O extends BaseObject<Id>>(scope: string, object: O) {
       saves.push({ scope, object });
@@ -216,6 +234,38 @@ describe("NewGameActionHandler", () => {
 
       it("can be the players of units alone", () => {
         expect(planOf("map-3")?.players.map(({ definition }) => definition)).toEqual([key("player", "orange-star")]);
+      });
+    });
+
+    describe("the teams", () => {
+      it("are none in a free-for-all, whose game definition names no team definition", () => {
+        expect(planOf()?.teams).toEqual([]);
+      });
+
+      it("are dealt the players by the order of their turns, one onto each team the game definition names in turn, which leaves the order as it is", () => {
+        expect(planOf("map-2", key("game", "2-vs-2"))?.teams).toEqual([
+          { identifier: { id: "team-1", gameId: "game-2" }, definition: key("team", "2-player"), playerIds: ["player-1", "player-3"] },
+          { identifier: { id: "team-2", gameId: "game-2" }, definition: key("team", "2-player"), playerIds: ["player-2"] },
+        ]);
+      });
+
+      it("are passed over once they hold the players of their team definition", () => {
+        expect(planOf("map-2", key("game", "1-vs-2"))?.teams).toEqual([
+          { identifier: { id: "team-1", gameId: "game-2" }, definition: key("team", "1-player"), playerIds: ["player-1"] },
+          { identifier: { id: "team-2", gameId: "game-2" }, definition: key("team", "2-player"), playerIds: ["player-2", "player-3"] },
+        ]);
+      });
+
+      it("are left out when no player is dealt onto them", () => {
+        expect(planOf("map-1", key("game", "1-vs-1-vs-1"))?.teams.map(({ playerIds }) => playerIds)).toEqual([["player-1"], ["player-2"]]);
+      });
+
+      it("are refused when the players are more than they hold", () => {
+        expect(planOf("map-2", key("game", "1-vs-1"))).toBeUndefined();
+      });
+
+      it("are refused when a team definition the game definition names is not defined", () => {
+        expect(planOf("map-1", key("game", "unknown-team"))).toBeUndefined();
       });
     });
 
@@ -367,6 +417,12 @@ describe("NewGameActionHandler", () => {
       executePlan(handler, handler.plan(actionInput())!);
       expect(saves.map(({ scope }) => scope)).toEqual(["player", "player", "outpost", "outpost", "outpost", "outpost", "outpost", "deploy", "unit", "unit", "unit", "move", "move", "move", "attack", "attack", "transport", "supply", "game"]);
       expect(saves.at(-1)?.object).toMatchObject({ identifier: { id: "game-2" } });
+    });
+
+    it("saves the teams right after the players", () => {
+      const { handler, saves } = createWorld();
+      executePlan(handler, handler.plan(actionInput("map-2", key("game", "2-vs-2")))!);
+      expect(saves.map(({ scope }) => scope)).toEqual(["player", "player", "player", "team", "team", "outpost", "outpost", "outpost", "game"]);
     });
   });
 });

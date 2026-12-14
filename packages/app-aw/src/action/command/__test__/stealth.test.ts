@@ -85,6 +85,7 @@ function createWorld(stealths: StealthObject[] = [], transports: TransportObject
       }
       return stealths.find(({ identifier: candidate }) => JSON.stringify(candidate) === JSON.stringify(identifier)) as unknown as O | undefined;
     },
+    saveAll: () => unexpected("saveAll"),
     delete<O extends BaseObject<Id>>(scope: string) {
       calls.push(`delete ${scope}`);
       return undefined as O | undefined;

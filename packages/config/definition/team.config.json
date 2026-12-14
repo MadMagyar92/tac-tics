@@ -1,0 +1,5 @@
+[
+  { "definition": { "scope": "team", "name": "1-player" }, "playersMax": 1 },
+  { "definition": { "scope": "team", "name": "2-player" }, "playersMax": 2 },
+  { "definition": { "scope": "team", "name": "3-player" }, "playersMax": 3 }
+]

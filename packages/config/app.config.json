@@ -9,6 +9,7 @@
   { "scope": "player", "definition": "definition/player.config.json", "object": "object/player.json" },
   { "scope": "stealth", "definition": "definition/action/stealth.config.json", "object": "object/action/stealth.json" },
   { "scope": "supply", "definition": "definition/action/supply.config.json", "object": "object/action/supply.json" },
+  { "scope": "team", "definition": "definition/team.config.json", "object": "object/team.json" },
   { "scope": "terrain", "definition": "definition/terrain.config.json", "object": "object/terrain.json" },
   { "scope": "transport", "definition": "definition/action/transport.config.json", "object": "object/action/transport.json" },
   { "scope": "unit", "definition": "definition/unit.config.json", "object": "object/unit.json" },

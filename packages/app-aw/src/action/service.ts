@@ -20,9 +20,11 @@ import { LoseFuelActionHandler } from "./passive/lose-fuel";
 import { LoseHeadquartersActionHandler } from "./passive/lose-headquarters";
 import { LoseUnitsActionHandler } from "./passive/lose-units";
 import { RepairAllActionHandler } from "./passive/repair-all";
+import { SaveAllActionHandler } from "./passive/save-all";
 import { SpendFuelActionHandler } from "./passive/spend-fuel";
 import { SupplyAllActionHandler } from "./passive/supply-all";
 import { ResignActionHandler } from "./resign";
+import { ShutdownActionHandler } from "./shutdown";
 
 /**
  * Carries out the actions of the game, with handlers that are each made once, on the object and definition services it
@@ -50,6 +52,8 @@ export class AWActionServiceImpl extends ActionServiceImpl {
       NewMapActionHandler,
       RepairAllActionHandler,
       ResignActionHandler,
+      SaveAllActionHandler,
+      ShutdownActionHandler,
       SpendFuelActionHandler,
       StealthActionHandler,
       SupplyActionHandler,

@@ -7,11 +7,12 @@ import {
   type LoseUnitsActionResult,
   type OutpostObject,
   type PlayerObject,
+  type TeamObject,
   type UnitObject,
   type WinObject,
 } from "@tac-tics/api-aw";
 import { fillNewWin, generateWinId } from "../../common/fillers";
-import { getWinnerIdFromPlayers } from "../../common/getters";
+import { getWinnerFromTeams } from "../../common/getters";
 
 export const LOSE_UNITS_ACTION = "lose-units";
 
@@ -21,7 +22,8 @@ export const LOSE_UNITS_ACTION = "lose-units";
  * defeated or not, and the outposts of each player it defeats are left to no player.
  *
  * It has no route of its own. A player who lost no unit to the attack is never defeated by it, even one who holds no units, such as a player who has yet to
- * deploy any, and once a single player is left undefeated, the game records them as its winner, in a win of the win definition units, whose reason is the name of this action.
+ * deploy any, and once the players left undefeated are all teammates, or a single player is left in a free-for-all, the game records their team, or them, as its winner, in a win of the win definition units,
+ * whose reason is the name of this action.
  */
 export class LoseUnitsActionHandler implements ActionHandler<LoseUnitsActionInput, LoseUnitsActionPlan, LoseUnitsActionResult> {
   constructor(private objectService: ObjectService) {}
@@ -43,13 +45,14 @@ export class LoseUnitsActionHandler implements ActionHandler<LoseUnitsActionInpu
     const outposts = [...this.objectService.loadAllFromGame<OutpostObject>(AppScope.Outpost, game.identifier.id).values()].filter(
       ({ playerId }) => playerId !== undefined && defeatedIds.includes(playerId),
     );
-    const winnerId = getWinnerIdFromPlayers(players);
-    return { name: this.getName(), game, players, outposts, win: winnerId ? this.createWin(game.identifier.id, winnerId, game.turn) : undefined };
+    const teams = [...this.objectService.loadAllFromGame<TeamObject>(AppScope.Team, game.identifier.id).values()];
+    const winner = getWinnerFromTeams(teams, players.filter(({ defeated }) => !defeated).map(({ identifier }) => identifier.id));
+    return { name: this.getName(), game, players, outposts, win: winner && this.createWin(game.identifier.id, winner, game.turn) };
   }
 
-  private createWin(gameId: string, playerId: string, turn: number): WinObject {
+  private createWin(gameId: string, winner: Pick<WinObject, "playerId" | "teamId">, turn: number): WinObject {
     const ids = [...this.objectService.loadAllFromGame<WinObject>(AppScope.Win, gameId).values()].map(({ identifier }) => identifier.id);
-    return fillNewWin(gameId, generateWinId(ids), { scope: AppScope.Win, name: "units" }, playerId, turn, this.getName());
+    return fillNewWin(gameId, generateWinId(ids), { scope: AppScope.Win, name: "units" }, winner, turn, this.getName());
   }
 
   preview({ name, game, players, outposts, win }: LoseUnitsActionPlan): LoseUnitsActionResult {

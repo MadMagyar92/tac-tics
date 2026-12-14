@@ -49,7 +49,7 @@ const kind = (name: string, fundsCost: number, fuelMax: number, attacks: string[
   stealth: undefined,
 });
 
-const gameDefinition = (name: string, unitsMax: number): GameDefinition => ({ definition: key("game", name), turnsMax: 100, playersMax: 2, unitsMax });
+const gameDefinition = (name: string, unitsMax: number): GameDefinition => ({ definition: key("game", name), turnsMax: 100, playersMax: 2, unitsMax, teams: [] });
 
 const deployDefinition = (name: string, units: string[]): DeployDefinition => ({
   definition: key("deploy", name),
@@ -114,6 +114,7 @@ function createWorld(units: UnitObject[] = [], players: PlayerObject[] = [player
       const { id, gameId, outpostId } = identifier as DeployObject["identifier"];
       return loaded.deploys.find(({ identifier: candidate }) => candidate.id === id && candidate.gameId === gameId && candidate.outpostId === outpostId) as unknown as O | undefined;
     },
+    saveAll: () => unexpected("saveAll"),
     delete: () => unexpected("delete"),
     save<O extends BaseObject<Id>>(scope: string, object: O) {
       saves.push({ scope, object });

@@ -9,19 +9,21 @@ import {
   type CaptureObject,
   type OutpostObject,
   type PlayerObject,
+  type TeamObject,
   type TransportObject,
   type UnitDefinition,
   type UnitObject,
 } from "@tac-tics/api-aw";
 import { sameKey, samePosition } from "@tac-tics/app";
 import { fillNewCapture, generateCaptureId } from "../../common/fillers";
+import { getTeammateIdsFromTeams } from "../../common/getters";
 import { isTransported, isPlayerTurn } from "../../common/validators";
 
 export const CAPTURE_ACTION = "capture";
 
 /**
  * Captures the outpost a unit stands on for the unit's player, by starting or going on with a capture of it. The unit's capture definition must allow the outpost,
- * the outpost cannot already be held by the unit's player, the unit cannot be transported by a transporter, only the player whose turn it is can capture, and a
+ * the outpost cannot already be held by the unit's player or a teammate, the unit cannot be transported by a transporter, only the player whose turn it is can capture, and a
  * unit that has acted cannot capture.
  *
  * Each capture takes a tenth of the unit's health, rounded up, off the capture object, which starts at 20 health and lasts from turn to turn while
@@ -46,6 +48,11 @@ export class CaptureActionHandler implements ActionHandler<CaptureActionInput, C
 
     const players = [...this.objectService.loadAllFromGame<PlayerObject>(AppScope.Player, game.identifier.id).values()];
     if (!isPlayerTurn(players, unit.playerId, game.playerTurn)) {
+      return undefined;
+    }
+
+    const teams = [...this.objectService.loadAllFromGame<TeamObject>(AppScope.Team, game.identifier.id).values()];
+    if (target.playerId !== undefined && getTeammateIdsFromTeams(teams, unit.playerId).includes(target.playerId)) {
       return undefined;
     }
 
@@ -86,9 +93,6 @@ export class CaptureActionHandler implements ActionHandler<CaptureActionInput, C
       return false;
     }
     if (!samePosition(unit.position, target.position)) {
-      return false;
-    }
-    if (unit.playerId === target.playerId) {
       return false;
     }
     return true;

@@ -45,6 +45,7 @@ function createWorld(transports: TransportObject[] = []) {
       return new Map(objects.filter(({ identifier }) => "gameId" in identifier && identifier.gameId === gameId).map((object) => [object.identifier, structuredClone(object)])) as unknown as Map<O["identifier"], O>;
     },
     load: (scope) => unexpected(`load in the scope "${scope}"`),
+    saveAll: () => unexpected("saveAll"),
     delete: (scope) => unexpected(`delete in the scope "${scope}"`),
     save<O extends BaseObject<Id>>(scope: string, object: O) {
       calls.push(`save ${scope}`);

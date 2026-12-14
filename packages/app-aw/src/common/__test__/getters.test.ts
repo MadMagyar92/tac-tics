@@ -1,7 +1,7 @@
 import { type DefinitionKey } from "@tac-tics/api";
-import type { MoveDefinition, MoveObject, TerrainObject, UnitObject } from "@tac-tics/api-aw";
+import type { MoveDefinition, MoveObject, TeamObject, TerrainObject, UnitObject } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
-import { getMoveCost, getUniqueFromObjects, getUnitAtPosition } from "../getters";
+import { getMoveCost, getTeammateIdsFromTeams, getUniqueFromObjects, getUnitAtPosition, getWinnerFromTeams } from "../getters";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
@@ -107,5 +107,38 @@ describe("getUniqueFromObjects", () => {
 
   it("gives nothing for no objects", () => {
     expect(getUniqueFromObjects([])).toEqual([]);
+  });
+});
+
+/** The team `id` of the game, with the players of `playerIds` on it. */
+const teamOf = (id: string, playerIds: string[]): TeamObject => ({ identifier: { id, gameId: "g1" }, definition: key("team", "2-player"), playerIds });
+
+describe("getTeammateIdsFromTeams", () => {
+  it("gives the ids of the players on the player's team, the player among them", () => {
+    expect(getTeammateIdsFromTeams([teamOf("a", ["p1", "p3"]), teamOf("b", ["p2", "p4"])], "p3")).toEqual(["p1", "p3"]);
+  });
+
+  it("gives the player alone when they are on no team, as in a free-for-all", () => {
+    expect(getTeammateIdsFromTeams([], "p1")).toEqual(["p1"]);
+    expect(getTeammateIdsFromTeams([teamOf("b", ["p2"])], "p1")).toEqual(["p1"]);
+  });
+});
+
+describe("getWinnerFromTeams", () => {
+  const teams = [teamOf("a", ["p1", "p3"]), teamOf("b", ["p2", "p4"])];
+
+  it("gives the team of the players left once they are all on it, even one of them alone", () => {
+    expect(getWinnerFromTeams(teams, ["p1", "p3"])).toEqual({ playerId: undefined, teamId: "a" });
+    expect(getWinnerFromTeams(teams, ["p4"])).toEqual({ playerId: undefined, teamId: "b" });
+  });
+
+  it("gives the only player left in a free-for-all", () => {
+    expect(getWinnerFromTeams([], ["p2"])).toEqual({ playerId: "p2", teamId: undefined });
+  });
+
+  it("gives no winner while players on more than one team, or more than one player of a free-for-all, are left, nor when none are", () => {
+    expect(getWinnerFromTeams(teams, ["p1", "p2"])).toBeUndefined();
+    expect(getWinnerFromTeams([], ["p1", "p2"])).toBeUndefined();
+    expect(getWinnerFromTeams(teams, [])).toBeUndefined();
   });
 });
