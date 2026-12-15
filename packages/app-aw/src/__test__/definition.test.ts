@@ -3,18 +3,18 @@ import { loadAppConfigFile } from "@tac-tics/app";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { AttackDefinitionHandler } from "../definition/action/attack";
-import { CaptureDefinitionHandler } from "../definition/action/capture";
-import { DeployDefinitionHandler } from "../definition/action/deploy";
-import { MoveDefinitionHandler } from "../definition/action/move";
-import { SupplyDefinitionHandler } from "../definition/action/supply";
-import { TransportDefinitionHandler } from "../definition/action/transport";
-import { GameDefinitionHandler } from "../definition/game";
-import { MapDefinitionHandler } from "../definition/map";
-import { OutpostDefinitionHandler } from "../definition/outpost";
-import { PlayerDefinitionHandler } from "../definition/player";
-import { TerrainDefinitionHandler } from "../definition/terrain";
-import { UnitDefinitionHandler } from "../definition/unit";
+import { AttackDefinitionHandlerImpl } from "../definition/action/attack";
+import { CaptureDefinitionHandlerImpl } from "../definition/action/capture";
+import { DeployDefinitionHandlerImpl } from "../definition/action/deploy";
+import { MoveDefinitionHandlerImpl } from "../definition/action/move";
+import { SupplyDefinitionHandlerImpl } from "../definition/action/supply";
+import { TransportDefinitionHandlerImpl } from "../definition/action/transport";
+import { GameDefinitionHandlerImpl } from "../definition/game";
+import { MapDefinitionHandlerImpl } from "../definition/map";
+import { OutpostDefinitionHandlerImpl } from "../definition/outpost";
+import { PlayerDefinitionHandlerImpl } from "../definition/player";
+import { TerrainDefinitionHandlerImpl } from "../definition/terrain";
+import { UnitDefinitionHandlerImpl } from "../definition/unit";
 import { cleanUp, copyConfig, getScopeFileFromConfig, realAppConfig } from "./config";
 
 afterEach(cleanUp);
@@ -22,18 +22,18 @@ afterEach(cleanUp);
 const game = (name: string, playersMax = 2): GameDefinition => ({ definition: { scope: "game", name }, turnsMax: 100, playersMax, unitsMax: 50, teams: [] });
 
 describe.each([
-    ["attack", (appConfig: string) => new AttackDefinitionHandler(appConfig, loadAppConfigFile(appConfig))],
-    ["capture", (appConfig: string) => new CaptureDefinitionHandler(appConfig, loadAppConfigFile(appConfig))],
-    ["deploy", (appConfig: string) => new DeployDefinitionHandler(appConfig, loadAppConfigFile(appConfig))],
-    ["game", (appConfig: string) => new GameDefinitionHandler(appConfig, loadAppConfigFile(appConfig))],
-    ["map", (appConfig: string) => new MapDefinitionHandler(appConfig, loadAppConfigFile(appConfig))],
-    ["move", (appConfig: string) => new MoveDefinitionHandler(appConfig, loadAppConfigFile(appConfig))],
-    ["outpost", (appConfig: string) => new OutpostDefinitionHandler(appConfig, loadAppConfigFile(appConfig))],
-    ["player", (appConfig: string) => new PlayerDefinitionHandler(appConfig, loadAppConfigFile(appConfig))],
-    ["supply", (appConfig: string) => new SupplyDefinitionHandler(appConfig, loadAppConfigFile(appConfig))],
-    ["terrain", (appConfig: string) => new TerrainDefinitionHandler(appConfig, loadAppConfigFile(appConfig))],
-    ["transport", (appConfig: string) => new TransportDefinitionHandler(appConfig, loadAppConfigFile(appConfig))],
-    ["unit", (appConfig: string) => new UnitDefinitionHandler(appConfig, loadAppConfigFile(appConfig))],
+    ["attack", (appConfig: string) => new AttackDefinitionHandlerImpl(appConfig, loadAppConfigFile(appConfig))],
+    ["capture", (appConfig: string) => new CaptureDefinitionHandlerImpl(appConfig, loadAppConfigFile(appConfig))],
+    ["deploy", (appConfig: string) => new DeployDefinitionHandlerImpl(appConfig, loadAppConfigFile(appConfig))],
+    ["game", (appConfig: string) => new GameDefinitionHandlerImpl(appConfig, loadAppConfigFile(appConfig))],
+    ["map", (appConfig: string) => new MapDefinitionHandlerImpl(appConfig, loadAppConfigFile(appConfig))],
+    ["move", (appConfig: string) => new MoveDefinitionHandlerImpl(appConfig, loadAppConfigFile(appConfig))],
+    ["outpost", (appConfig: string) => new OutpostDefinitionHandlerImpl(appConfig, loadAppConfigFile(appConfig))],
+    ["player", (appConfig: string) => new PlayerDefinitionHandlerImpl(appConfig, loadAppConfigFile(appConfig))],
+    ["supply", (appConfig: string) => new SupplyDefinitionHandlerImpl(appConfig, loadAppConfigFile(appConfig))],
+    ["terrain", (appConfig: string) => new TerrainDefinitionHandlerImpl(appConfig, loadAppConfigFile(appConfig))],
+    ["transport", (appConfig: string) => new TransportDefinitionHandlerImpl(appConfig, loadAppConfigFile(appConfig))],
+    ["unit", (appConfig: string) => new UnitDefinitionHandlerImpl(appConfig, loadAppConfigFile(appConfig))],
 ])("the %s definition handler", (scope, create) => {
     const file = getScopeFileFromConfig(dirname(realAppConfig), scope, "definition");
     const definitions = (): any[] => JSON.parse(readFileSync(file, "utf8"));
@@ -66,10 +66,10 @@ const gameFile = (definitions: unknown) => {
 /** The game handler on a copy of the repo's config whose game definition file holds exactly `definitions`. */
 const gameHandler = (definitions: unknown[]) => {
     const { appConfig } = gameFile(definitions);
-    return new GameDefinitionHandler(appConfig, loadAppConfigFile(appConfig));
+    return new GameDefinitionHandlerImpl(appConfig, loadAppConfigFile(appConfig));
 };
 
-describe("MemoryDefinitionHandler", () => {
+describe("MemoryDefinitionHandlerImpl", () => {
     it("gives the definition with the name asked for", () => {
         const handler = gameHandler([game("2-player", 2), game("3-player", 3)]);
         expect(handler.get({ scope: "game", name: "3-player" })).toEqual(game("3-player", 3));
@@ -100,20 +100,20 @@ describe("MemoryDefinitionHandler", () => {
     it("rejects a definition of another scope, naming the file and the definition", () => {
         const stray = { ...game("tank"), definition: { scope: "unit", name: "tank" } };
         const { appConfig, path } = gameFile([game("2-player"), stray]);
-        expect(() => new GameDefinitionHandler(appConfig, loadAppConfigFile(appConfig))).toThrow(`${path}: Definition "tank" has the scope "unit", not "game"`);
+        expect(() => new GameDefinitionHandlerImpl(appConfig, loadAppConfigFile(appConfig))).toThrow(`${path}: Definition "tank" has the scope "unit", not "game"`);
     });
 
     it("rejects two definitions with the same name, naming the file", () => {
         const { appConfig, path } = gameFile([game("2-player"), game("2-player", 3)]);
-        expect(() => new GameDefinitionHandler(appConfig, loadAppConfigFile(appConfig))).toThrow(`${path}: There is more than one game definition named "2-player"`);
+        expect(() => new GameDefinitionHandlerImpl(appConfig, loadAppConfigFile(appConfig))).toThrow(`${path}: There is more than one game definition named "2-player"`);
     });
 
     it("reports the first problem in the file when there are several", () => {
         const stray = { ...game("tank"), definition: { scope: "unit", name: "tank" } };
         const first = gameFile([stray, game("a"), game("a")]);
-        expect(() => new GameDefinitionHandler(first.appConfig, loadAppConfigFile(first.appConfig))).toThrow('Definition "tank" has the scope "unit"');
+        expect(() => new GameDefinitionHandlerImpl(first.appConfig, loadAppConfigFile(first.appConfig))).toThrow('Definition "tank" has the scope "unit"');
         const second = gameFile([game("a"), game("a"), stray]);
-        expect(() => new GameDefinitionHandler(second.appConfig, loadAppConfigFile(second.appConfig))).toThrow('There is more than one game definition named "a"');
+        expect(() => new GameDefinitionHandlerImpl(second.appConfig, loadAppConfigFile(second.appConfig))).toThrow('There is more than one game definition named "a"');
     });
 
     it("gives out the same definition every time", () => {
@@ -122,7 +122,7 @@ describe("MemoryDefinitionHandler", () => {
     });
 
     it("freezes the definitions, and everything inside them, so that nobody can change what others see", () => {
-        const handler = new UnitDefinitionHandler(realAppConfig, loadAppConfigFile(realAppConfig));
+        const handler = new UnitDefinitionHandlerImpl(realAppConfig, loadAppConfigFile(realAppConfig));
         const tank = handler.get({ scope: "unit", name: "tank" })!;
         const fuel = tank.fuelMax;
 
@@ -150,17 +150,17 @@ describe("MemoryDefinitionHandler", () => {
     });
 });
 
-describe("MemoryDefinitionHandler files", () => {
+describe("MemoryDefinitionHandlerImpl files", () => {
     it("fails, naming the file, when the file does not hold a list", () => {
         const { appConfig, path } = gameFile("{}");
-        expect(() => new GameDefinitionHandler(appConfig, loadAppConfigFile(appConfig))).toThrow(`${path} must hold a list of definitions`);
+        expect(() => new GameDefinitionHandlerImpl(appConfig, loadAppConfigFile(appConfig))).toThrow(`${path} must hold a list of definitions`);
     });
 
     it.each([["null", "null"], ["a number", "3"], ["a list", "[]"], ["an object with no definition", "{}"], ["a definition with no name", '{ "definition": { "scope": "game" } }']])(
         "fails, naming the file and the item, when an item is %s",
         (_name, item) => {
             const { appConfig, path } = gameFile(`[ ${JSON.stringify(game("first"))}, ${item} ]`);
-            expect(() => new GameDefinitionHandler(appConfig, loadAppConfigFile(appConfig))).toThrow(`${path}: item 1 is not a definition with a scope and a name`);
+            expect(() => new GameDefinitionHandlerImpl(appConfig, loadAppConfigFile(appConfig))).toThrow(`${path}: item 1 is not a definition with a scope and a name`);
         },
     );
 });

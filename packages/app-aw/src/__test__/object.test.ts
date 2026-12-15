@@ -1,37 +1,37 @@
 import type { BaseObject, DefinitionKey, Id, Position } from "@tac-tics/api";
 import type { OutpostObject, TerrainObject } from "@tac-tics/api-aw";
-import { loadAppConfigFile, type MemoryObjectHandler } from "@tac-tics/app";
+import { loadAppConfigFile, type MemoryObjectHandlerImpl } from "@tac-tics/app";
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { CaptureDefinitionHandler } from "../definition/action/capture";
-import { MapDefinitionHandler } from "../definition/map";
-import { AttackObjectHandler } from "../object/action/attack";
-import { DeployObjectHandler } from "../object/action/deploy";
-import { MoveObjectHandler } from "../object/action/move";
-import { GameObjectHandler } from "../object/game";
-import { MapObjectHandler } from "../object/map";
-import { OutpostObjectHandler } from "../object/outpost";
-import { PlayerObjectHandler } from "../object/player";
-import { TerrainObjectHandler } from "../object/terrain";
-import { UnitObjectHandler } from "../object/unit";
+import { CaptureDefinitionHandlerImpl } from "../definition/action/capture";
+import { MapDefinitionHandlerImpl } from "../definition/map";
+import { AttackObjectHandlerImpl } from "../object/action/attack";
+import { DeployObjectHandlerImpl } from "../object/action/deploy";
+import { MoveObjectHandlerImpl } from "../object/action/move";
+import { GameObjectHandlerImpl } from "../object/game";
+import { MapObjectHandlerImpl } from "../object/map";
+import { OutpostObjectHandlerImpl } from "../object/outpost";
+import { PlayerObjectHandlerImpl } from "../object/player";
+import { TerrainObjectHandlerImpl } from "../object/terrain";
+import { UnitObjectHandlerImpl } from "../object/unit";
 import { cleanUp, copyConfig, scopeItem } from "./config";
 
 afterEach(cleanUp);
 
 type Item = BaseObject<Id> & Record<string, any>;
-type AnyService = MemoryObjectHandler<any, any>;
+type AnyService = MemoryObjectHandlerImpl<any, any>;
 
 const services: { name: string; scope: string; file: string; create: (appConfig: string) => AnyService }[] = [
-    { name: "AttackObjectHandler", scope: "attack", file: "object/action/attack.json", create: (appConfig) => new AttackObjectHandler(appConfig, loadAppConfigFile(appConfig)) },
-    { name: "DeployObjectHandler", scope: "deploy", file: "object/action/deploy.json", create: (appConfig) => new DeployObjectHandler(appConfig, loadAppConfigFile(appConfig)) },
-    { name: "GameObjectHandler", scope: "game", file: "object/game.json", create: (appConfig) => new GameObjectHandler(appConfig, loadAppConfigFile(appConfig)) },
-    { name: "MapObjectHandler", scope: "map", file: "object/map.json", create: (appConfig) => new MapObjectHandler(appConfig, loadAppConfigFile(appConfig)) },
-    { name: "MoveObjectHandler", scope: "move", file: "object/action/move.json", create: (appConfig) => new MoveObjectHandler(appConfig, loadAppConfigFile(appConfig)) },
-    { name: "OutpostObjectHandler", scope: "outpost", file: "object/outpost.json", create: (appConfig) => new OutpostObjectHandler(appConfig, loadAppConfigFile(appConfig)) },
-    { name: "PlayerObjectHandler", scope: "player", file: "object/player.json", create: (appConfig) => new PlayerObjectHandler(appConfig, loadAppConfigFile(appConfig)) },
-    { name: "TerrainObjectHandler", scope: "terrain", file: "object/terrain.json", create: (appConfig) => new TerrainObjectHandler(appConfig, loadAppConfigFile(appConfig)) },
-    { name: "UnitObjectHandler", scope: "unit", file: "object/unit.json", create: (appConfig) => new UnitObjectHandler(appConfig, loadAppConfigFile(appConfig)) },
+    { name: "AttackObjectHandlerImpl", scope: "attack", file: "object/action/attack.json", create: (appConfig) => new AttackObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig)) },
+    { name: "DeployObjectHandlerImpl", scope: "deploy", file: "object/action/deploy.json", create: (appConfig) => new DeployObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig)) },
+    { name: "GameObjectHandlerImpl", scope: "game", file: "object/game.json", create: (appConfig) => new GameObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig)) },
+    { name: "MapObjectHandlerImpl", scope: "map", file: "object/map.json", create: (appConfig) => new MapObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig)) },
+    { name: "MoveObjectHandlerImpl", scope: "move", file: "object/action/move.json", create: (appConfig) => new MoveObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig)) },
+    { name: "OutpostObjectHandlerImpl", scope: "outpost", file: "object/outpost.json", create: (appConfig) => new OutpostObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig)) },
+    { name: "PlayerObjectHandlerImpl", scope: "player", file: "object/player.json", create: (appConfig) => new PlayerObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig)) },
+    { name: "TerrainObjectHandlerImpl", scope: "terrain", file: "object/terrain.json", create: (appConfig) => new TerrainObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig)) },
+    { name: "UnitObjectHandlerImpl", scope: "unit", file: "object/unit.json", create: (appConfig) => new UnitObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig)) },
 ];
 
 const readItems = (path: string) => JSON.parse(readFileSync(path, "utf8")) as Item[];
@@ -331,6 +331,56 @@ describe.each(services)("$name", ({ scope, file, create }) => {
             expect(readFileSync(path, "utf8")).toBe(before);
         });
     });
+
+    describe("saveAllForGame", () => {
+        /** Whether the item is one of game-1: the game itself, or an object whose identifier names it. */
+        const isOfGame = (item: Item) => (scope === "game" ? item.identifier.id === "game-1" : "gameId" in item.identifier && item.identifier.gameId === "game-1");
+
+        it("writes the objects of the game held to the file, the game itself included, keeping their places, with new ones last", () => {
+            const { service, path, items } = start();
+            const changed = { ...items[0], note: "changed" };
+            const added = { ...items[0], identifier: { ...items[0].identifier, id: "brand-new" } };
+            service.save(changed);
+            service.save(added);
+            const expected = [...items.map((item, index) => (index === 0 && isOfGame(item) ? changed : item)), ...(isOfGame(added) ? [added] : [])];
+
+            const saved = service.saveAllForGame("game-1");
+
+            expect(readItems(path)).toEqual(expected);
+            expect([...saved.values()]).toEqual(expected.filter(isOfGame));
+            for (const [key, object] of saved) expect(key).toBe(object.identifier);
+        });
+
+        it("writes the objects of the game that were deleted out of the file, and keeps every other object", () => {
+            const { service, path, items } = start();
+            for (const item of items) service.delete(item.identifier);
+
+            service.saveAllForGame("game-1");
+
+            expect(readItems(path)).toEqual(items.filter((item) => !isOfGame(item)));
+        });
+
+        it("writes nothing of another game, neither what was saved nor what was deleted", () => {
+            const { service, path, items } = start();
+            service.save({ ...items[0], note: "changed" });
+            service.delete(items[items.length - 1].identifier);
+
+            service.saveAllForGame("game-2");
+
+            expect(readItems(path)).toEqual(items);
+        });
+
+        it("keeps the objects in memory when the file cannot be written", () => {
+            const { service, path, items } = start();
+            service.save({ ...items[0], note: "changed" });
+            const expected = values(service);
+
+            rmSync(dirname(path), { recursive: true });
+
+            expect(() => service.saveAllForGame("game-1")).toThrow();
+            expect(values(service)).toEqual(expected);
+        });
+    });
 });
 
 describe("telling objects apart", () => {
@@ -340,9 +390,9 @@ describe("telling objects apart", () => {
     };
 
     it.each([
-        ["unit", "object/unit.json", (appConfig: string) => new UnitObjectHandler(appConfig, loadAppConfigFile(appConfig))],
-        ["outpost", "object/outpost.json", (appConfig: string) => new OutpostObjectHandler(appConfig, loadAppConfigFile(appConfig))],
-        ["player", "object/player.json", (appConfig: string) => new PlayerObjectHandler(appConfig, loadAppConfigFile(appConfig))],
+        ["unit", "object/unit.json", (appConfig: string) => new UnitObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig))],
+        ["outpost", "object/outpost.json", (appConfig: string) => new OutpostObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig))],
+        ["player", "object/player.json", (appConfig: string) => new PlayerObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig))],
     ])("holds the %s with an id in one game apart from the one with that id in another game", (_scope, file, create) => {
         const { service, items } = start(create, file);
         const inOtherGame = { ...items[0], identifier: { id: items[0].identifier.id, gameId: "another-game" }, note: "other" };
@@ -357,7 +407,7 @@ describe("telling objects apart", () => {
     });
 
     it("holds the terrain with an id in one map apart from the terrain with that id in another map", () => {
-        const { service, items } = start((appConfig) => new TerrainObjectHandler(appConfig, loadAppConfigFile(appConfig)), "object/terrain.json");
+        const { service, items } = start((appConfig) => new TerrainObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig)), "object/terrain.json");
         const inOtherMap = { ...items[0], identifier: { id: items[0].identifier.id, mapId: "another-map" }, note: "other" };
 
         service.save(inOtherMap);
@@ -368,7 +418,7 @@ describe("telling objects apart", () => {
     });
 
     it("holds an attack of one unit apart from the attack with that id of another unit of the same game", () => {
-        const { service, items } = start((appConfig) => new AttackObjectHandler(appConfig, loadAppConfigFile(appConfig)), "object/action/attack.json");
+        const { service, items } = start((appConfig) => new AttackObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig)), "object/action/attack.json");
         const ofOtherUnit = { ...items[0], identifier: { ...items[0].identifier, unitId: "another-unit" }, note: "other" };
 
         service.save(ofOtherUnit);
@@ -379,7 +429,7 @@ describe("telling objects apart", () => {
     });
 
     it("holds a move of one unit apart from the move with that id of another unit of the same game", () => {
-        const { service, items } = start((appConfig) => new MoveObjectHandler(appConfig, loadAppConfigFile(appConfig)), "object/action/move.json");
+        const { service, items } = start((appConfig) => new MoveObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig)), "object/action/move.json");
         const ofOtherUnit = { ...items[0], identifier: { ...items[0].identifier, unitId: "another-unit" }, note: "other" };
 
         service.save(ofOtherUnit);
@@ -390,7 +440,7 @@ describe("telling objects apart", () => {
     });
 
     it("holds a deploy of one outpost apart from the deploy with that id of another outpost of the same game", () => {
-        const { service, items } = start((appConfig) => new DeployObjectHandler(appConfig, loadAppConfigFile(appConfig)), "object/action/deploy.json");
+        const { service, items } = start((appConfig) => new DeployObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig)), "object/action/deploy.json");
         const ofOtherOutpost = { ...items[0], identifier: { ...items[0].identifier, outpostId: "another-outpost" }, note: "other" };
 
         service.save(ofOtherOutpost);
@@ -401,13 +451,13 @@ describe("telling objects apart", () => {
     });
 
     it("holds a game by its id alone", () => {
-        const { service, items } = start((appConfig) => new GameObjectHandler(appConfig, loadAppConfigFile(appConfig)), "object/game.json");
+        const { service, items } = start((appConfig) => new GameObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig)), "object/game.json");
         service.save({ ...items[0], note: "changed" });
         expect(values(service)).toHaveLength(items.length);
     });
 
     it("does not mix up identifiers whose fields run together: a:b + c is not a + b:c", () => {
-        const { service, items } = start((appConfig) => new UnitObjectHandler(appConfig, loadAppConfigFile(appConfig)), "object/unit.json");
+        const { service, items } = start((appConfig) => new UnitObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig)), "object/unit.json");
         const one = { ...items[0], identifier: { id: "c", gameId: "a:b" }, note: "one" };
         const other = { ...items[0], identifier: { id: "b:c", gameId: "a" }, note: "other" };
 
@@ -427,10 +477,10 @@ describe("the static terrain and the outposts of the repo's config", () => {
         const config = loadAppConfigFile(appConfig);
         return {
             appConfig,
-            terrain: values(new TerrainObjectHandler(appConfig, config)) as TerrainObject[],
-            outposts: values(new OutpostObjectHandler(appConfig, config)) as OutpostObject[],
-            map: new MapDefinitionHandler(appConfig, config).get({ scope: "map", name: "spann-island" })!,
-            allowed: [...new CaptureDefinitionHandler(appConfig, config).loadAll().values()].flatMap(({ allowed }) => allowed.map(({ outpost }) => outpost)),
+            terrain: values(new TerrainObjectHandlerImpl(appConfig, config)) as TerrainObject[],
+            outposts: values(new OutpostObjectHandlerImpl(appConfig, config)) as OutpostObject[],
+            map: new MapDefinitionHandlerImpl(appConfig, config).get({ scope: "map", name: "spann-island" })!,
+            allowed: [...new CaptureDefinitionHandlerImpl(appConfig, config).loadAll().values()].flatMap(({ allowed }) => allowed.map(({ outpost }) => outpost)),
         };
     };
 
@@ -476,7 +526,7 @@ describe("the static terrain and the outposts of the repo's config", () => {
 
     it("holds the outposts under outpost definitions, and refuses one under the definition of a terrain", () => {
         const { appConfig, outposts } = start();
-        const service = new OutpostObjectHandler(appConfig, loadAppConfigFile(appConfig));
+        const service = new OutpostObjectHandlerImpl(appConfig, loadAppConfigFile(appConfig));
         for (const { identifier, definition } of outposts) expect(definition.scope, identifier.id).toBe("outpost");
         expect(() => service.save({ ...outposts[0], definition: { scope: "terrain", name: "city" } })).toThrow(
             `The outpost objects cannot hold the object "${outposts[0].identifier.id}", whose definition has the scope "terrain"`,

@@ -19,16 +19,7 @@ import { isTransported, isPlayerTurn } from "../../common/validators";
 
 export const SUPPLY_ACTION = "supply";
 
-/**
- * Supplies the units next to a unit that has a supply, as the unit's action: each other unit of the same player on a square beside it, of a kind its supply definition
- * allows, has the fuel of its move and the ammo of its attacks filled up to what their definitions hold, and the unit is marked as acted. The unit may be given where a
- * move not yet saved leaves it, so it is told apart from the others by its id, not by its square.
- *
- * Only the player whose turn it is can supply, and a unit that has acted cannot, but one that has moved can, so the units it moves next to can act with full fuel and ammo.
- * The supply of all units that follows the repair of all units plans and previews a supply for each unit that can supply, but only takes its moves and attacks, so it is not
- * the unit's action. A unit transported by a transporter supplies nothing, supplying repairs nothing, and a supply with no unit beside it cannot be carried out.
- */
-export class SupplyActionHandler implements ActionHandler<SupplyActionInput, SupplyActionPlan, SupplyActionResult> {
+export class SupplyActionHandlerImpl implements ActionHandler<SupplyActionInput, SupplyActionPlan, SupplyActionResult> {
   constructor(
     private objectService: ObjectService,
     private definitionService: DefinitionService,

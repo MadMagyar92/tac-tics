@@ -6,22 +6,26 @@ import type {
   Id,
   ObjectService,
 } from "@tac-tics/api";
-import type {
-  CaptureActionInput,
-  CaptureDefinition,
-  CaptureObject,
-  GameObject,
-  OutpostObject,
-  PlayerObject,
-  TeamObject,
-  TransportObject,
-  UnitDefinition,
-  UnitObject,
-  UnitReferenceId,
+import {
+  AppScope,
+  type CaptureActionInput,
+  type CaptureDefinition,
+  type CaptureObject,
+  type GameObject,
+  type OutpostObject,
+  type PlayerObject,
+  type TeamObject,
+  type TransportObject,
+  type UnitDefinition,
+  type UnitObject,
+  type UnitReferenceId,
 } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
+import { realAppConfig } from "../../../__test__/config";
+import { AWDefinitionServiceImpl } from "../../../definition/service";
+import { AWObjectServiceImpl } from "../../../object/service";
 import { executePlan } from "../../__test__/execute";
-import { CAPTURE_ACTION, CaptureActionHandler } from "../capture";
+import { CAPTURE_ACTION, CaptureActionHandlerImpl } from "../capture";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
@@ -102,6 +106,7 @@ function createWorld(transports: TransportObject[] = [], captures: CaptureObject
       return capture && (structuredClone(capture) as unknown as O);
     },
     saveAll: () => unexpected("saveAll"),
+    saveAllForGame: () => unexpected("saveAllForGame"),
     delete<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]) {
       if (scope !== "capture") {
         return unexpected(`delete in the scope "${scope}"`);
@@ -129,7 +134,7 @@ function createWorld(transports: TransportObject[] = [], captures: CaptureObject
     },
   };
 
-  return { handler: new CaptureActionHandler(objectService, definitionService), calls, loaded, savedOutposts, savedUnits, savedCaptures, deletedCaptures };
+  return { handler: new CaptureActionHandlerImpl(objectService, definitionService), calls, loaded, savedOutposts, savedUnits, savedCaptures, deletedCaptures };
 }
 
 const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winId: undefined });
@@ -194,7 +199,7 @@ const refused: [reason: string, actionInput: CaptureActionInput][] = [
   ["no player has the order of the turn", { ...capture(capturer(), city()), game: { ...game(), playerTurn: 2 } }],
 ];
 
-describe("CaptureActionHandler", () => {
+describe("CaptureActionHandlerImpl", () => {
   it("starts to capture the outpost: it takes a tenth of the unit's health off a new capture of 20, and leaves the outpost to whoever held it", () => {
     const { handler, savedCaptures, savedOutposts } = createWorld();
 
@@ -328,5 +333,64 @@ describe("CaptureActionHandler", () => {
     executePlan(handler, handler.plan(actionInput)!);
 
     expect(JSON.stringify(actionInput)).toBe(before);
+  });
+});
+
+describe("CaptureActionHandlerImpl on the repo's config", () => {
+  /** A capture handler on the definitions and objects of the repo's config, whose player-2 holds the headquarters outpost-042 and the factory outpost-043, with the object service it saves to. */
+  const createRealWorld = () => {
+    const objectService = new AWObjectServiceImpl(realAppConfig);
+    return { handler: new CaptureActionHandlerImpl(objectService, new AWDefinitionServiceImpl(realAppConfig)), objectService };
+  };
+
+  /** The capture of the outpost `outpostId` by an infantry of player-1 added on it, with a capture of `health` left, which this capture completes by default. */
+  const realCaptureOf = (objectService: ObjectService, outpostId: string, health = 10): CaptureActionInput => {
+    const target = objectService.load<OutpostObject>(AppScope.Outpost, { id: outpostId, gameId: "game-1" })!;
+    const tank = objectService.load<UnitObject>(AppScope.Unit, { id: "unit-1", gameId: "game-1" })!;
+    const unit = { ...tank, identifier: { id: "infantry-1", gameId: "game-1" }, definition: key("unit", "infantry"), position: target.position, attackIds: [], captureId: "capture-1" };
+    objectService.save<UnitObject>(AppScope.Unit, unit);
+    objectService.save<CaptureObject>(AppScope.Capture, { identifier: { id: "capture-1", gameId: "game-1", unitId: "infantry-1" }, definition: key("capture", "infantry"), health });
+    return { name: CAPTURE_ACTION, game: objectService.load<GameObject>(AppScope.Game, { id: "game-1" })!, unit, target };
+  };
+
+  const outpostOf = (objectService: ObjectService, id: string) => objectService.load<OutpostObject>(AppScope.Outpost, { id, gameId: "game-1" })!;
+
+  it("defeats the player whose headquarters it completes, and ends the game with the win of the capturer's player, as part of the capture: their outposts go to the capturer", () => {
+    const { handler, objectService } = createRealWorld();
+
+    const result = executePlan(handler, handler.plan(realCaptureOf(objectService, "outpost-042"))!);
+
+    expect(result.loseHeadquarters).toMatchObject({
+      name: "lose-headquarters",
+      players: [{ identifier: { id: "player-2" }, defeated: true }],
+      win: { definition: { name: "headquarters" }, playerId: "player-1", reason: "lose-headquarters" },
+    });
+    expect(result.endGame).toMatchObject({ name: "end-game", game: { winId: "win-1" }, win: { identifier: { id: "win-1" } } });
+    expect(outpostOf(objectService, "outpost-042").playerId).toBe("player-1");
+    expect(outpostOf(objectService, "outpost-043").playerId).toBe("player-1"); // a factory of player-2
+    expect(objectService.load<PlayerObject>(AppScope.Player, { id: "player-2", gameId: "game-1" })).toMatchObject({ defeated: true });
+    expect(objectService.load<GameObject>(AppScope.Game, { id: "game-1" })?.winId).toBe("win-1");
+  });
+
+  it("plans the loss of headquarters on what the capture changes, and saves neither until the capture is committed", () => {
+    const { handler, objectService } = createRealWorld();
+
+    const plan = handler.plan(realCaptureOf(objectService, "outpost-042"))!;
+
+    expect(plan.loseHeadquarters?.players.find(({ identifier }) => identifier.id === "player-2")).toMatchObject({ defeated: true });
+    expect(plan.endGame?.win).toMatchObject({ playerId: "player-1" });
+    expect(outpostOf(objectService, "outpost-042").playerId).toBe("player-2");
+    expect(objectService.load<PlayerObject>(AppScope.Player, { id: "player-2", gameId: "game-1" })).toMatchObject({ defeated: false });
+    expect(objectService.load<GameObject>(AppScope.Game, { id: "game-1" })?.winId).toBeUndefined();
+  });
+
+  it("defeats no one with a capture of an outpost that is not a headquarters, or one that is not completed", () => {
+    const factory = createRealWorld();
+    const ongoing = createRealWorld();
+
+    const result = executePlan(factory.handler, factory.handler.plan(realCaptureOf(factory.objectService, "outpost-043"))!);
+
+    expect(result).toMatchObject({ target: { playerId: "player-1" }, loseHeadquarters: undefined, endGame: undefined });
+    expect(ongoing.handler.plan(realCaptureOf(ongoing.objectService, "outpost-042", 20))!.loseHeadquarters).toBeUndefined();
   });
 });

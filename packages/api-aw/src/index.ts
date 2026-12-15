@@ -64,45 +64,15 @@ export {
   type NewMapActionResult,
 } from "./action/new-map";
 export {
-  type AddFundsActionInput,
-  type AddFundsActionPlan,
-  type AddFundsActionResult,
-} from "./action/passive/add-funds";
+  type SaveGameActionInput,
+  type SaveGameActionPlan,
+  type SaveGameActionResult,
+} from "./action/passive/save-game";
 export {
-  type EndGameActionInput,
-  type EndGameActionPlan,
-  type EndGameActionResult,
-} from "./action/passive/end-game";
-export {
-  type LoseHeadquartersActionInput,
-  type LoseHeadquartersActionPlan,
-  type LoseHeadquartersActionResult,
-} from "./action/passive/lose-headquarters";
-export {
-  type LoseUnitsActionInput,
-  type LoseUnitsActionPlan,
-  type LoseUnitsActionResult,
-} from "./action/passive/lose-units";
-export {
-  type RepairAllActionInput,
-  type RepairAllActionPlan,
-  type RepairAllActionResult,
-} from "./action/passive/repair-all";
-export {
-  type SaveAllActionInput,
-  type SaveAllActionPlan,
-  type SaveAllActionResult,
-} from "./action/passive/save-all";
-export {
-  type SpendFuelActionInput,
-  type SpendFuelActionPlan,
-  type SpendFuelActionResult,
-} from "./action/passive/spend-fuel";
-export {
-  type SupplyAllActionInput,
-  type SupplyAllActionPlan,
-  type SupplyAllActionResult,
-} from "./action/passive/supply-all";
+  type StartTurnActionInput,
+  type StartTurnActionPlan,
+  type StartTurnActionResult,
+} from "./action/passive/start-turn";
 export {
   type ResignActionInput,
   type ResignActionPlan,
@@ -113,6 +83,63 @@ export {
   type ShutdownActionPlan,
   type ShutdownActionResult,
 } from "./action/shutdown";
+export {
+  type AddFundsActionInput,
+  type AddFundsActionPlan,
+  type AddFundsActionResult,
+} from "./action/sub/add-funds";
+export {
+  type AttackActionSubPlan,
+  type AttackActionSubResult,
+} from "./action/sub/attack";
+export {
+  type CaptureActionSubPlan,
+  type CaptureActionSubResult,
+} from "./action/sub/capture";
+export {
+  type EndGameActionInput,
+  type EndGameActionPlan,
+  type EndGameActionResult,
+} from "./action/sub/end-game";
+export {
+  type EndTurnActionSubPlan,
+  type EndTurnActionSubResult,
+} from "./action/sub/end-turn";
+export {
+  type LoseHeadquartersActionInput,
+  type LoseHeadquartersActionPlan,
+  type LoseHeadquartersActionResult,
+} from "./action/sub/lose-headquarters";
+export {
+  type LoseTurnsActionInput,
+  type LoseTurnsActionPlan,
+  type LoseTurnsActionResult,
+} from "./action/sub/lose-turns";
+export {
+  type LoseUnitsActionInput,
+  type LoseUnitsActionPlan,
+  type LoseUnitsActionResult,
+} from "./action/sub/lose-units";
+export {
+  type RepairAllActionInput,
+  type RepairAllActionPlan,
+  type RepairAllActionResult,
+} from "./action/sub/repair-all";
+export {
+  type SaveAllActionInput,
+  type SaveAllActionPlan,
+  type SaveAllActionResult,
+} from "./action/sub/save-all";
+export {
+  type SpendFuelActionInput,
+  type SpendFuelActionPlan,
+  type SpendFuelActionResult,
+} from "./action/sub/spend-fuel";
+export {
+  type SupplyAllActionInput,
+  type SupplyAllActionPlan,
+  type SupplyAllActionResult,
+} from "./action/sub/supply-all";
 export {
   type AttackDamageDefinition,
   type AttackDefinition,

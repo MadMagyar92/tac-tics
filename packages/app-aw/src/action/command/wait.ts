@@ -12,14 +12,7 @@ import { isTransported, isPlayerTurn } from "../../common/validators";
 
 export const WAIT_ACTION = "wait";
 
-/**
- * Ends the turn of a unit without acting: the unit is marked as acted, so it can neither move nor act again until its player's next turn. Only the player whose turn
- * it is can wait, and a unit that has acted, or that a transporter holds, cannot.
- *
- * The unit may be given where a move not yet saved leaves it. Every other action of a unit can follow a move the same way, so a unit never moves on its own, and once
- * it has moved, it acts or waits right away. A move onto an ally is followed by a join or a load instead, which ends the unit's turn the same way.
- */
-export class WaitActionHandler implements ActionHandler<WaitActionInput, WaitActionPlan, WaitActionResult> {
+export class WaitActionHandlerImpl implements ActionHandler<WaitActionInput, WaitActionPlan, WaitActionResult> {
   constructor(private objectService: ObjectService) {}
 
   getName(): string {

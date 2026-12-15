@@ -18,7 +18,7 @@ import type {
 } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
 import { executePlan } from "../../__test__/execute";
-import { LOAD_ACTION, LoadActionHandler, OFF_MAP_POSITION } from "../load";
+import { LOAD_ACTION, LoadActionHandlerImpl, OFF_MAP_POSITION } from "../load";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
@@ -104,6 +104,7 @@ function createWorld(transports: TransportObject[] = ["apc", "lander", "barge"].
       return structuredClone(stored.find((held) => isSame(held.identifier, identifier as UnitReferenceId))) as O | undefined;
     },
     saveAll: () => unexpected("saveAll"),
+    saveAllForGame: () => unexpected("saveAllForGame"),
     delete: () => unexpected("delete"),
     save<O extends BaseObject<Id>>(scope: string, object: O) {
       saves.push(scope);
@@ -122,7 +123,7 @@ function createWorld(transports: TransportObject[] = ["apc", "lander", "barge"].
     },
   };
 
-  return { handler: new LoadActionHandler(objectService, definitionService), saves, savedUnits, savedTransports };
+  return { handler: new LoadActionHandlerImpl(objectService, definitionService), saves, savedUnits, savedTransports };
 }
 
 const game = (playerTurn = 0): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winId: undefined });
@@ -181,7 +182,7 @@ describe("LOAD_ACTION", () => {
   });
 });
 
-describe("LoadActionHandler", () => {
+describe("LoadActionHandlerImpl", () => {
   it("loads the unit into the transporter on its square, adding it to the units the transporter's transport holds, takes it off the map as acted, and leaves the transporter as it was", () => {
     const { handler } = createWorld();
 

@@ -24,7 +24,7 @@ import type {
 import { describe, expect, it } from "vitest";
 import { executePlan } from "../../__test__/execute";
 import { OFF_MAP_POSITION } from "../load";
-import { MOVE_ACTION, MoveActionHandler } from "../move";
+import { MOVE_ACTION, MoveActionHandlerImpl } from "../move";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
@@ -140,6 +140,7 @@ function createWorld(
       return (isLoaded(identifier as UnitReferenceId) ? structuredClone(loaded) : undefined) as O | undefined;
     },
     saveAll: () => unexpected("saveAll"),
+    saveAllForGame: () => unexpected("saveAllForGame"),
     delete<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]) {
       if (scope !== "capture") {
         return unexpected(`delete in the scope "${scope}"`);
@@ -166,7 +167,7 @@ function createWorld(
     },
   };
 
-  return { handler: new MoveActionHandler(objectService, definitionService), requested, loads, saves, savedUnits, savedMoves, deletedCaptures, calls };
+  return { handler: new MoveActionHandlerImpl(objectService, definitionService), requested, loads, saves, savedUnits, savedMoves, deletedCaptures, calls };
 }
 
 const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winId: undefined });
@@ -245,7 +246,7 @@ describe("MOVE_ACTION", () => {
   });
 });
 
-describe("MoveActionHandler", () => {
+describe("MoveActionHandlerImpl", () => {
   describe("plan", () => {
     it("is true for a path of adjacent squares that fits the move range and the fuel", () => {
       expect(createWorld().handler.plan(multiMove(mover(), [plain(1), plain(2), plain(3)]))).toBeDefined();
@@ -630,7 +631,7 @@ describe("MoveActionHandler", () => {
   });
 });
 
-describe("MoveActionHandler with an enemy in stealth", () => {
+describe("MoveActionHandlerImpl with an enemy in stealth", () => {
   /** An enemy in stealth at `x`. */
   const hidden = (x: number) => unit("enemy", { x, playerId: "p2", stealthId: "stealth-1" });
 
@@ -657,7 +658,7 @@ describe("MoveActionHandler with an enemy in stealth", () => {
   });
 });
 
-describe("MoveActionHandler with teams", () => {
+describe("MoveActionHandlerImpl with teams", () => {
   /** The teams of a game of teams: p1 and p3 on team-1, and p2 on team-2. */
   const teams: TeamObject[] = [
     { identifier: { id: "team-1", gameId: "g1" }, definition: key("team", "2-player"), playerIds: ["p1", "p3"] },

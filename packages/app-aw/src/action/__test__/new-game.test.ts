@@ -18,7 +18,7 @@ import type {
   UnitDefinition,
 } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
-import { NEW_GAME_ACTION, NewGameActionHandler } from "../new-game";
+import { NEW_GAME_ACTION, NewGameActionHandlerImpl } from "../new-game";
 import { executePlan } from "./execute";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
@@ -172,6 +172,7 @@ function createWorld(games: GameObject[] = [gameOf("game-1")]) {
     loadAllFromGame: () => unexpected("loadAllFromGame"),
     load: (scope) => unexpected(`load in the scope "${scope}"`),
     saveAll: () => unexpected("saveAll"),
+    saveAllForGame: () => unexpected("saveAllForGame"),
     delete: () => unexpected("delete"),
     save<O extends BaseObject<Id>>(scope: string, object: O) {
       saves.push({ scope, object });
@@ -179,7 +180,7 @@ function createWorld(games: GameObject[] = [gameOf("game-1")]) {
     },
   };
 
-  return { handler: new NewGameActionHandler(objectService, definitionService), saves };
+  return { handler: new NewGameActionHandlerImpl(objectService, definitionService), saves };
 }
 
 /** A new game of `target` on the map of `mapId` in `maps`. */
@@ -193,7 +194,7 @@ describe("NEW_GAME_ACTION", () => {
   });
 });
 
-describe("NewGameActionHandler", () => {
+describe("NewGameActionHandlerImpl", () => {
   describe("plan", () => {
     describe("the game", () => {
       it("is of the game definition, on the map, at the first turn of the first player, with the next id", () => {

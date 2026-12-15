@@ -21,7 +21,7 @@ import type {
 import { describe, expect, it } from "vitest";
 import { executePlan } from "../../__test__/execute";
 import { OFF_MAP_POSITION } from "../load";
-import { TRANSPORT_ACTION, TransportActionHandler } from "../transport";
+import { TRANSPORT_ACTION, TransportActionHandlerImpl } from "../transport";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
@@ -104,6 +104,7 @@ function createWorld(units: UnitObject[] = [], transports: TransportObject[] = [
       return structuredClone(objects.find((loaded) => isSame(loaded.identifier, identifier as UnitReferenceId))) as O | undefined;
     },
     saveAll: () => unexpected("saveAll"),
+    saveAllForGame: () => unexpected("saveAllForGame"),
     delete: () => unexpected("delete"),
     save<O extends BaseObject<Id>>(scope: string, object: O) {
       saves.push(scope);
@@ -125,7 +126,7 @@ function createWorld(units: UnitObject[] = [], transports: TransportObject[] = [
     },
   };
 
-  return { handler: new TransportActionHandler(objectService, definitionService), saves, savedUnits, savedTransports };
+  return { handler: new TransportActionHandlerImpl(objectService, definitionService), saves, savedUnits, savedTransports };
 }
 
 const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winId: undefined });
@@ -190,7 +191,7 @@ describe("TRANSPORT_ACTION", () => {
   });
 });
 
-describe("TransportActionHandler", () => {
+describe("TransportActionHandlerImpl", () => {
   it("puts the unit on the terrain, as moved and acted, no longer in the transporter's transport, and marks the transporter as acted", () => {
     const { handler } = createWorld([apc(), rider()]);
 

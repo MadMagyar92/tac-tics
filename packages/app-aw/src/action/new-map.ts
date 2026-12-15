@@ -14,14 +14,7 @@ import { fillNewMap, fillNewTerrain, generateMapId, generateTerrainId } from "..
 
 export const NEW_MAP_ACTION = "new-map";
 
-/**
- * Creates the map of a map definition, with a square of static terrain for every position of the map that no outpost covers.
- * A square takes the terrain the map definition lists at its position, or else the default terrain of the map definition.
- *
- * There is only one map per map definition: when a map already exists for the definition, that map is given back as it is,
- * with no new terrain. The terrain is saved before the map, so a saved map always has its terrain.
- */
-export class NewMapActionHandler implements ActionHandler<NewMapActionInput, NewMapActionPlan, NewMapActionResult> {
+export class NewMapActionHandlerImpl implements ActionHandler<NewMapActionInput, NewMapActionPlan, NewMapActionResult> {
   constructor(
     private objectService: ObjectService,
     private definitionService: DefinitionService,

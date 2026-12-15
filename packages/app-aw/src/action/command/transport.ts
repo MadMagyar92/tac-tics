@@ -18,15 +18,7 @@ import { inMoveRange, isTransported, isPlayerTurn, sameGame } from "../../common
 
 export const TRANSPORT_ACTION = "transport";
 
-/**
- * Unloads a unit a transporter holds onto a square next to the transporter. The unit's move must be able to enter the square, no other unit may stand on it, the
- * transporter cannot be transported by a transporter, only the player whose turn it is can unload, and a transporter that has acted cannot unload again. The
- * transporter may be given where a move not yet saved leaves it, so the square it moved from is never counted as taken by it.
- *
- * The unit leaves the transporter's transport for the square, as moved and acted, whether or not it had moved or acted, so it can do neither until its player's next
- * turn, and spends no fuel. The units it holds stay in its transport, and the transporter is marked as acted.
- */
-export class TransportActionHandler implements ActionHandler<TransportActionInput, TransportActionPlan, TransportActionResult> {
+export class TransportActionHandlerImpl implements ActionHandler<TransportActionInput, TransportActionPlan, TransportActionResult> {
   constructor(
     private objectService: ObjectService,
     private definitionService: DefinitionService,

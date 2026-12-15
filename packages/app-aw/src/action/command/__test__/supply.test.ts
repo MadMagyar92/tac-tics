@@ -22,7 +22,7 @@ import type {
 } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
 import { executePlan } from "../../__test__/execute";
-import { SUPPLY_ACTION, SupplyActionHandler } from "../supply";
+import { SUPPLY_ACTION, SupplyActionHandlerImpl } from "../supply";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
@@ -93,6 +93,7 @@ function createWorld({ units = [], transports = [], supplies = [supplyOf("apc")]
       return object && (structuredClone(object) as unknown as O);
     },
     saveAll: () => unexpected("saveAll"),
+    saveAllForGame: () => unexpected("saveAllForGame"),
     delete: () => unexpected("delete"),
     save<O extends BaseObject<Id>>(scope: string, object: O) {
       saves.push(scope);
@@ -109,7 +110,7 @@ function createWorld({ units = [], transports = [], supplies = [supplyOf("apc")]
     },
   };
 
-  return { handler: new SupplyActionHandler(objectService, definitionService), saves, savedUnits, savedMoves, savedAttacks };
+  return { handler: new SupplyActionHandlerImpl(objectService, definitionService), saves, savedUnits, savedMoves, savedAttacks };
 }
 
 const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winId: undefined });
@@ -159,7 +160,7 @@ describe("SUPPLY_ACTION", () => {
   });
 });
 
-describe("SupplyActionHandler", () => {
+describe("SupplyActionHandlerImpl", () => {
   describe("plan", () => {
     it("supplies the units of the unit's player beside it, with the full fuel and ammo of their definitions", () => {
       const { handler } = createWorld({ units: [apc(), unitAt("u1", 6, 5), unitAt("u2", 5, 4)] });

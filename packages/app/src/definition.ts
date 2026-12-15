@@ -3,7 +3,7 @@ import { freezeValue } from "./common";
 import { loadAppConfigFile, loadScopeFile } from "./config";
 import { isDefinitionKey, isPlainObject } from "./validators";
 
-export abstract class MemoryDefinitionHandler<D extends Definition> implements DefinitionHandler<D> {
+export abstract class MemoryDefinitionHandlerImpl<D extends Definition> implements DefinitionHandler<D> {
     private definitions = new Map<string, D>();
 
     protected constructor(private readonly scope: string, path: string, config: AppConfig) {
@@ -51,13 +51,6 @@ export abstract class MemoryDefinitionHandler<D extends Definition> implements D
     }
 };
 
-/**
- * Serves the definitions of every scope its handlers hold, by handing each call to the handler of the scope.
- * Every call on a scope no handler holds throws an error.
- *
- * The app config is read once, when the service is made, and each handler is made from it then. A config that maps
- * definitions for a scope no handler holds is rejected.
- */
 export class DefinitionServiceImpl implements DefinitionService {
     private readonly handlers: DefinitionHandler<Definition>[];
 

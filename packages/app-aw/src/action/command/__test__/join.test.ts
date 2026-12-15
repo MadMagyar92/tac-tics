@@ -20,7 +20,7 @@ import type {
 } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
 import { executePlan } from "../../__test__/execute";
-import { JOIN_ACTION, JoinActionHandler } from "../join";
+import { JOIN_ACTION, JoinActionHandlerImpl } from "../join";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
@@ -107,6 +107,7 @@ function createWorld(transports: TransportObject[] = [], { moves, attacks } = ob
       return structuredClone(held.find((object) => isSame(object.identifier, identifier as UnitReferenceId))) as O | undefined;
     },
     saveAll: () => unexpected("saveAll"),
+    saveAllForGame: () => unexpected("saveAllForGame"),
     delete<O extends BaseObject<Id>>(scope: string) {
       calls.push(`delete ${scope}`);
       return undefined as O | undefined;
@@ -118,7 +119,7 @@ function createWorld(transports: TransportObject[] = [], { moves, attacks } = ob
     },
   };
 
-  return { handler: new JoinActionHandler(objectService, definitionService), calls, saved };
+  return { handler: new JoinActionHandlerImpl(objectService, definitionService), calls, saved };
 }
 
 const game = (playerTurn = 0): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winId: undefined });
@@ -177,7 +178,7 @@ describe("JOIN_ACTION", () => {
   });
 });
 
-describe("JoinActionHandler", () => {
+describe("JoinActionHandlerImpl", () => {
   it("joins the unit into the target: the target, as acted, gets the sum of both units' health, fuel and ammo of each attack, and the unit is given back to be deleted", () => {
     const { handler } = createWorld();
 

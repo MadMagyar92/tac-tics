@@ -42,18 +42,7 @@ import {
 
 export const NEW_GAME_ACTION = "new-game";
 
-/**
- * Creates a game of a game definition on an existing map, with the players, outposts and units its map definition places, and a deploy for each outpost
- * whose definition deploys units. The players are the ones that hold the outposts and units of the map definition, taking their turns in the order they
- * first hold one, and dealt by that order onto the teams the game definition names, one onto each team in turn, passing over a team once it holds the
- * players of its team definition, with a team no player is dealt onto left out, or onto no team in a free-for-all, whose game definition names none.
- * The game starts on the first turn of the first of them, whose daily fuel, funds, repair and supply follow it, as they follow the end of a turn.
- *
- * A game is refused when the definition of its map is not defined, when the map definition names no players, more than the game definition
- * allows or more than its teams hold, or when a player, team, outpost, unit or attack it names is not defined. Everything in the game is saved
- * before the game itself, so a saved game always has its players, outposts and units.
- */
-export class NewGameActionHandler implements ActionHandler<NewGameActionInput, NewGameActionPlan, NewGameActionResult> {
+export class NewGameActionHandlerImpl implements ActionHandler<NewGameActionInput, NewGameActionPlan, NewGameActionResult> {
   constructor(
     private objectService: ObjectService,
     private definitionService: DefinitionService,

@@ -6,6 +6,7 @@ import type {
   ActionRouteMove,
   ActionRouteValue,
   ActionRouteValueEntry,
+  ConditionalPassiveRoute,
   DefinitionKey,
   ObjectInput,
   ObjectRoute,
@@ -28,8 +29,6 @@ import {
   type JoinActionResult,
   type LoadActionInput,
   type LoadActionResult,
-  type LoseHeadquartersActionInput,
-  type LoseUnitsActionInput,
   type LoseUnitsActionResult,
   type MapObjectInput,
   type MoveActionResult,
@@ -42,9 +41,10 @@ import {
   type OutpostObjectInput,
   type ResignActionInput,
   type ResignActionResult,
+  type SaveGameActionInput,
   type ShutdownActionInput,
   type ShutdownActionResult,
-  type SpendFuelActionResult,
+  type StartTurnActionResult,
   type StealthActionInput,
   type StealthActionResult,
   type SupplyActionInput,
@@ -73,15 +73,8 @@ import { DEPLOY_ACTION } from "../action/deploy";
 import { END_TURN_ACTION } from "../action/end-turn";
 import { NEW_GAME_ACTION } from "../action/new-game";
 import { NEW_MAP_ACTION } from "../action/new-map";
-import { ADD_FUNDS_ACTION } from "../action/passive/add-funds";
-import { END_GAME_ACTION } from "../action/passive/end-game";
-import { LOSE_FUEL_ACTION } from "../action/passive/lose-fuel";
-import { LOSE_HEADQUARTERS_ACTION } from "../action/passive/lose-headquarters";
-import { LOSE_UNITS_ACTION } from "../action/passive/lose-units";
-import { REPAIR_ALL_ACTION } from "../action/passive/repair-all";
-import { SAVE_ALL_ACTION } from "../action/passive/save-all";
-import { SPEND_FUEL_ACTION } from "../action/passive/spend-fuel";
-import { SUPPLY_ALL_ACTION } from "../action/passive/supply-all";
+import { SAVE_GAME_ACTION } from "../action/passive/save-game";
+import { START_TURN_ACTION } from "../action/passive/start-turn";
 import { RESIGN_ACTION } from "../action/resign";
 import { SHUTDOWN_ACTION } from "../action/shutdown";
 import { getTeammateIdsFromTeams, getUnitAtPosition } from "../common/getters";
@@ -139,7 +132,7 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
         resolve: (_objectService, _input, name) => ({ scope: AppScope.Map, name }),
       },
     ],
-    getInput: (_objectService, name, input, values) => {
+    inputOf: (_objectService, name, input, values) => {
       const target = getValueFromKey<DefinitionKey>(values, "mapName");
       return { name, ...input, target };
     },
@@ -148,7 +141,7 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
     name: SHUTDOWN_ACTION,
     scope: undefined,
     arguments: [],
-    getInput: (_objectService, name, input) => ({ name, ...input }),
+    inputOf: (_objectService, name, input) => ({ name, ...input }),
   }),
   defineAction<MapObjectInput, NewGameActionInput, NewGameActionResult>({
     name: NEW_GAME_ACTION,
@@ -159,7 +152,7 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
         resolve: (_objectService, _input, name) => ({ scope: AppScope.Game, name }),
       },
     ],
-    getInput: (_objectService, name, input, values) => {
+    inputOf: (_objectService, name, input, values) => {
       const target = getValueFromKey<DefinitionKey>(values, "gameName");
       return { name, ...input, target };
     },
@@ -168,13 +161,13 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
     name: END_TURN_ACTION,
     scope: AppScope.Game,
     arguments: [],
-    getInput: (_objectService, name, input) => ({ name, ...input }),
+    inputOf: (_objectService, name, input) => ({ name, ...input }),
   }),
   defineAction<GameObjectInput, ResignActionInput, ResignActionResult>({
     name: RESIGN_ACTION,
     scope: AppScope.Game,
     arguments: [],
-    getInput: (_objectService, name, input) => ({ name, ...input }),
+    inputOf: (_objectService, name, input) => ({ name, ...input }),
   }),
   defineAction<OutpostObjectInput, DeployActionInput, DeployActionResult>({
     name: DEPLOY_ACTION,
@@ -185,7 +178,7 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
         resolve: (_objectService, _input, name) => ({ scope: AppScope.Unit, name }),
       },
     ],
-    getInput: (_objectService, name, input, values) => {
+    inputOf: (_objectService, name, input, values) => {
       const target = getValueFromKey<DefinitionKey>(values, "unitName");
       return { name, ...input, target };
     },
@@ -201,7 +194,7 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
       },
       getPathArgument(),
     ],
-    getInput: (objectService, name, { interrupted, ...input }, values) => {
+    inputOf: (objectService, name, { interrupted, ...input }, values) => {
       const target = getValueFromKey<UnitObject>(values, "targetId");
       return interrupted ? getWaitInput(objectService, input) : { name, ...input, target };
     },
@@ -211,7 +204,7 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
     name: CAPTURE_ACTION,
     scope: AppScope.Unit,
     arguments: [getPathArgument()],
-    getInput: (objectService, name, { interrupted, ...input }) => {
+    inputOf: (objectService, name, { interrupted, ...input }) => {
       if (interrupted) {
         return getWaitInput(objectService, input);
       }
@@ -236,7 +229,7 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
       },
       getPathArgument(),
     ],
-    getInput: (objectService, name, { interrupted, ...input }, values) => {
+    inputOf: (objectService, name, { interrupted, ...input }, values) => {
       const target = getValueFromKey<UnitObject>(values, "targetId");
       const terrain = getValueFromKey<TerrainObject | OutpostObject>(values, "terrainId");
       return interrupted ? getWaitInput(objectService, input) : { name, ...input, target, terrain };
@@ -247,21 +240,21 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
     name: SUPPLY_ACTION,
     scope: AppScope.Unit,
     arguments: [getPathArgument()],
-    getInput: (objectService, name, { interrupted, ...input }) => (interrupted ? getWaitInput(objectService, input) : { name, ...input }),
+    inputOf: (objectService, name, { interrupted, ...input }) => (interrupted ? getWaitInput(objectService, input) : { name, ...input }),
     move: getPathMove(false),
   }),
   defineAction<MovedUnitObjectInput, StealthActionInput | WaitActionInput, StealthActionResult | WaitActionResult>({
     name: STEALTH_ACTION,
     scope: AppScope.Unit,
     arguments: [getPathArgument()],
-    getInput: (objectService, name, { interrupted, ...input }) => (interrupted ? getWaitInput(objectService, input) : { name, ...input }),
+    inputOf: (objectService, name, { interrupted, ...input }) => (interrupted ? getWaitInput(objectService, input) : { name, ...input }),
     move: getPathMove(false),
   }),
   defineAction<MovedUnitObjectInput, WaitActionInput | JoinActionInput | LoadActionInput, WaitActionResult | JoinActionResult | LoadActionResult>({
     name: MOVE_ACTION,
     scope: AppScope.Unit,
     arguments: [getPathArgument()],
-    getInput: (objectService, _name, { move, interrupted, ...input }) => {
+    inputOf: (objectService, _name, { move, interrupted, ...input }) => {
       if (interrupted) {
         return getWaitInput(objectService, input);
       }
@@ -275,30 +268,25 @@ export const ACTION_ROUTES: ActionRoute<ObjectInput, ActionInput, ActionResult>[
   }),
 ];
 
-/** The actions that start the turn of a player: the end of the turn before it, and a new game, which starts the first turn of its first player. */
-const START_TURN = [END_TURN_ACTION, NEW_GAME_ACTION];
-
 /**
- * The routes of every passive action, each carried out on a POST to the route of an action it follows, right after that action, on the game as it is saved once the actions before it are carried out.
- * The start of a turn, at the end of the turn before it or in a new game, is followed by the daily fuel of the units of the player whose turn it is, then by their funds, then by the repair of all their units,
- * then by the supply of all their units, and a resignation by the end of the turn of the player who resigns, which the same four follow in turn.
- * Each win condition follows the action that can meet it: a completed capture, which can take a headquarters, an attack that destroys the last units of either side, and the daily fuel that destroys
- * the last units of the player whose turn it is. A defeat on the turn of the defeated player, by an attack, is followed by the end of their turn, unless the game is over.
- * The end of a turn that reaches the turns max of the game is followed by the end of the game first, so the start of the next turn is refused once the game is over.
- * The end of a turn, once every action that follows it is carried out, and a shutdown are followed last by the save of all objects, which writes them to storage.
+ * The routes of every passive action, each carried out on a POST to the route of an action its `triggerOn` names, right after that action, on the game as it is saved once the actions before it are carried out.
+ * The end of a turn, and a new game, which starts the first turn of its first player, are followed by the start of the turn of the player whose turn it is, which carries out, in order, the daily fuel of
+ * their units, the loss of units to fuel, their funds, the repair of all their units and the supply of all their units. A resignation is followed by the end of the turn of the player who resigns, and so by
+ * the start of the next. An attack carries out the loss of units of the players it leaves with no units, a completed capture of a headquarters the loss of headquarters, the start of a turn the loss of
+ * units to fuel, and the end of a turn the loss of turns once the game surpasses the turns max of its definition, as turns count from 0, so no loss has a route of its own. Each loss names the winner
+ * once the game is won, and the action carries out the end of the game right after it, which records the win, so the end of the game has no route of its own either: the start of a turn that
+ * follows an end of a turn that ends the game is refused, since the game is over. A defeat on the turn of the defeated player is followed by the end of their turn, unless the game is won: the end
+ * of the turn follows an attack, whose counterattack can destroy the last unit of the attacker, and a start of a turn as a conditional route, triggered only by a result whose defeat takes the player who
+ * has the turn, so the start of a turn, which follows the end of one, cannot loop. A capture never ends the turn, since the capturer holds the headquarters it completes.
+ * The end of a turn, once every action that follows it is carried out, is followed last by the save of its game, which writes the objects of that game alone to storage, so the changes to any other game
+ * stay in memory until its own turn ends. The save of all objects, of every game and of no game, such as maps, is reserved for the whole server: the shutdown carries it out, so it has no route of its own.
  */
-export const PASSIVE_ROUTES: PassiveRoute<ActionResult>[] = [
-  { name: END_TURN_ACTION, follows: [RESIGN_ACTION], getInput: getGameInput },
-  { name: END_TURN_ACTION, follows: [LOSE_UNITS_ACTION], getInput: getInputFromDefeat },
-  { name: END_GAME_ACTION, follows: [END_TURN_ACTION], getInput: getGameInput },
-  { name: SPEND_FUEL_ACTION, follows: START_TURN, getInput: getGameInput },
-  { name: ADD_FUNDS_ACTION, follows: START_TURN, getInput: getGameInput },
-  { name: REPAIR_ALL_ACTION, follows: START_TURN, getInput: getGameInput },
-  { name: SUPPLY_ALL_ACTION, follows: START_TURN, getInput: getGameInput },
-  { name: LOSE_HEADQUARTERS_ACTION, follows: [CAPTURE_ACTION], getInput: getInputFromCapture },
-  { name: LOSE_UNITS_ACTION, follows: [ATTACK_ACTION], getInput: getInputFromAttack },
-  { name: LOSE_FUEL_ACTION, follows: [SPEND_FUEL_ACTION], getInput: getInputFromSpentFuel },
-  { name: SAVE_ALL_ACTION, follows: [END_TURN_ACTION, SHUTDOWN_ACTION], getInput: getServerInput },
+export const PASSIVE_ROUTES: (PassiveRoute<ActionResult> | ConditionalPassiveRoute<ActionResult>)[] = [
+  { name: END_TURN_ACTION, triggerOn: [RESIGN_ACTION], inputOf: getGameInput },
+  { name: END_TURN_ACTION, triggerOn: [ATTACK_ACTION], inputOf: getInputFromUnit, triggerIf: isTurnLostToAttack },
+  { name: END_TURN_ACTION, triggerOn: [START_TURN_ACTION], inputOf: getInputFromStartTurn, triggerIf: isTurnLostToFuel },
+  { name: START_TURN_ACTION, triggerOn: [END_TURN_ACTION, NEW_GAME_ACTION], inputOf: getGameInput },
+  { name: SAVE_GAME_ACTION, triggerOn: [END_TURN_ACTION], inputOf: getGameIdInput },
 ];
 
 function defineAction<I extends ObjectInput, J extends ActionInput & I, R extends ActionResult>(
@@ -358,7 +346,7 @@ function loadTerrainFromGame(objectService: ObjectService, gameId: string, mapId
 
 function getPathMove(canEndOnAlly: boolean): ActionRouteMove<MovedUnitObjectInput, MoveActionResult> {
   return {
-    getInput: (_objectService, { game, unit }, values) => {
+    inputOf: (_objectService, { game, unit }, values) => {
       const targets = getValueFromKey<(TerrainObject | OutpostObject)[]>(values, "pathId");
       return targets.length > 0 ? { name: MOVE_ACTION, game, unit, targets, canEndOnAlly } : undefined;
     },
@@ -369,7 +357,7 @@ function getPathMove(canEndOnAlly: boolean): ActionRouteMove<MovedUnitObjectInpu
 function getPathMoveForJoin(): ActionRouteMove<MovedUnitObjectInput, MoveActionResult> {
   const pathMove = getPathMove(true);
   return {
-    getInput: pathMove.getInput,
+    inputOf: pathMove.inputOf,
     getObjectInput: (input, result) => {
       const moved = pathMove.getObjectInput(input, result);
       return moved && { ...moved, move: result.move };
@@ -399,29 +387,26 @@ function getInputFromGameId(objectService: ObjectService, name: string, gameId: 
   return game && { name, game };
 }
 
-function getInputFromDefeat(objectService: ObjectService, name: string, { game, players }: LoseUnitsActionResult): (ActionInput & GameObjectInput) | undefined {
-  const input = getInputFromGameId(objectService, name, game.identifier.id);
-  return input && !input.game.winId && players.some(({ order }) => order === input.game.playerTurn) ? input : undefined;
+function getInputFromUnit(objectService: ObjectService, name: string, { unit }: AttackActionResult): (ActionInput & GameObjectInput) | undefined {
+  return getInputFromGameId(objectService, name, unit.identifier.gameId);
 }
 
-function getInputFromCapture(objectService: ObjectService, name: string, { unit, capture }: CaptureActionResult): LoseHeadquartersActionInput | undefined {
-  const input = capture.health <= 0 ? getInputFromGameId(objectService, name, unit.identifier.gameId) : undefined;
-  return input && { ...input, playerId: unit.playerId };
+function isTurnLostToAttack({ loseUnits }: AttackActionResult): boolean {
+  return isTurnLostToDefeat(loseUnits);
 }
 
-function getInputFromAttack(objectService: ObjectService, name: string, { unit, target }: AttackActionResult): LoseUnitsActionInput | undefined {
-  return getInputFromDestroyed(objectService, name, [unit, target].filter(({ health }) => health <= 0));
+function isTurnLostToDefeat(defeat: LoseUnitsActionResult | undefined): boolean {
+  return defeat !== undefined && defeat.win === undefined && defeat.players.some(({ order }) => order === defeat.game.playerTurn);
 }
 
-function getInputFromDestroyed(objectService: ObjectService, name: string, destroyed: UnitObject[]): LoseUnitsActionInput | undefined {
-  const input = destroyed.length > 0 ? getInputFromGameId(objectService, name, destroyed[0].identifier.gameId) : undefined;
-  return input && { ...input, playerIds: destroyed.map(({ playerId }) => playerId) };
+function getInputFromStartTurn(objectService: ObjectService, name: string, { loseFuel }: StartTurnActionResult): (ActionInput & GameObjectInput) | undefined {
+  return loseFuel && getInputFromGameId(objectService, name, loseFuel.game.identifier.id);
 }
 
-function getInputFromSpentFuel(objectService: ObjectService, name: string, { destroyed }: SpendFuelActionResult): LoseUnitsActionInput | undefined {
-  return getInputFromDestroyed(objectService, name, destroyed);
+function isTurnLostToFuel({ loseFuel }: StartTurnActionResult): boolean {
+  return isTurnLostToDefeat(loseFuel);
 }
 
-function getServerInput(_objectService: ObjectService, name: string): ActionInput {
-  return { name };
+function getGameIdInput(_objectService: ObjectService, name: string, { game }: ActionResult & GameObjectInput): SaveGameActionInput {
+  return { name, gameId: game.identifier.id };
 }

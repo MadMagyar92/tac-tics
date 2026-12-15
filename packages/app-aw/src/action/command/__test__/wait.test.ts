@@ -13,7 +13,7 @@ import type {
 } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
 import { executePlan } from "../../__test__/execute";
-import { WAIT_ACTION, WaitActionHandler } from "../wait";
+import { WAIT_ACTION, WaitActionHandlerImpl } from "../wait";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
@@ -46,6 +46,7 @@ function createWorld(transports: TransportObject[] = []) {
     },
     load: (scope) => unexpected(`load in the scope "${scope}"`),
     saveAll: () => unexpected("saveAll"),
+    saveAllForGame: () => unexpected("saveAllForGame"),
     delete: (scope) => unexpected(`delete in the scope "${scope}"`),
     save<O extends BaseObject<Id>>(scope: string, object: O) {
       calls.push(`save ${scope}`);
@@ -57,7 +58,7 @@ function createWorld(transports: TransportObject[] = []) {
     },
   };
 
-  return { handler: new WaitActionHandler(objectService), calls, savedUnits };
+  return { handler: new WaitActionHandlerImpl(objectService), calls, savedUnits };
 }
 
 const game = (playerTurn = 0): GameObject => ({ identifier: { id: "g1" }, definition: key("game", "2-player"), turn: 0, playerTurn, mapId: "m1", winId: undefined });
@@ -99,7 +100,7 @@ describe("WAIT_ACTION", () => {
   });
 });
 
-describe("WaitActionHandler", () => {
+describe("WaitActionHandlerImpl", () => {
   describe("plan", () => {
     it("waits with the unit as it is given", () => {
       expect(createWorld().handler.plan(wait(waiter()))).toEqual({ name: WAIT_ACTION, unit: waiter() });

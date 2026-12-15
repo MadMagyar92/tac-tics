@@ -2,7 +2,7 @@ import type { BaseObject, Definition, DefinitionKey, DefinitionService, Id, Obje
 import type { GameObject, PlayerObject, StealthActionInput, StealthDefinition, StealthObject, TransportObject, UnitDefinition, UnitObject } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
 import { executePlan } from "../../__test__/execute";
-import { STEALTH_ACTION, StealthActionHandler } from "../stealth";
+import { STEALTH_ACTION, StealthActionHandlerImpl } from "../stealth";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 
@@ -86,6 +86,7 @@ function createWorld(stealths: StealthObject[] = [], transports: TransportObject
       return stealths.find(({ identifier: candidate }) => JSON.stringify(candidate) === JSON.stringify(identifier)) as unknown as O | undefined;
     },
     saveAll: () => unexpected("saveAll"),
+    saveAllForGame: () => unexpected("saveAllForGame"),
     delete<O extends BaseObject<Id>>(scope: string) {
       calls.push(`delete ${scope}`);
       return undefined as O | undefined;
@@ -96,7 +97,7 @@ function createWorld(stealths: StealthObject[] = [], transports: TransportObject
       return object.identifier;
     },
   };
-  return { handler: new StealthActionHandler(objectService, definitionService), calls, saved };
+  return { handler: new StealthActionHandlerImpl(objectService, definitionService), calls, saved };
 }
 
 const stealth = (unit: UnitObject): StealthActionInput => ({ name: STEALTH_ACTION, game: game(), unit });
@@ -107,7 +108,7 @@ describe("STEALTH_ACTION", () => {
   });
 });
 
-describe("StealthActionHandler", () => {
+describe("StealthActionHandlerImpl", () => {
   it("takes a unit into stealth with a new stealth of the stealth definition its definition names, which holds nothing else, and marks it as acted", () => {
     const world = createWorld();
 

@@ -1,103 +1,124 @@
 export {
   ATTACK_ACTION,
-  AttackActionHandler,
+  AttackActionHandlerImpl,
 } from "./action/command/attack";
 export {
   CAPTURE_ACTION,
-  CaptureActionHandler,
+  CaptureActionHandlerImpl,
 } from "./action/command/capture";
 export {
   JOIN_ACTION,
-  JoinActionHandler,
+  JoinActionHandlerImpl,
 } from "./action/command/join";
 export {
   LOAD_ACTION,
-  LoadActionHandler,
+  LoadActionHandlerImpl,
   OFF_MAP_POSITION,
 } from "./action/command/load";
 export {
   MOVE_ACTION,
-  MoveActionHandler,
+  MoveActionHandlerImpl,
 } from "./action/command/move";
 export {
   STEALTH_ACTION,
-  StealthActionHandler,
+  StealthActionHandlerImpl,
 } from "./action/command/stealth";
 export {
   SUPPLY_ACTION,
-  SupplyActionHandler,
+  SupplyActionHandlerImpl,
 } from "./action/command/supply";
 export {
   TRANSPORT_ACTION,
-  TransportActionHandler,
+  TransportActionHandlerImpl,
 } from "./action/command/transport";
 export {
   WAIT_ACTION,
-  WaitActionHandler,
+  WaitActionHandlerImpl,
 } from "./action/command/wait";
 export {
   DEPLOY_ACTION,
-  DeployActionHandler,
+  DeployActionHandlerImpl,
 } from "./action/deploy";
 export {
   END_TURN_ACTION,
-  EndTurnActionHandler,
+  EndTurnActionHandlerImpl,
 } from "./action/end-turn";
 export {
   NEW_GAME_ACTION,
-  NewGameActionHandler,
+  NewGameActionHandlerImpl,
 } from "./action/new-game";
 export {
   NEW_MAP_ACTION,
-  NewMapActionHandler,
+  NewMapActionHandlerImpl,
 } from "./action/new-map";
 export {
-  ADD_FUNDS_ACTION,
-  AddFundsActionHandler,
-} from "./action/passive/add-funds";
+  SAVE_GAME_ACTION,
+  SaveGameActionHandlerImpl,
+} from "./action/passive/save-game";
 export {
-  END_GAME_ACTION,
-  EndGameActionHandler,
-} from "./action/passive/end-game";
-export {
-  LOSE_FUEL_ACTION,
-  LoseFuelActionHandler,
-} from "./action/passive/lose-fuel";
-export {
-  LOSE_HEADQUARTERS_ACTION,
-  LoseHeadquartersActionHandler,
-} from "./action/passive/lose-headquarters";
-export {
-  LOSE_UNITS_ACTION,
-  LoseUnitsActionHandler,
-} from "./action/passive/lose-units";
-export {
-  REPAIR_ALL_ACTION,
-  RepairAllActionHandler,
-} from "./action/passive/repair-all";
-export {
-  SAVE_ALL_ACTION,
-  SaveAllActionHandler,
-} from "./action/passive/save-all";
-export {
-  SPEND_FUEL_ACTION,
-  SpendFuelActionHandler,
-} from "./action/passive/spend-fuel";
-export {
-  SUPPLY_ALL_ACTION,
-  SupplyAllActionHandler,
-} from "./action/passive/supply-all";
+  START_TURN_ACTION,
+  StartTurnActionHandlerImpl,
+} from "./action/passive/start-turn";
 export {
   RESIGN_ACTION,
-  ResignActionHandler,
+  ResignActionHandlerImpl,
 } from "./action/resign";
 export {
   AWActionServiceImpl,
 } from "./action/service";
 export {
   SHUTDOWN_ACTION,
-  ShutdownActionHandler,
+  ShutdownActionHandlerImpl,
 } from "./action/shutdown";
+export {
+  ADD_FUNDS_ACTION,
+  AddFundsActionHandlerImpl,
+} from "./action/sub/add-funds";
+export {
+  AttackActionSubHandlerImpl,
+} from "./action/sub/attack";
+export {
+  CaptureActionSubHandlerImpl,
+} from "./action/sub/capture";
+export {
+  END_GAME_ACTION,
+  EndGameActionHandlerImpl,
+} from "./action/sub/end-game";
+export {
+  EndTurnActionSubHandlerImpl,
+} from "./action/sub/end-turn";
+export {
+  LOSE_FUEL_ACTION,
+  LoseFuelActionHandlerImpl,
+} from "./action/sub/lose-fuel";
+export {
+  LOSE_HEADQUARTERS_ACTION,
+  LoseHeadquartersActionHandlerImpl,
+} from "./action/sub/lose-headquarters";
+export {
+  LOSE_TURNS_ACTION,
+  LoseTurnsActionHandlerImpl,
+} from "./action/sub/lose-turns";
+export {
+  LOSE_UNITS_ACTION,
+  LoseUnitsActionHandlerImpl,
+} from "./action/sub/lose-units";
+export {
+  REPAIR_ALL_ACTION,
+  RepairAllActionHandlerImpl,
+} from "./action/sub/repair-all";
+export {
+  SAVE_ALL_ACTION,
+  SaveAllActionHandlerImpl,
+} from "./action/sub/save-all";
+export {
+  SPEND_FUEL_ACTION,
+  SpendFuelActionHandlerImpl,
+} from "./action/sub/spend-fuel";
+export {
+  SUPPLY_ALL_ACTION,
+  SupplyAllActionHandlerImpl,
+} from "./action/sub/supply-all";
 export {
   fillNewAttack,
   fillNewMove,
@@ -125,100 +146,100 @@ export {
   sameGame,
 } from "./common/validators";
 export {
-  AttackDefinitionHandler,
+  AttackDefinitionHandlerImpl,
 } from "./definition/action/attack";
 export {
-  CaptureDefinitionHandler,
+  CaptureDefinitionHandlerImpl,
 } from "./definition/action/capture";
 export {
-  DeployDefinitionHandler,
+  DeployDefinitionHandlerImpl,
 } from "./definition/action/deploy";
 export {
-  MoveDefinitionHandler,
+  MoveDefinitionHandlerImpl,
 } from "./definition/action/move";
 export {
-  StealthDefinitionHandler,
+  StealthDefinitionHandlerImpl,
 } from "./definition/action/stealth";
 export {
-  SupplyDefinitionHandler,
+  SupplyDefinitionHandlerImpl,
 } from "./definition/action/supply";
 export {
-  TransportDefinitionHandler,
+  TransportDefinitionHandlerImpl,
 } from "./definition/action/transport";
 export {
-  GameDefinitionHandler,
+  GameDefinitionHandlerImpl,
 } from "./definition/game";
 export {
-  MapDefinitionHandler,
+  MapDefinitionHandlerImpl,
 } from "./definition/map";
 export {
-  OutpostDefinitionHandler,
+  OutpostDefinitionHandlerImpl,
 } from "./definition/outpost";
 export {
-  PlayerDefinitionHandler,
+  PlayerDefinitionHandlerImpl,
 } from "./definition/player";
 export {
   AWDefinitionServiceImpl,
 } from "./definition/service";
 export {
-  TeamDefinitionHandler,
+  TeamDefinitionHandlerImpl,
 } from "./definition/team";
 export {
-  TerrainDefinitionHandler,
+  TerrainDefinitionHandlerImpl,
 } from "./definition/terrain";
 export {
-  UnitDefinitionHandler,
+  UnitDefinitionHandlerImpl,
 } from "./definition/unit";
 export {
-  WinDefinitionHandler,
+  WinDefinitionHandlerImpl,
 } from "./definition/win";
 export {
-  AttackObjectHandler,
+  AttackObjectHandlerImpl,
 } from "./object/action/attack";
 export {
-  CaptureObjectHandler,
+  CaptureObjectHandlerImpl,
 } from "./object/action/capture";
 export {
-  DeployObjectHandler,
+  DeployObjectHandlerImpl,
 } from "./object/action/deploy";
 export {
-  MoveObjectHandler,
+  MoveObjectHandlerImpl,
 } from "./object/action/move";
 export {
-  StealthObjectHandler,
+  StealthObjectHandlerImpl,
 } from "./object/action/stealth";
 export {
-  SupplyObjectHandler,
+  SupplyObjectHandlerImpl,
 } from "./object/action/supply";
 export {
-  TransportObjectHandler,
+  TransportObjectHandlerImpl,
 } from "./object/action/transport";
 export {
-  GameObjectHandler,
+  GameObjectHandlerImpl,
 } from "./object/game";
 export {
-  MapObjectHandler,
+  MapObjectHandlerImpl,
 } from "./object/map";
 export {
-  OutpostObjectHandler,
+  OutpostObjectHandlerImpl,
 } from "./object/outpost";
 export {
-  PlayerObjectHandler,
+  PlayerObjectHandlerImpl,
 } from "./object/player";
 export {
   AWObjectServiceImpl,
 } from "./object/service";
 export {
-  TeamObjectHandler,
+  TeamObjectHandlerImpl,
 } from "./object/team";
 export {
-  TerrainObjectHandler,
+  TerrainObjectHandlerImpl,
 } from "./object/terrain";
 export {
-  UnitObjectHandler,
+  UnitObjectHandlerImpl,
 } from "./object/unit";
 export {
-  WinObjectHandler,
+  WinObjectHandlerImpl,
 } from "./object/win";
 export {
   ACTION_ROUTES,

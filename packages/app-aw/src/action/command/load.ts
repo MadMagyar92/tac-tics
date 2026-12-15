@@ -16,16 +16,7 @@ import { isTransported, isPlayerTurn } from "../../common/validators";
 export const LOAD_ACTION = "load";
 export const OFF_MAP_POSITION = { x: -1, y: -1 };
 
-/**
- * Loads a unit into the ally transporter on its square, adding the unit to the units the transporter's transport holds and
- * taking it off the map, to the off-map position, which no square of a map has, as acted, since loading ends its turn. The route of the load plans the
- * move onto the transporter first, then finds the transporter on the square the move leaves the unit on, and plans the load, before either is saved.
- *
- * Only a transporter whose definition names a transport definition and that holds a transport can load a unit, only the units that
- * definition allows, up to the most it holds, neither unit may already be transported, only the player whose turn it is can load, and a unit that has
- * acted cannot. The units the transported unit holds stay in its transport, already off the map, and the transporter itself is left as it was.
- */
-export class LoadActionHandler implements ActionHandler<LoadActionInput, LoadActionPlan, LoadActionResult> {
+export class LoadActionHandlerImpl implements ActionHandler<LoadActionInput, LoadActionPlan, LoadActionResult> {
   constructor(
     private objectService: ObjectService,
     private definitionService: DefinitionService,

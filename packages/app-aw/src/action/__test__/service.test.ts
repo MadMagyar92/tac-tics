@@ -5,9 +5,10 @@ import { AWDefinitionServiceImpl } from "../../definition/service";
 import { AWObjectServiceImpl } from "../../object/service";
 import { LOAD_ACTION } from "../command/load";
 import { MOVE_ACTION } from "../command/move";
-import { END_TURN_ACTION, EndTurnActionHandler } from "../end-turn";
+import { END_TURN_ACTION, EndTurnActionHandlerImpl } from "../end-turn";
 import { NEW_MAP_ACTION } from "../new-map";
-import { SAVE_ALL_ACTION } from "../passive/save-all";
+import { SAVE_ALL_ACTION } from "../sub/save-all";
+import { SAVE_GAME_ACTION } from "../passive/save-game";
 import { AWActionServiceImpl } from "../service";
 import { SHUTDOWN_ACTION } from "../shutdown";
 
@@ -23,7 +24,7 @@ const game = (): GameObject => new AWObjectServiceImpl(realAppConfig).load<GameO
 describe("AWActionServiceImpl", () => {
   it("hands the input of an action to the handler of its name to plan, and the plan, which holds the name, to the same handler to preview", () => {
     const { service, objectService } = createWorld();
-    const handler = new EndTurnActionHandler(objectService);
+    const handler = new EndTurnActionHandlerImpl(objectService, new AWDefinitionServiceImpl(realAppConfig));
     const input = { name: END_TURN_ACTION, game: game() };
 
     const plan = service.plan(input);
@@ -81,11 +82,18 @@ describe("AWActionServiceImpl", () => {
     expect(service.plan({ name: NEW_MAP_ACTION, target: { scope: "map", name: "spann-island" } })).toBeDefined();
   });
 
-  it("plans the shutdown and the save of all objects with the handlers of their names, on no game", () => {
+  it("plans the shutdown with the handler of its name, on no game, and the save of all objects as its sub-action alone, which no handler of the service carries out", () => {
     const { service } = createWorld();
 
-    expect(service.plan({ name: SHUTDOWN_ACTION })).toEqual({ name: SHUTDOWN_ACTION });
-    expect(service.plan({ name: SAVE_ALL_ACTION })).toEqual({ name: SAVE_ALL_ACTION });
+    expect(service.plan({ name: SHUTDOWN_ACTION })).toEqual({ name: SHUTDOWN_ACTION, saveAll: { name: SAVE_ALL_ACTION } });
+    expect(() => service.plan({ name: SAVE_ALL_ACTION })).toThrow(`No action handler accepts the action "${SAVE_ALL_ACTION}"`);
+  });
+
+  it("plans the save of a game by its id alone, so the game is saved even once it is over, right after the end of the game", () => {
+    const { service, objectService } = createWorld();
+    objectService.save<GameObject>(AppScope.Game, { ...game(), winId: "win-1" });
+
+    expect(service.plan({ name: SAVE_GAME_ACTION, gameId: "game-1" })).toEqual({ name: SAVE_GAME_ACTION, gameId: "game-1" });
   });
 
   it("refuses to plan an action of no handler", () => {

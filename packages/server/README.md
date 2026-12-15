@@ -1,6 +1,6 @@
 # @tac-tics/server
 
-HTTP API for tac-tics. Responses are JSON. Changes live in the server's memory until [save-all](#saving) writes them to the object files, after each end of a turn and on a shutdown.
+HTTP API for tac-tics. Responses are JSON. Changes live in the server's memory until [save-game](#saving) writes those of a game to the object files, after each end of one of its turns, or [save-all](#saving) writes every one, on a shutdown.
 
 ## Definitions
 
@@ -107,7 +107,7 @@ An object's `definition` key (`{ scope, name }`) is the path to its definition.
 | URI | Returns |
 |---|---|
 | `/game/{gameId}/win` | the win of the game, in a list, empty while the game goes on |
-| `/game/{gameId}/win/{winId}` | the win of the game: its `definition`, the win condition met (`headquarters`, `units` or `turns`), the winner, the `playerId` of a free-for-all or the `teamId` of a game of teams, both left out for a draw, the `turn` the game ended on, and its `reason`, the name of the passive action that ended the game |
+| `/game/{gameId}/win/{winId}` | the win of the game: its `definition`, the win condition met (`headquarters`, `units` or `turns`), the winner, the `playerId` of a free-for-all or the `teamId` of a game of teams, both left out for a draw, the `turn` the game ended on, and its `reason`, the name of the loss that met the win condition |
 
 ### Maps
 
@@ -131,7 +131,7 @@ Actions are under `action` of the object they act on; server actions are under `
 
 - `GET` previews the action and returns its result, `{ name, … }`. Nothing changes.
 - `GET` with trailing arguments left off (where marked *listable*) returns `[{ name, … }, …]`, one result for each option that can be carried out.
-- `POST` carries the action out and returns its result, `{ name, … }`. Ending a turn also starts the next one, so its `POST` returns the results of each action it carries out, in order: `[end-turn, spend-fuel, add-funds, repair-all, supply-all, save-all]`. A new game starts the first turn of its first player the same way, and returns `[new-game, spend-fuel, add-funds, repair-all, supply-all]`. Resigning is followed by the end of the turn, and returns `[resign, end-turn, spend-fuel, add-funds, repair-all, supply-all, save-all]`. A shutdown returns `[shutdown, save-all]`. A `GET` of any of them previews only the first.
+- `POST` carries the action out and returns its result, `{ name, … }`. Ending a turn also starts the next one, so its `POST` returns the results of each action it carries out, in order: `[end-turn, start-turn, save-game]`. A new game starts the first turn of its first player the same way, and returns `[new-game, start-turn]`. Resigning is followed by the end of the turn, and returns `[resign, end-turn, start-turn, save-game]`. A shutdown returns `{ saveAll }`, the result of the save of all objects it carries out. A `GET` of any of them previews only the first.
 - An action of a unit is carried out after the move along its path, so its `GET` and `POST` return both results, `{ move, action }`, with `move` left out when the unit acts where it stands. Listing returns `[{ action }, …]`.
 
 `name` is the name of the action, e.g. `"attack"`, and the rest of the result, or of `action` for an action of a unit, is what the table below lists.
@@ -139,13 +139,13 @@ Actions are under `action` of the object they act on; server actions are under `
 | URI | Result | Listable |
 |---|---|---|
 | `/action/new-map/{map}` | `{ map, terrain }` | — |
-| `/action/shutdown` | `{}`, then [save-all](#saving) | — |
+| `/action/shutdown` | `{ saveAll }`, the result of [save-all](#saving), which it carries out | — |
 | `/map/{mapId}/action/new-game/{game}` | `{ game, players, teams, outposts, deploys, units, moves, attacks, transports, supplies }`, then [the start of a turn](#the-start-of-a-turn) | — |
-| `/game/{gameId}/action/end-turn` | `{ game, units }`, then [end-game](#winning-and-losing) once the turns run out, or [the start of a turn](#the-start-of-a-turn), then [save-all](#saving) | — |
+| `/game/{gameId}/action/end-turn` | `{ game, units, loseTurns, endGame }`, with [the end of the game](#winning-and-losing) once the turns run out, then [the start of a turn](#the-start-of-a-turn) while the game goes on, then [save-game](#saving) | — |
 | `/game/{gameId}/action/resign` | `{ game, player, units, outposts }`, then end-turn | — |
 | `/game/{gameId}/outpost/{outpostId}/action/deploy/{unit}` | `{ player, unit, move, attacks, transport, supply }` | — |
-| `/game/{gameId}/unit/{unitId}/action/attack/{targetId}[/{pathId}/…]` | `{ unit, target, attack, counterAttack }`, then [lose-units](#winning-and-losing) | target |
-| `/game/{gameId}/unit/{unitId}/action/capture[/{pathId}/…]` | `{ unit, target, capture }`, then [lose-headquarters](#winning-and-losing) | — |
+| `/game/{gameId}/unit/{unitId}/action/attack/{targetId}[/{pathId}/…]` | `{ unit, target, attack, counterAttack, loseUnits, endGame }`, with [the end of the game](#winning-and-losing) when its defeat names a winner, then end-turn when it takes the player who has the turn and the game goes on | target |
+| `/game/{gameId}/unit/{unitId}/action/capture[/{pathId}/…]` | `{ unit, target, capture, loseHeadquarters, endGame }`, with [the end of the game](#winning-and-losing) when its defeat, which never takes the capturer, names a winner | — |
 | `/game/{gameId}/unit/{transporterId}/action/transport/{unitId}/{terrainId}[/{pathId}/…]` | `{ unit, target, transport }` | unit, terrain |
 | `/game/{gameId}/unit/{unitId}/action/supply[/{pathId}/…]` | `{ unit, moves, attacks }` | — |
 | `/game/{gameId}/unit/{unitId}/action/stealth[/{pathId}/…]` | `{ unit, stealth }` | — |
@@ -161,7 +161,7 @@ Actions are under `action` of the object they act on; server actions are under `
 ### What each action does
 
 - **new-map:** a map that already exists comes back with `terrain: []`.
-- **shutdown:** changes nothing itself and can always be carried out. Once its response is sent, after save-all, the server stops, through the `onShutdown` option of `createApp`.
+- **shutdown:** carries out save-all, and changes nothing else, so it can always be carried out. Once its response is sent, the server stops, through the `onShutdown` option of `createApp`.
 - **new-game:** each outpost whose definition deploys units gets a deploy. The game definition's `teams` names a team definition for each of its teams, whose `playersMax` is the most players the team holds. The players are dealt onto the teams by the order of their turns: the first player onto the first team, the second onto the second, and so on, starting over at the first team once each has one, and passing over a team once it is full. A team no player is dealt onto is left out, and a game with more players than its teams hold is refused. Turns keep the order of the players. A free-for-all names no team definitions, so its players are on no team.
 - **resign:** the player who has the turn leaves the game with their units and everything each holds, and their outposts are left to no player. The last player of a game cannot resign.
 - **deploy:** only a unit the outpost's deploy allows: a factory deploys ground units, an airport air units, a port naval units, and a city or HQ nothing. The unit can neither move nor act until its player's next turn, and a player cannot have more units than the game definition's `unitsMax`.
@@ -176,7 +176,7 @@ The unit of each action of a unit is returned as acted.
 
 ### The start of a turn
 
-Ending a turn starts the turn of the next player, and a new game the first turn of its first player. Only that player and their units change, in this order:
+Ending a turn starts the turn of the next player, and a new game the first turn of its first player. Only that player and their units change, in this order, all as one passive action, start-turn, returned as `{ spendFuel, loseFuel, endGame, addFunds, repairAll, supplyAll }`, the result of each step, the end of the game when the loss of units to fuel names a winner included, left out when the step is not carried out:
 
 1. **Ready:** each of their units can move and act again. End-turn does this as it hands the turn over, and the units of a new game start ready.
 2. **Fuel:** spend-fuel, right after, with no route of its own: each of their units on the map spends the daily fuel of its definition, its `fuelDaily`, such as 2 for a copter, 5 for a fighter or a bomber and 1 for a ship, or the `cost` of the definition of its stealth while it is in stealth, such as 5 for a dived sub, never below none. A unit whose move definition sets `destroyedWithoutFuel`, as the air and sea moves do, is destroyed once it has none, with everything it holds: it crashes or sinks before its outpost or an APC can refill it. A unit a transporter holds spends nothing, and a player whose last units run dry is [defeated](#winning-and-losing).
@@ -186,20 +186,24 @@ Ending a turn starts the turn of the next player, and a new game the first turn 
 
 ### Winning and losing
 
-A game ends by one of four passive actions, each right after the action that can meet its win condition, and each returned after it on a `POST`. Each records the end in a `win`, whose definition names the win condition met and whose `reason` is the name of the passive action, and sets the game's `winId` to it; every action on the game is refused from then on.
+A game is won by one of four losses, each carried out as part of the action that can meet its win condition, whose result holds it, left out when it is not met, so no loss has a route of its own. A loss names the winner in its `win` once the game is won, whose definition names the win condition met and whose `reason` is the name of the loss. **end-game**, the `endGame` of the action whose loss names a winner, carried out right after the loss, records the end as `{ game, win }`: it saves the `win` and sets the game's `winId` to it, and every action on the game is refused from then on. It has no route of its own either.
 
 The first three defeat players. Each checks every player not yet defeated at once, and flags the players it defeats as `defeated`, which they stay: they are kept in the game, but the end of each turn skips them, as do the funds, repair and supply that start a turn. The game ends once one player is left undefeated in a free-for-all, the win's `playerId`, or once the players left undefeated are all on one team, the win's `teamId`, which every player on it shares, defeated or not.
 
-- **lose-headquarters**, after a completed capture, as `{ game, players, units, outposts, win }`: the players left with no headquarters, an outpost whose definition sets `headquarters`. Their `units` leave with everything each holds, and their `outposts` go to the player who captured. The win is a `headquarters` win.
-- **lose-units**, after an attack, as `{ game, players, outposts, win }`: the players of the units it destroys, the target's or the attacker's when a counterattack destroys it, once they have no units left. Their `outposts` are left to no player. The win is a `units` win.
-- **lose-fuel**, after spend-fuel, as lose-units: the player whose last units run dry, at the start of their turn. The win is a `units` win, with `lose-fuel` as its reason.
-- **end-game**, after an end-turn that reaches the `turnsMax` of the game definition, so every day up to it is played in full, as `{ game, win }`: a `turns` win for the undefeated player who holds the most outposts, or the team whose players hold the most together, or a draw, with neither a `playerId` nor a `teamId`, when they tie for the most, as on a day limit of Advance Wars By Web. It comes before the start of the next turn, which is then refused.
+- **lose-headquarters**, the `loseHeadquarters` of a completed capture of a headquarters, an outpost whose definition sets `headquarters`, as `{ game, players, units, outposts, win }`: the players left with no headquarters. Their `units` leave with everything each holds, and their `outposts` go to the player who captured. The win is a `headquarters` win.
+- **lose-units**, the `loseUnits` of an attack, as `{ game, players, outposts, win }`: the players of the units it destroys, the target's or the attacker's when a counterattack destroys it, once they have no units left. Their `outposts` are left to no player. The win is a `units` win.
+- **lose-fuel**, the `loseFuel` of the start of a turn, after spend-fuel, as lose-units: the player whose last units run dry, at the start of their turn. The win is a `units` win, with `lose-fuel` as its reason.
+- **lose-turns**, the `loseTurns` of an end-turn whose game reaches the `turnsMax` of the game definition, so every day up to it is played in full, as `{ game, win }`: a `turns` win for the undefeated player who holds the most outposts, or the team whose players hold the most together, or a draw, with neither a `playerId` nor a `teamId`, when they tie for the most, as on a day limit of Advance Wars By Web. It defeats no one, and the start of the next turn is refused, since the end-game the end-turn carries out has ended the game.
 
-`players` are the players defeated, and `win` is left out until the game is won. A player who lost no unit is never defeated by the loss of units, even one who has yet to deploy any, and a player defeated by an attack on their own turn ends it, unless the game is over: the start of the next player's turn follows.
+`players` are the players defeated, and `win` is left out until the game is won. A player who lost no unit is never defeated by the loss of units, even one who has yet to deploy any, and a player defeated on their own turn, by the counterattack that destroys their last unit or by their fuel, ends it, unless the game is won: end-turn follows the action that defeats them, and the start of the next player's turn follows it.
 
 ### Saving
 
-**save-all** writes every object the server holds to the object file of its scope, as `{}`, with no route of its own. It comes last after an end-turn, once every action that follows it is carried out, even when the game ends, and after a shutdown. Each file is written in full before anything else is carried out, so what a response gives is in storage by the time it is sent, and a server started again on the same files picks up where the last one left off. Every other action changes only what the server holds in memory.
+**save-game** writes the objects of a game the server holds, the game itself and every object that names it, to the object file of their scope, as `{ gameId }`, with no route of its own, and leaves every other object there as it was last written. It comes last after an end-turn, once every action that follows it is carried out, even when the game ends, so the changes to any other game stay in memory until the end of one of its own turns, and those to the maps, which belong to no game, until a shutdown.
+
+**save-all** writes every object the server holds to the object file of its scope, as `{}`, the `saveAll` of a shutdown, which carries it out as its sub-action: it is reserved for the whole server, and has no route of its own.
+
+Each save writes each file in full before anything else is carried out, so what a response gives is in storage by the time it is sent, and a server started again on the same files picks up where the last one left off. Every other action changes only what the server holds in memory.
 
 ## Errors
 

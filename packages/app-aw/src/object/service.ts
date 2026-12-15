@@ -1,38 +1,38 @@
 import { ObjectServiceImpl } from "@tac-tics/app";
-import { AttackObjectHandler } from "./action/attack";
-import { CaptureObjectHandler } from "./action/capture";
-import { DeployObjectHandler } from "./action/deploy";
-import { MoveObjectHandler } from "./action/move";
-import { StealthObjectHandler } from "./action/stealth";
-import { SupplyObjectHandler } from "./action/supply";
-import { TransportObjectHandler } from "./action/transport";
-import { GameObjectHandler } from "./game";
-import { MapObjectHandler } from "./map";
-import { OutpostObjectHandler } from "./outpost";
-import { PlayerObjectHandler } from "./player";
-import { TeamObjectHandler } from "./team";
-import { TerrainObjectHandler } from "./terrain";
-import { UnitObjectHandler } from "./unit";
-import { WinObjectHandler } from "./win";
+import { AttackObjectHandlerImpl } from "./action/attack";
+import { CaptureObjectHandlerImpl } from "./action/capture";
+import { DeployObjectHandlerImpl } from "./action/deploy";
+import { MoveObjectHandlerImpl } from "./action/move";
+import { StealthObjectHandlerImpl } from "./action/stealth";
+import { SupplyObjectHandlerImpl } from "./action/supply";
+import { TransportObjectHandlerImpl } from "./action/transport";
+import { GameObjectHandlerImpl } from "./game";
+import { MapObjectHandlerImpl } from "./map";
+import { OutpostObjectHandlerImpl } from "./outpost";
+import { PlayerObjectHandlerImpl } from "./player";
+import { TeamObjectHandlerImpl } from "./team";
+import { TerrainObjectHandlerImpl } from "./terrain";
+import { UnitObjectHandlerImpl } from "./unit";
+import { WinObjectHandlerImpl } from "./win";
 
 export class AWObjectServiceImpl extends ObjectServiceImpl {
     constructor(appConfigPath: string) {
         super(appConfigPath, [
-            AttackObjectHandler,
-            CaptureObjectHandler,
-            DeployObjectHandler,
-            GameObjectHandler,
-            MapObjectHandler,
-            MoveObjectHandler,
-            OutpostObjectHandler,
-            PlayerObjectHandler,
-            StealthObjectHandler,
-            SupplyObjectHandler,
-            TeamObjectHandler,
-            TerrainObjectHandler,
-            TransportObjectHandler,
-            UnitObjectHandler,
-            WinObjectHandler,
+            AttackObjectHandlerImpl,
+            CaptureObjectHandlerImpl,
+            DeployObjectHandlerImpl,
+            GameObjectHandlerImpl,
+            MapObjectHandlerImpl,
+            MoveObjectHandlerImpl,
+            OutpostObjectHandlerImpl,
+            PlayerObjectHandlerImpl,
+            StealthObjectHandlerImpl,
+            SupplyObjectHandlerImpl,
+            TeamObjectHandlerImpl,
+            TerrainObjectHandlerImpl,
+            TransportObjectHandlerImpl,
+            UnitObjectHandlerImpl,
+            WinObjectHandlerImpl,
         ]);
     }
 };

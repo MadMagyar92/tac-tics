@@ -20,16 +20,7 @@ export const JOIN_ACTION = "join";
 
 const UNIT_HEALTH_MAX = 100;
 
-/**
- * Joins a unit into a damaged ally of the same kind on its square: the ally's health, its fuel and the ammo of each of its attacks become the sum of both units',
- * never past full, and the unit is deleted, along with its move, its attacks, its supply and its empty transport. The route of the join plans the move onto the
- * ally first, then finds the ally on the square the move leaves the unit on, and plans the join on the unit and its move as the move leaves them, so the fuel the
- * path spent is not joined.
- *
- * Neither unit may be transported by a transporter or hold units in its transport, only the player whose turn it is can join, and a unit that has acted cannot.
- * The ally is marked as acted, whether or not it had acted, so it can neither move nor act until its player's next turn, and keeps its capture of the outpost under it.
- */
-export class JoinActionHandler implements ActionHandler<JoinActionInput, JoinActionPlan, JoinActionResult> {
+export class JoinActionHandlerImpl implements ActionHandler<JoinActionInput, JoinActionPlan, JoinActionResult> {
   constructor(
     private objectService: ObjectService,
     private definitionService: DefinitionService,

@@ -26,7 +26,7 @@ const games: ObjectRoute = {
 const maps: ObjectRoute = { scope: "map", children: [{ scope: "terrain", children: [] }] };
 
 /** An action named `name` on the objects of `scope`, whose input is the input of its route. */
-const actionOn = (name: string, scope: string | undefined): ActionRoute<ObjectInput, ActionInput, ActionResult> => ({ name, scope, arguments: [], getInput: (_objectService, name, input) => ({ name, ...input }) });
+const actionOn = (name: string, scope: string | undefined): ActionRoute<ObjectInput, ActionInput, ActionResult> => ({ name, scope, arguments: [], inputOf: (_objectService, name, input) => ({ name, ...input }) });
 
 /** An action service whose plan of any action, and its result, is the input of the action, and which commits nothing. */
 const actionService: ActionService = {

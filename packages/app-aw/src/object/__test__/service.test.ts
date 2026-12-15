@@ -212,6 +212,51 @@ describe("AWObjectServiceImpl", () => {
         });
     });
 
+    describe("saving the objects of a game", () => {
+        /** A service on a copy of the repo's config, which holds a game-2 in memory alone, copied from game-1 and its tank unit-1, whose turn and health are changed too. */
+        const startWithTwoGames = () => {
+            const { directory, appConfig } = copyConfig();
+            const service = new AWObjectServiceImpl(appConfig);
+            const game = service.load<BaseObject<Id> & { turn: number }>("game", { id: "game-1" })!;
+            const unit = service.load<UnitObject>("unit", { id: "unit-1", gameId: "game-1" })!;
+            service.save("game", { ...game, turn: 5 });
+            service.save("unit", { ...unit, health: 10 });
+            service.save("game", { ...game, identifier: { id: "game-2" } });
+            service.save("unit", { ...unit, identifier: { id: "unit-1", gameId: "game-2" } });
+            return { directory, appConfig, service, game, unit };
+        };
+
+        it("writes the objects of the game, the game itself included, to the object file of each scope, and none of another game", () => {
+            const { directory, service, game, unit } = startWithTwoGames();
+
+            service.saveAllForGame("game-1");
+
+            expect(readObjects(objectFile(directory, "game"))).toEqual([{ ...game, turn: 5 }]);
+            expect(readObjects(objectFile(directory, "unit"))).toEqual([{ ...unit, health: 10 }]);
+        });
+
+        it("keeps what it wrote for a game when it writes another, so each game is saved on its own", () => {
+            const { directory, appConfig, service, game, unit } = startWithTwoGames();
+
+            service.saveAllForGame("game-1");
+            service.saveAllForGame("game-2");
+
+            expect(readObjects(objectFile(directory, "game"))).toEqual([{ ...game, turn: 5 }, { ...game, identifier: { id: "game-2" } }]);
+            expect(readObjects(objectFile(directory, "unit"))).toEqual([{ ...unit, health: 10 }, { ...unit, identifier: { id: "unit-1", gameId: "game-2" } }]);
+            for (const scope of scopes) expect([...new AWObjectServiceImpl(appConfig).loadAll(scope).values()], scope).toEqual([...service.loadAll(scope).values()]);
+        });
+
+        it("leaves the maps and their terrain, which belong to no game, as they were last written", () => {
+            const { directory, service } = startWithTwoGames();
+            const before = ["map", "terrain"].map((scope) => readObjects(objectFile(directory, scope)));
+            service.delete("terrain", { id: "terrain-001", mapId: "map-1" } as Id);
+
+            service.saveAllForGame("game-1");
+
+            expect(["map", "terrain"].map((scope) => readObjects(objectFile(directory, scope)))).toEqual(before);
+        });
+    });
+
     describe("rejecting a config that cannot be used", () => {
         it("fails when the app config cannot be read", () => {
             const { directory } = copyConfig();

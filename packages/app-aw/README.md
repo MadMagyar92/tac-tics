@@ -38,25 +38,25 @@ Names in this repo differ from the game's in a few places: an **outpost** is a p
 
 ## Ending a turn
 
-What end-turn, and the start of the next player's turn that follows it (spend-fuel, add-funds, repair-all and supply-all), still has to do.
+What end-turn, and the start-turn of the next player that follows it (spend-fuel, lose-fuel, add-funds, repair-all and supply-all), still has to do.
 
 - [x] Cities and HQs repair and refill ground units. Each outpost definition names the deploy definition of the units it repairs, its `repair`: cities, HQs and factories repair the units a factory deploys, airports and ports those they deploy.
-- [x] The first player gets the start of their first turn (fuel, income, repair, supply): spend-fuel, add-funds, repair-all and supply-all follow a new game, as they follow the end of a turn.
+- [x] The first player gets the start of their first turn (fuel, income, repair, supply): start-turn follows a new game, as it follows the end of a turn.
 - [x] Funds stop at the player definition's `fundsMax`: add-funds never adds past it.
 - [x] Daily fuel: copters burn 2 a day, fighters and bombers 5, and ships 1, each unit definition's `fuelDaily`, which spend-fuel spends first at the start of each turn. A dived sub's 5 waits for subs to dive.
 - [x] Air units crash and ships sink when their fuel runs out: spend-fuel destroys a unit whose move definition sets `destroyedWithoutFuel` once it has none, before repair-all or an APC can refill it, as on the cartridge.
-- [x] The game ends at the game definition's `turnsMax`: end-game follows the end of the turn that reaches it, before the start of the next turn, and the undefeated player holding the most properties wins. Players who tie for the most draw, as on a day limit of Advance Wars By Web.
+- [x] The game ends at the game definition's `turnsMax`: end-turn carries out lose-turns as its sub-action, which names the undefeated player holding the most properties the winner once the turn it moves on to reaches it, and end-game, which records the win, as its next, so the start of the next turn is refused. Players who tie for the most draw, as on a day limit of Advance Wars By Web.
 
 ## Missing rules
 
 ### Winning and losing
 
-- [x] Capturing a player's HQ defeats them: lose-headquarters follows a completed capture, and defeats every player left with no headquarters, an outpost whose definition sets `headquarters`. Their units leave the map, and the capturer gets their properties.
-- [x] A player whose last unit is destroyed is defeated: lose-units follows an attack, for either side, since a counterattack can destroy the attacker's last unit, and lose-fuel follows the daily fuel, for a player whose last units run dry. Their properties are left to no player. A player who lost no unit, such as one who has yet to deploy any, is never defeated.
-- [x] A defeated player is flagged as `defeated` and kept in the game: the end of each turn skips them, and so do the funds, repair and supply that start a turn. A player defeated on their own turn by an attack ends their turn, unless the game is over.
-- [ ] A player defeated by fuel at the start of their own turn hands the turn on. The end of the turn cannot follow the defeat, since it is followed by the daily fuel the defeat follows, and the passive actions would loop. It only matters with three players or more.
+- [x] Capturing a player's HQ defeats them: a completed capture of a headquarters carries out lose-headquarters as its sub-action, which defeats every player left with no headquarters, an outpost whose definition sets `headquarters`. Their units leave the map, and the capturer gets their properties.
+- [x] A player whose last unit is destroyed is defeated: an attack carries out lose-units as its sub-action, for either side, since a counterattack can destroy the attacker's last unit, and start-turn carries out lose-fuel right after the daily fuel, for a player whose last units run dry. Their properties are left to no player. A player who lost no unit, such as one who has yet to deploy any, is never defeated.
+- [x] A defeated player is flagged as `defeated` and kept in the game: the end of each turn skips them, and so do the funds, repair and supply that start a turn. A player defeated on their own turn, by the counterattack that destroys their last unit or by their fuel, ends their turn, unless the game is over: end-turn follows the attack and the start of the turn as a conditional passive route, triggered only when its defeat takes the player who has the turn. A capture never ends the turn, since the capturer holds the headquarters it completes.
+- [x] A player defeated by fuel at the start of their own turn hands the turn on: end-turn follows start-turn as a conditional passive route, triggered only when the lose-fuel of start-turn defeats the player who takes the turn and the game goes on. A conditional route can close a loop of passive actions, since its trigger stops it: no player is defeated twice. It only matters with three players or more.
 - [x] The player whose turn it is can resign: they leave the game with their units, their properties are left to no player, and the turn passes.
-- [x] A game records that it is over, and who won: its `winId`, the id of a win of the win condition met (`headquarters`, `units` or `turns`), with the winner, a player of a free-for-all or a team, or none for a draw, the turn it ended on, and the passive action that ended it as its `reason`. A resignation that leaves one player, or one team, does not record a win yet.
+- [x] A game records that it is over, and who won: its `winId`, the id of a win of the win condition met (`headquarters`, `units` or `turns`), with the winner, a player of a free-for-all or a team, or none for a draw, the turn it ended on, and the loss that met the win condition as its `reason`. A resignation that leaves one player, or one team, does not record a win yet.
 - [x] Actions are refused once a game is over: the action service refuses every action on a game with a `winId`, passive actions included.
 
 ### Units
@@ -75,7 +75,7 @@ What end-turn, and the start of the next player's turn that follows it (spend-fu
 
 ### Server
 
-- [x] Games are saved: the passive action save-all writes every object held in memory to the object file of its scope, each file in full before anything else is carried out. It follows the end of a turn, last, after every action that follows it, and the server action shutdown, after which the server stops.
+- [x] Games are saved: the passive action save-game writes the objects of a game held in memory, the game itself and every object that names it, to the object file of their scope, and leaves every other object there as it was last written. It follows the end of a turn, last, after every action that follows it, and names the game by its id alone, so it is carried out even once the game is over. The sub-action save-all, reserved for the whole server, writes every object held, as part of the server action shutdown, after which the server stops. Each file is written in full before anything else is carried out.
 - [ ] The server knows which player is calling, so a player can only act on their own turn and see only what they should.
 - [ ] A computer opponent.
 
@@ -101,6 +101,8 @@ The text UI (`renderTerrain` in the client package) stays. Alongside it:
 ### Improvements
 
 - [x] Replace the game's `winnerId` with a `winId`, the id of a `win` object that holds the end of the match: the win condition met, the winner, or none for a draw, and the turn it ended on.
+- [x] The actions that start a turn are one passive action: start-turn carries out spend-fuel, lose-fuel, add-funds, repair-all and supply-all in order, each planned on what the ones before it change, which a staged object service holds until start-turn commits, and its result holds the result of each.
+- [x] Defeats are part of the action that can meet them: attack and capture each carry out two sub-actions, the attack or the capture itself and then lose-units or lose-headquarters, planned on a staged object service that holds what the first changes, as start-turn carries out lose-fuel, so no defeat has a passive route of its own. The result of each action is the result of the attack or the capture, with its defeat under `loseUnits` or `loseHeadquarters`. Every loss, the lose-turns that end-turn carries out at the day limit included, names the winner once the game is won, and end-game, the only action that records a win, is carried out by the action right after the loss, as one more of its sub-actions, so neither has a passive route.
 - [ ] A win holds more statistics of the match, such as the units each player deployed and lost.
 - [ ] Games of up to 8 players: game definitions past `4-player`, up to `8-player`, team games to match, such as `4-vs-4` with a `4-player` team definition, and maps that place that many players.
 - [ ] Three more player types, for eight in all: player definitions after `black-hole`, each with its color in the client's `sprite.ts` and its army in the gallery.

@@ -17,16 +17,7 @@ import { isPlayerTurn, isTransported } from "../../common/validators";
 
 export const STEALTH_ACTION = "stealth";
 
-/**
- * Takes a unit into stealth, or out of it again, as the unit's action: a sub dives, or a dived sub surfaces. A unit in stealth holds a stealth of the
- * stealth definition its own definition names, whose cost in fuel it spends each day in place of its own daily fuel, and only the players with a unit next
- * to it can see it: the others cannot attack it, and a move of theirs into it is interrupted.
- *
- * Only the player whose turn it is can take a unit into stealth or out of it, and a unit that has acted, that a transporter holds, or whose definition names
- * no stealth that is defined cannot go into stealth. The unit may be given where a move not yet saved leaves it, as for every other action of a unit, and it
- * is marked as acted.
- */
-export class StealthActionHandler implements ActionHandler<StealthActionInput, StealthActionPlan, StealthActionResult> {
+export class StealthActionHandlerImpl implements ActionHandler<StealthActionInput, StealthActionPlan, StealthActionResult> {
   constructor(
     private objectService: ObjectService,
     private definitionService: DefinitionService,

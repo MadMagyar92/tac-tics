@@ -1,3 +1,4 @@
+import type { ActionResult, ConditionalPassiveRoute } from "@tac-tics/api";
 import { AppScope, type GameObject, type MapObject, type MoveActionInput, type MoveActionResult, type UnitObject } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
 import { realAppConfig } from "../../__test__/config";
@@ -37,7 +38,7 @@ describe("ACTION_ROUTES", () => {
   });
 
   it("builds the shutdown by its name alone", () => {
-    expect(routeOf("shutdown").getInput(objects(), "shutdown", {}, [])).toEqual({ name: "shutdown" });
+    expect(routeOf("shutdown").inputOf(objects(), "shutdown", {}, [])).toEqual({ name: "shutdown" });
   });
 
   it("has no route for waiting, joining or loading: moving carries out each, as the square its path ends on implies", () => {
@@ -46,7 +47,9 @@ describe("ACTION_ROUTES", () => {
     expect(ACTION_ROUTES.map(({ name }) => name)).not.toContain("load");
   });
 
-  it("has no route for adding funds, repairing all units or supplying all units: they are passive actions, which follow the end of a turn", () => {
+  it("has no route for starting a turn, spending fuel, adding funds, repairing all units or supplying all units: the start of a turn is a passive action, which carries out the others", () => {
+    expect(ACTION_ROUTES.map(({ name }) => name)).not.toContain("start-turn");
+    expect(ACTION_ROUTES.map(({ name }) => name)).not.toContain("spend-fuel");
     expect(ACTION_ROUTES.map(({ name }) => name)).not.toContain("add-funds");
     expect(ACTION_ROUTES.map(({ name }) => name)).not.toContain("repair-all");
     expect(ACTION_ROUTES.map(({ name }) => name)).not.toContain("supply-all");
@@ -104,18 +107,18 @@ describe("ACTION_ROUTES", () => {
     it("build each action on the input of its route, its name and the values of its arguments, by their keys, but the path, which is the move's", () => {
       const objectsOfUnit = { game: game(), unit: tank() };
       const spannIsland = { scope: "map", name: "spann-island" };
-      expect(routeOf("new-map").getInput(objects(), "new-map", {}, [{ key: "mapName", value: spannIsland }])).toEqual({ name: "new-map", target: spannIsland });
+      expect(routeOf("new-map").inputOf(objects(), "new-map", {}, [{ key: "mapName", value: spannIsland }])).toEqual({ name: "new-map", target: spannIsland });
       const map = objects().load<MapObject>(AppScope.Map, { id: "map-1" })!;
       const twoPlayer = { scope: "game", name: "2-player" };
-      expect(routeOf("new-game").getInput(objects(), "new-game", { map }, [{ key: "gameName", value: twoPlayer }])).toEqual({ name: "new-game", map, target: twoPlayer });
-      expect(routeOf("end-turn").getInput(objects(), "end-turn", { game: game() }, [])).toEqual({ name: "end-turn", game: game() });
+      expect(routeOf("new-game").inputOf(objects(), "new-game", { map }, [{ key: "gameName", value: twoPlayer }])).toEqual({ name: "new-game", map, target: twoPlayer });
+      expect(routeOf("end-turn").inputOf(objects(), "end-turn", { game: game() }, [])).toEqual({ name: "end-turn", game: game() });
       const [, terrain] = routeOf("attack").arguments;
       const terrains = ["terrain-018", "outpost-076"].map((id) => terrain.resolve(objects(), objectsOfUnit, id));
       const path = { key: "pathId", value: terrains };
-      expect(routeOf("attack").getInput(objects(), "attack", objectsOfUnit, [{ key: "targetId", value: tank() }, path])).toEqual({ name: "attack", ...objectsOfUnit, target: tank() });
+      expect(routeOf("attack").inputOf(objects(), "attack", objectsOfUnit, [{ key: "targetId", value: tank() }, path])).toEqual({ name: "attack", ...objectsOfUnit, target: tank() });
       const transportValues = [{ key: "targetId", value: tank() }, { key: "terrainId", value: terrains[0] }, path];
-      expect(routeOf("transport").getInput(objects(), "transport", objectsOfUnit, transportValues)).toEqual({ name: "transport", ...objectsOfUnit, target: tank(), terrain: terrains[0] });
-      expect(routeOf("supply").getInput(objects(), "supply", objectsOfUnit, [path])).toEqual({ name: "supply", ...objectsOfUnit });
+      expect(routeOf("transport").inputOf(objects(), "transport", objectsOfUnit, transportValues)).toEqual({ name: "transport", ...objectsOfUnit, target: tank(), terrain: terrains[0] });
+      expect(routeOf("supply").inputOf(objects(), "supply", objectsOfUnit, [path])).toEqual({ name: "supply", ...objectsOfUnit });
     });
 
     it("build a wait in place of the action of a unit whose move was interrupted, where the move stops, and nothing when it stops on another unit's square", () => {
@@ -123,10 +126,10 @@ describe("ACTION_ROUTES", () => {
       const onTank = { ...tank(), identifier: { id: "other", gameId: "game-1" } }; // stopped on the tank's square at (3, 2)
       const path = { key: "pathId", value: [] };
       for (const name of ["capture", "supply", "stealth", "move"]) {
-        expect(routeOf(name).getInput(objects(), name, { game: game(), unit: away, interrupted: true }, [path]), name).toEqual({ name: "wait", game: game(), unit: away });
-        expect(routeOf(name).getInput(objects(), name, { game: game(), unit: onTank, interrupted: true }, [path]), name).toBeUndefined();
+        expect(routeOf(name).inputOf(objects(), name, { game: game(), unit: away, interrupted: true }, [path]), name).toEqual({ name: "wait", game: game(), unit: away });
+        expect(routeOf(name).inputOf(objects(), name, { game: game(), unit: onTank, interrupted: true }, [path]), name).toBeUndefined();
       }
-      expect(routeOf("attack").getInput(objects(), "attack", { game: game(), unit: away, interrupted: true }, [{ key: "targetId", value: tank() }, path])).toEqual({ name: "wait", game: game(), unit: away });
+      expect(routeOf("attack").inputOf(objects(), "attack", { game: game(), unit: away, interrupted: true }, [{ key: "targetId", value: tank() }, path])).toEqual({ name: "wait", game: game(), unit: away });
     });
 
     it("build a capture on the outpost under the unit, wherever the move leaves it, and none for a unit on static terrain, whatever its path", () => {
@@ -134,8 +137,8 @@ describe("ACTION_ROUTES", () => {
       const [terrain] = routeOf("capture").arguments;
       const path = [{ key: "pathId", value: ["terrain-018", "outpost-039"].map((id) => terrain.resolve(objects(), input, id)) }];
       const on = { ...tank(), position: { x: 9, y: 2 } }; // outpost-039
-      expect(routeOf("capture").getInput(objects(), "capture", { game: game(), unit: on }, [{ key: "pathId", value: [] }])).toMatchObject({ target: { identifier: { id: "outpost-039" } } });
-      expect(routeOf("capture").getInput(objects(), "capture", input, path)).toBeUndefined();
+      expect(routeOf("capture").inputOf(objects(), "capture", { game: game(), unit: on }, [{ key: "pathId", value: [] }])).toMatchObject({ target: { identifier: { id: "outpost-039" } } });
+      expect(routeOf("capture").inputOf(objects(), "capture", input, path)).toBeUndefined();
     });
 
     it("build moving into the action the square the move leaves the unit on implies: a wait where no other unit is saved, a join into the unit of its kind saved there, with the move the move leaves, and a load into any other", () => {
@@ -144,11 +147,11 @@ describe("ACTION_ROUTES", () => {
       const away = { ...joiner, position: { x: 4, y: 2 } };
       const move = { identifier: { id: "move-1", gameId: "game-1", unitId: "joiner" }, definition: { scope: "move", name: "tread" }, fuel: 59 };
       const path = [{ key: "pathId", value: [] }];
-      expect(routeOf("move").getInput(objects(), "move", { game: game(), unit: tank(), move }, path)).toEqual({ name: "wait", game: game(), unit: tank() });
-      expect(routeOf("move").getInput(objects(), "move", { game: game(), unit: away, move }, path)).toEqual({ name: "wait", game: game(), unit: away });
-      expect(routeOf("move").getInput(objects(), "move", { game: game(), unit: joiner, move }, path)).toEqual({ name: "join", game: game(), unit: joiner, move, target: tank() });
-      expect(routeOf("move").getInput(objects(), "move", { game: game(), unit: joiner }, path)).toBeUndefined();
-      expect(routeOf("move").getInput(objects(), "move", { game: game(), unit: rider, move }, path)).toEqual({ name: "load", game: game(), unit: rider, target: tank() });
+      expect(routeOf("move").inputOf(objects(), "move", { game: game(), unit: tank(), move }, path)).toEqual({ name: "wait", game: game(), unit: tank() });
+      expect(routeOf("move").inputOf(objects(), "move", { game: game(), unit: away, move }, path)).toEqual({ name: "wait", game: game(), unit: away });
+      expect(routeOf("move").inputOf(objects(), "move", { game: game(), unit: joiner, move }, path)).toEqual({ name: "join", game: game(), unit: joiner, move, target: tank() });
+      expect(routeOf("move").inputOf(objects(), "move", { game: game(), unit: joiner }, path)).toBeUndefined();
+      expect(routeOf("move").inputOf(objects(), "move", { game: game(), unit: rider, move }, path)).toEqual({ name: "load", game: game(), unit: rider, target: tank() });
     });
   });
 
@@ -172,21 +175,21 @@ describe("ACTION_ROUTES", () => {
 
     it("are built on the unit and the terrain of its path, in order, as the targets of the move", () => {
       const path = pathOf("terrain-034", "terrain-049");
-      expect(moveOf("attack").getInput(objects(), input(), [{ key: "targetId", value: tank() }, path])).toEqual({ name: "move", ...input(), targets: path.value, canEndOnAlly: false });
-      expect(moveOf("move").getInput(objects(), input(), [path])).toEqual({ name: "move", ...input(), targets: path.value, canEndOnAlly: true });
+      expect(moveOf("attack").inputOf(objects(), input(), [{ key: "targetId", value: tank() }, path])).toEqual({ name: "move", ...input(), targets: path.value, canEndOnAlly: false });
+      expect(moveOf("move").inputOf(objects(), input(), [path])).toEqual({ name: "move", ...input(), targets: path.value, canEndOnAlly: true });
     });
 
     it("let the move of moving alone end on an ally, which it joins or loads into", () => {
       const path = pathOf("terrain-034");
       const target = { key: "targetId", value: tank() };
-      expect((moveOf("move").getInput(objects(), input(), [path]) as MoveActionInput).canEndOnAlly).toBe(true);
-      expect((moveOf("attack").getInput(objects(), input(), [target, path]) as MoveActionInput).canEndOnAlly).toBe(false);
-      expect((moveOf("transport").getInput(objects(), input(), [target, { key: "terrainId", value: undefined }, path]) as MoveActionInput).canEndOnAlly).toBe(false);
-      expect((moveOf("supply").getInput(objects(), input(), [path]) as MoveActionInput).canEndOnAlly).toBe(false);
+      expect((moveOf("move").inputOf(objects(), input(), [path]) as MoveActionInput).canEndOnAlly).toBe(true);
+      expect((moveOf("attack").inputOf(objects(), input(), [target, path]) as MoveActionInput).canEndOnAlly).toBe(false);
+      expect((moveOf("transport").inputOf(objects(), input(), [target, { key: "terrainId", value: undefined }, path]) as MoveActionInput).canEndOnAlly).toBe(false);
+      expect((moveOf("supply").inputOf(objects(), input(), [path]) as MoveActionInput).canEndOnAlly).toBe(false);
     });
 
     it("are skipped for a path left empty, so the unit acts where it stands", () => {
-      expect(moveOf("move").getInput(objects(), input(), [pathOf()])).toBeUndefined();
+      expect(moveOf("move").inputOf(objects(), input(), [pathOf()])).toBeUndefined();
     });
 
     it("give each action the unit as the move leaves it, and moving the unit's move as well, for a join", () => {
@@ -204,92 +207,81 @@ describe("ACTION_ROUTES", () => {
       expect(moveOf("move").getObjectInput(input(), interrupted)).toEqual({ ...input(), unit: resultOf().unit, interrupted: true, move: resultOf().move });
     });
   });
+
 });
 
 describe("PASSIVE_ROUTES", () => {
-  /** The routes that start a turn, the end of the game that can come first, and the end of the turn that follows a resignation, which all build on the game as it is saved. */
-  const turnRoutes = () => PASSIVE_ROUTES.filter(({ name, follows }) => name !== "save-all" && (follows.includes("resign") || follows.includes("end-turn")));
-  const routeOfPassive = (name: string, follows: string) => PASSIVE_ROUTES.find((route) => route.name === name && route.follows.includes(follows))!;
+  /** The route that starts a turn, and the end of the turn that follows a resignation, which both build on the game as it is saved. */
+  const turnRoutes = () => PASSIVE_ROUTES.filter(({ name, triggerOn }) => !name.startsWith("save-") && (triggerOn.includes("resign") || triggerOn.includes("end-turn")));
+  const routeOfPassive = (name: string, triggerOn: string) => PASSIVE_ROUTES.find((route) => route.name === name && route.triggerOn.includes(triggerOn))!;
   const player = (id: string, order: number) => ({ identifier: { id, gameId: "game-1" }, definition: { scope: "player", name: "orange-star" }, order, funds: 0, defeated: true });
 
-  it("follow a resignation with the end of the turn, the end of a turn with the end of the game, the start of a turn with the daily fuel, the funds, the repair and the supply of all units, each win condition the action that can meet it, and the end of a turn and a shutdown with the save of all objects, last", () => {
-    expect(PASSIVE_ROUTES.map(({ name, follows }) => [name, follows])).toEqual([
+  it("follow a resignation with the end of the turn, and so do an attack and a start of a turn that trigger it, the end of a turn and a new game with the start of the turn, and the end of a turn with the save of its game, last", () => {
+    expect(PASSIVE_ROUTES.map(({ name, triggerOn }) => [name, triggerOn])).toEqual([
       ["end-turn", ["resign"]],
-      ["end-turn", ["lose-units"]],
-      ["end-game", ["end-turn"]],
-      ["spend-fuel", ["end-turn", "new-game"]],
-      ["add-funds", ["end-turn", "new-game"]],
-      ["repair-all", ["end-turn", "new-game"]],
-      ["supply-all", ["end-turn", "new-game"]],
-      ["lose-headquarters", ["capture"]],
-      ["lose-units", ["attack"]],
-      ["lose-fuel", ["spend-fuel"]],
-      ["save-all", ["end-turn", "shutdown"]],
+      ["end-turn", ["attack"]],
+      ["end-turn", ["start-turn"]],
+      ["start-turn", ["end-turn", "new-game"]],
+      ["save-game", ["end-turn"]],
     ]);
   });
 
-  it("build each action that starts a turn by its own name, on the game as it is saved, not as the result it follows holds it", () => {
+  it("have the end of the turn after an attack and a start of a turn as their only conditional routes", () => {
+    expect(PASSIVE_ROUTES.filter((route) => "triggerIf" in route).map(({ name, triggerOn }) => [name, triggerOn])).toEqual([
+      ["end-turn", ["attack"]],
+      ["end-turn", ["start-turn"]],
+    ]);
+  });
+
+  it("build the start of a turn, and the end of the turn that can come before it, by its own name, on the game as it is saved, not as the result it follows holds it", () => {
     const result = { name: "end-turn", game: { ...game(), playerTurn: 1 }, units: [] };
-    expect(turnRoutes().map(({ name, getInput }) => getInput(objects(), name, result))).toEqual([
+    expect(turnRoutes().map(({ name, inputOf }) => inputOf(objects(), name, result))).toEqual([
       { name: "end-turn", game: game() },
-      { name: "end-game", game: game() },
-      { name: "spend-fuel", game: game() },
-      { name: "add-funds", game: game() },
-      { name: "repair-all", game: game() },
-      { name: "supply-all", game: game() },
+      { name: "start-turn", game: game() },
     ]);
   });
 
   it("build nothing that starts a turn on a game that is not saved", () => {
     const result = { name: "end-turn", game: { ...game(), identifier: { id: "nope" } }, units: [] };
-    expect(turnRoutes().map(({ name, getInput }) => getInput(objects(), name, result))).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
+    expect(turnRoutes().map(({ name, inputOf }) => inputOf(objects(), name, result))).toEqual([undefined, undefined]);
   });
 
-  it("build the save of all objects by its name alone, whatever it follows, even a game that is not saved", () => {
-    const route = routeOfPassive("save-all", "end-turn");
+  it("build the save of the game by the id of the game the end of the turn holds, even one that is over or not saved, so the action service never refuses it", () => {
+    const route = routeOfPassive("save-game", "end-turn");
     const ended = { name: "end-turn", game: game(), units: [] };
+    const over = { ...ended, game: { ...game(), winId: "win-1" } };
     const unsaved = { ...ended, game: { ...game(), identifier: { id: "nope" } } };
 
-    expect(route.getInput(objects(), "save-all", ended)).toEqual({ name: "save-all" });
-    expect(route.getInput(objects(), "save-all", unsaved)).toEqual({ name: "save-all" });
-    expect(route.getInput(objects(), "save-all", { name: "shutdown" })).toEqual({ name: "save-all" });
+    expect(route.inputOf(objects(), "save-game", ended)).toEqual({ name: "save-game", gameId: "game-1" });
+    expect(route.inputOf(objects(), "save-game", over)).toEqual({ name: "save-game", gameId: "game-1" });
+    expect(route.inputOf(objects(), "save-game", unsaved)).toEqual({ name: "save-game", gameId: "nope" });
   });
 
-  it("build the end of the turn after a loss of units only when a defeated player had the turn, and the game goes on", () => {
-    const route = routeOfPassive("end-turn", "lose-units");
-    const defeat = (order: number) => ({ name: "lose-units", game: game(), players: [player("player-1", order)], outposts: [] });
-    const over = objects();
-    over.save<GameObject>(AppScope.Game, { ...game(), winId: "win-1" });
+  describe.each([
+    ["an attack", "attack", "lose-units", (defeat?: object) => ({ name: "attack", unit: tank(), target: tank(), attack: {}, counterAttack: undefined, loseUnits: defeat })],
+    ["a start of a turn", "start-turn", "lose-fuel", (defeat?: object) => ({ name: "start-turn", spendFuel: { name: "spend-fuel", moves: [], destroyed: [] }, loseFuel: defeat })],
+  ])("the end of the turn after %s", (_what, name, defeatName, resultOf) => {
+    const route = () => routeOfPassive("end-turn", name) as ConditionalPassiveRoute<ActionResult>;
+    /** The defeat of game-1 that the result holds, of the player of the order `order`, which records a win when `won` says so. */
+    const defeatOf = (order: number, won = false) => ({ name: defeatName, game: game(), players: [player("player-1", order)], outposts: [], win: won ? { identifier: { id: "win-1", gameId: "game-1" } } : undefined });
 
-    expect(route.getInput(objects(), "end-turn", defeat(0))).toEqual({ name: "end-turn", game: game() });
-    expect(route.getInput(objects(), "end-turn", defeat(1))).toBeUndefined();
-    expect(route.getInput(over, "end-turn", defeat(0))).toBeUndefined();
+    it("is triggered only when its defeat takes the player who has the turn, and the game goes on", () => {
+      expect(route().triggerIf(resultOf(defeatOf(0)))).toBe(true);
+      expect(route().triggerIf(resultOf())).toBe(false);
+      expect(route().triggerIf(resultOf(defeatOf(1)))).toBe(false);
+      expect(route().triggerIf(resultOf(defeatOf(0, true)))).toBe(false);
+    });
+
+    it("builds the end of the turn on the game as it is saved", () => {
+      expect(route().inputOf(objects(), "end-turn", resultOf(defeatOf(0)))).toEqual({ name: "end-turn", game: game() });
+    });
   });
 
-  it("build the loss of headquarters for the player of the capturing unit, once the capture is over", () => {
-    const route = routeOfPassive("lose-headquarters", "capture");
-    const target = { identifier: { id: "outpost-042", gameId: "game-1" }, definition: { scope: "outpost", name: "headquarters" }, position: { x: 12, y: 2 }, playerId: "player-1", deployId: undefined };
-    const capture = (health: number) => ({ name: "capture", unit: tank(), target, capture: { identifier: { id: "capture-1", gameId: "game-1", unitId: "unit-1" }, definition: { scope: "capture", name: "infantry" }, health } });
-
-    expect(route.getInput(objects(), "lose-headquarters", capture(0))).toEqual({ name: "lose-headquarters", game: game(), playerId: "player-1" });
-    expect(route.getInput(objects(), "lose-headquarters", capture(10))).toBeUndefined();
+  it("follow a capture with no end of the turn, since a capture never defeats the capturer, who holds the headquarters it completes", () => {
+    expect(PASSIVE_ROUTES.filter(({ name, triggerOn }) => name === "end-turn" && triggerOn.includes("capture"))).toEqual([]);
   });
 
-  it("build the loss of units on the players of the units an attack destroys, the attacker's or the target's, and nothing when it destroys none", () => {
-    const route = routeOfPassive("lose-units", "attack");
-    const enemy = { ...tank(), identifier: { id: "enemy", gameId: "game-1" }, playerId: "player-2" };
-    const attack = (unitHealth: number, targetHealth: number) => ({ name: "attack", unit: { ...tank(), health: unitHealth }, target: { ...enemy, health: targetHealth }, attack: {}, counterAttack: undefined });
-
-    expect(route.getInput(objects(), "lose-units", attack(100, 0))).toEqual({ name: "lose-units", game: game(), playerIds: ["player-2"] });
-    expect(route.getInput(objects(), "lose-units", attack(-5, 40))).toEqual({ name: "lose-units", game: game(), playerIds: ["player-1"] });
-    expect(route.getInput(objects(), "lose-units", attack(100, 40))).toBeUndefined();
-  });
-
-  it("build the loss of units to fuel on the players of the units the daily fuel destroys, and nothing when it destroys none", () => {
-    const route = routeOfPassive("lose-fuel", "spend-fuel");
-    const spent = (destroyed: UnitObject[]) => ({ name: "spend-fuel", moves: [], destroyed });
-
-    expect(route.getInput(objects(), "lose-fuel", spent([tank()]))).toEqual({ name: "lose-fuel", game: game(), playerIds: ["player-1"] });
-    expect(route.getInput(objects(), "lose-fuel", spent([]))).toBeUndefined();
+  it("follow nothing with the end of the game, which the action whose loss names a winner carries out", () => {
+    expect(PASSIVE_ROUTES.filter(({ name }) => name === "end-game")).toEqual([]);
   });
 });

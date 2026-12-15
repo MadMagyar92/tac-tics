@@ -1,8 +1,8 @@
 import type { AppConfig } from "@tac-tics/api";
 import { AppScope, type TeamDefinition } from "@tac-tics/api-aw";
-import { MemoryDefinitionHandler } from "@tac-tics/app";
+import { MemoryDefinitionHandlerImpl } from "@tac-tics/app";
 
-export class TeamDefinitionHandler extends MemoryDefinitionHandler<TeamDefinition> {
+export class TeamDefinitionHandlerImpl extends MemoryDefinitionHandlerImpl<TeamDefinition> {
     constructor(appConfigPath: string, appConfig: AppConfig) {
         super(AppScope.Team, appConfigPath, appConfig);
     }

@@ -6,24 +6,28 @@ import type {
   Id,
   ObjectService,
 } from "@tac-tics/api";
-import type {
-  AttackActionInput,
-  AttackDefinition,
-  AttackObject,
-  GameObject,
-  OutpostObject,
-  PlayerObject,
-  StealthDefinition,
-  TeamObject,
-  TerrainObject,
-  TransportObject,
-  UnitDefinition,
-  UnitObject,
-  UnitReferenceId,
+import {
+  AppScope,
+  type AttackActionInput,
+  type AttackDefinition,
+  type AttackObject,
+  type GameObject,
+  type OutpostObject,
+  type PlayerObject,
+  type StealthDefinition,
+  type TeamObject,
+  type TerrainObject,
+  type TransportObject,
+  type UnitDefinition,
+  type UnitObject,
+  type UnitReferenceId,
 } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
+import { realAppConfig } from "../../../__test__/config";
+import { AWDefinitionServiceImpl } from "../../../definition/service";
+import { AWObjectServiceImpl } from "../../../object/service";
 import { executePlan } from "../../__test__/execute";
-import { ATTACK_ACTION, AttackActionHandler } from "../attack";
+import { ATTACK_ACTION, AttackActionHandlerImpl } from "../attack";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
 const unitKey = (name: string) => key("unit", name);
@@ -110,8 +114,10 @@ const players: PlayerObject[] = [
 /**
  * A definition service and an object service, holding the attack objects of the attacker and the target, `players`, `units`, `transports`, the `squares` of
  * terrain and outposts and the `teams`, none by default, that remember what they were asked for. Units can be saved too, but are only remembered: `savedUnits`.
+ * Each player also holds a unit far from the fight, so an attack that destroys a unit leaves its player another, and defeats no one.
  */
 function createWorld(ammo: Record<string, number> = {}, units: UnitObject[] = [], transports: TransportObject[] = [], squares: (TerrainObject | OutpostObject)[] = [], teams: TeamObject[] = []) {
+  const reserves = players.map(({ identifier }) => unit(`reserve-${identifier.id}`, "infantry", { playerId: identifier.id, x: 99, y: 99 }));
   const known = new Map(definitions.map((definition) => [`${definition.definition.scope}:${definition.definition.name}`, definition]));
   const requested: DefinitionKey[] = [];
   const definitionService: DefinitionService = {
@@ -172,7 +178,10 @@ function createWorld(ammo: Record<string, number> = {}, units: UnitObject[] = []
         return new Map(teams.filter(({ identifier }) => identifier.gameId === gameId).map((team) => [team.identifier, team])) as unknown as Map<O["identifier"], O>;
       }
       if (scope === "unit") {
-        return new Map(units.filter(({ identifier }) => identifier.gameId === gameId).map((unit) => [unit.identifier, unit])) as unknown as Map<O["identifier"], O>;
+        return new Map([...units, ...reserves].filter(({ identifier }) => identifier.gameId === gameId).map((unit) => [unit.identifier, unit])) as unknown as Map<O["identifier"], O>;
+      }
+      if (scope === "win") {
+        return new Map() as Map<O["identifier"], O>;
       }
       if (scope === "outpost") {
         const outposts = squares.filter((square): square is OutpostObject => square.definition.scope === "outpost" && "gameId" in square.identifier && square.identifier.gameId === gameId);
@@ -203,12 +212,22 @@ function createWorld(ammo: Record<string, number> = {}, units: UnitObject[] = []
         const hidden = units.some((unit) => unit.identifier.id === unitId && unit.identifier.gameId === gameId && unit.stealthId === id);
         return (hidden ? { identifier: { id, gameId, unitId }, definition: key("stealth", "dive") } : undefined) as unknown as O | undefined;
       }
+      if (scope === "transport") {
+        const { id, gameId, unitId } = identifier as UnitReferenceId;
+        return transports.find((transport) => transport.identifier.id === id && transport.identifier.gameId === gameId && transport.identifier.unitId === unitId) as unknown as O | undefined;
+      }
+      if (["move", "capture", "supply"].includes(scope)) {
+        return undefined;
+      }
       attackOnly(scope);
       loaded.push(identifier as UnitReferenceId);
       return stored.get(storeKey(identifier as UnitReferenceId)) as unknown as O | undefined;
     },
     saveAll: () => {
       throw new Error("unexpected saveAll");
+    },
+    saveAllForGame: () => {
+      throw new Error("unexpected saveAllForGame");
     },
     delete<O extends BaseObject<Id>>(scope: string, identifier: O["identifier"]) {
       deletes.push(scope);
@@ -242,7 +261,7 @@ function createWorld(ammo: Record<string, number> = {}, units: UnitObject[] = []
     },
   };
 
-  return { handler: new AttackActionHandler(objectService, definitionService), requested, loaded, saved, savedUnits, deletedUnits, deletedMoves, deletedAttacks, deletedTransports, deletedCaptures, deletedSupplies, saves, deletes, calls, stored };
+  return { handler: new AttackActionHandlerImpl(objectService, definitionService), requested, loaded, saved, savedUnits, deletedUnits, deletedMoves, deletedAttacks, deletedTransports, deletedCaptures, deletedSupplies, saves, deletes, calls, stored };
 }
 
 const game = (id = "g1"): GameObject => ({ identifier: { id }, definition: key("game", "2-player"), turn: 0, playerTurn: 0, mapId: "m1", winId: undefined });
@@ -310,7 +329,7 @@ describe("ATTACK_ACTION", () => {
   });
 });
 
-describe("AttackActionHandler", () => {
+describe("AttackActionHandlerImpl", () => {
   describe("plan", () => {
     it("is true for a unit of another player whose attack reaches the target and damages it", () => {
       const { handler } = createWorld();
@@ -1102,10 +1121,10 @@ describe("AttackActionHandler", () => {
       expect(plan).toMatchObject({ attack: { identifier: { id: "gun" } }, damage: 70, counterAttack: undefined, counterDamage: 0 });
     });
 
-    it("is not made by a target the attack destroys, whose attacks are not even loaded", () => {
+    it("is not made by a target the attack destroys, whose attacks are loaded only to stage their deletion with it", () => {
       const { handler, loaded } = createWorld();
       expect(handler.plan(attack(attacker("tank"), enemyTank({ health: 55 })))).toMatchObject({ damage: 55, counterAttack: undefined, counterDamage: 0 });
-      expect(loaded.map(({ unitId, id }) => `${unitId}:${id}`)).toEqual(["attacker:cannon"]);
+      expect(loaded.map(({ unitId, id }) => `${unitId}:${id}`)).toEqual(["attacker:cannon", "target:cannon", "target:mg"]); // the target's for the loss of units, which plans on what the attack changes
     });
 
     it("is not made with an attack past one of the target that does not exist", () => {
@@ -1169,7 +1188,7 @@ describe("AttackActionHandler", () => {
   });
 });
 
-describe("AttackActionHandler on a target in stealth", () => {
+describe("AttackActionHandlerImpl on a target in stealth", () => {
   const hiddenTank = () => target("tank", { x: 3, stealthId: "stealth-1" });
 
   it("refuses a target in stealth that none of the units of the attacker's player is next to, as they are saved", () => {
@@ -1206,5 +1225,72 @@ describe("AttackActionHandler on a target in stealth", () => {
 
     expect(createWorld({}, [hiddenAttacker("infantry"), enemyInfantry]).handler.plan(attack(hiddenAttacker("infantry"), enemyInfantry))).toMatchObject({ counterAttack: undefined, counterDamage: 0 });
     expect(createWorld({}, [hiddenAttacker("tank"), enemyTank]).handler.plan(attack(hiddenAttacker("tank"), enemyTank))).toMatchObject({ counterDamage: 24 });
+  });
+});
+
+describe("AttackActionHandlerImpl on the repo's config", () => {
+  /** An attack handler on the definitions and objects of the repo's config, whose tank unit-1 of player-1 is at (3, 2), and whose player-2 has no units, with the object service it saves to. */
+  const createRealWorld = () => {
+    const objectService = new AWObjectServiceImpl(realAppConfig);
+    return { handler: new AttackActionHandlerImpl(objectService, new AWDefinitionServiceImpl(realAppConfig)), objectService };
+  };
+
+  /** Adds the recon `id` of player-2 at (`x`, 2), beside the tank by default, with `health`, and no attacks to counterattack with. */
+  const addRecon = (objectService: ObjectService, id: string, health: number, x = 4) => {
+    const tank = objectService.load<UnitObject>(AppScope.Unit, { id: "unit-1", gameId: "game-1" })!;
+    objectService.save<UnitObject>(AppScope.Unit, { ...tank, identifier: { id, gameId: "game-1" }, definition: unitKey("recon"), playerId: "player-2", position: { x, y: 2 }, health, attackIds: [] });
+  };
+
+  /** The attack of the tank on the unit `targetId`, both as they are saved. */
+  const realAttackOf = (objectService: ObjectService, targetId: string): AttackActionInput => ({
+    name: ATTACK_ACTION,
+    game: objectService.load<GameObject>(AppScope.Game, { id: "game-1" })!,
+    unit: objectService.load<UnitObject>(AppScope.Unit, { id: "unit-1", gameId: "game-1" })!,
+    target: objectService.load<UnitObject>(AppScope.Unit, { id: targetId, gameId: "game-1" })!,
+  });
+
+  it("defeats the player whose last unit it destroys, and ends the game with the win of the attacker's player, as part of the attack", () => {
+    const { handler, objectService } = createRealWorld();
+    addRecon(objectService, "recon-2", 30);
+
+    const result = executePlan(handler, handler.plan(realAttackOf(objectService, "recon-2"))!);
+
+    expect(result.loseUnits).toMatchObject({
+      name: "lose-units",
+      players: [{ identifier: { id: "player-2" }, defeated: true }],
+      win: { definition: { name: "units" }, playerId: "player-1", reason: "lose-units" },
+    });
+    expect(result.endGame).toMatchObject({ name: "end-game", game: { winId: "win-1" }, win: { identifier: { id: "win-1" } } });
+    expect(objectService.load<UnitObject>(AppScope.Unit, { id: "recon-2", gameId: "game-1" })).toBeUndefined();
+    expect(objectService.load<PlayerObject>(AppScope.Player, { id: "player-2", gameId: "game-1" })).toMatchObject({ defeated: true });
+    expect(objectService.load<GameObject>(AppScope.Game, { id: "game-1" })?.winId).toBe("win-1");
+  });
+
+  it("plans the loss of units on what the attack changes, and saves neither until the attack is committed", () => {
+    const { handler, objectService } = createRealWorld();
+    addRecon(objectService, "recon-2", 30);
+
+    const plan = handler.plan(realAttackOf(objectService, "recon-2"))!;
+
+    expect(plan.loseUnits?.players.find(({ identifier }) => identifier.id === "player-2")).toMatchObject({ defeated: true });
+    expect(plan.endGame?.win).toMatchObject({ playerId: "player-1" });
+    expect(objectService.load<UnitObject>(AppScope.Unit, { id: "recon-2", gameId: "game-1" })).toBeDefined();
+    expect(objectService.load<PlayerObject>(AppScope.Player, { id: "player-2", gameId: "game-1" })).toMatchObject({ defeated: false });
+    expect(objectService.load<GameObject>(AppScope.Game, { id: "game-1" })?.winId).toBeUndefined();
+  });
+
+  it("defeats no one when the target survives, or its player has another unit left", () => {
+    const survived = createRealWorld();
+    addRecon(survived.objectService, "recon-2", 100);
+    const backed = createRealWorld();
+    addRecon(backed.objectService, "recon-2", 30);
+    addRecon(backed.objectService, "recon-3", 100, 8);
+
+    const backedPlan = backed.handler.plan(realAttackOf(backed.objectService, "recon-2"))!;
+
+    expect(survived.handler.plan(realAttackOf(survived.objectService, "recon-2"))!.loseUnits).toBeUndefined();
+    expect(backedPlan.damage).toBeGreaterThanOrEqual(30); // the recon is destroyed
+    expect(backedPlan.loseUnits).toBeUndefined();
+    expect(backedPlan.endGame).toBeUndefined();
   });
 });

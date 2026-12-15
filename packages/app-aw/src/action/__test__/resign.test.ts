@@ -2,16 +2,17 @@ import type { ObjectService } from "@tac-tics/api";
 import { AppScope, type CaptureObject, type GameObject, type OutpostObject, type PlayerObject, type SupplyObject, type TransportObject, type UnitObject } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
 import { realAppConfig } from "../../__test__/config";
+import { AWDefinitionServiceImpl } from "../../definition/service";
 import { AWObjectServiceImpl } from "../../object/service";
 import { OFF_MAP_POSITION } from "../command/load";
-import { END_TURN_ACTION, EndTurnActionHandler } from "../end-turn";
-import { RESIGN_ACTION, ResignActionHandler } from "../resign";
+import { END_TURN_ACTION, EndTurnActionHandlerImpl } from "../end-turn";
+import { RESIGN_ACTION, ResignActionHandlerImpl } from "../resign";
 import { executePlan } from "./execute";
 
 /** A resign handler on the objects of the repo's config, whose game-1 has player-1, who has the turn, and player-2, with five outposts each, and the tank unit-1 of player-1. */
 function createWorld() {
   const objectService = new AWObjectServiceImpl(realAppConfig);
-  return { handler: new ResignActionHandler(objectService), objectService };
+  return { handler: new ResignActionHandlerImpl(objectService), objectService };
 }
 
 const game = (objectService: ObjectService): GameObject => objectService.load<GameObject>(AppScope.Game, { id: "game-1" })!;
@@ -24,7 +25,7 @@ const resign = (objectService: ObjectService) => ({ name: RESIGN_ACTION, game: g
 const getOutpostsFromPlayer = (objectService: ObjectService, playerId: string | undefined): OutpostObject[] =>
   [...objectService.loadAllFromGame<OutpostObject>(AppScope.Outpost, "game-1").values()].filter((outpost) => outpost.playerId === playerId);
 
-describe("ResignActionHandler", () => {
+describe("ResignActionHandlerImpl", () => {
   it("plans the resignation of the player who has the turn, on the game, with their units and their outposts", () => {
     const { handler, objectService } = createWorld();
 
@@ -64,7 +65,7 @@ describe("ResignActionHandler", () => {
 
   it("gives the game, whose turn the end of the turn after it passes to the next player", () => {
     const { handler, objectService } = createWorld();
-    const endTurnHandler = new EndTurnActionHandler(objectService);
+    const endTurnHandler = new EndTurnActionHandlerImpl(objectService, new AWDefinitionServiceImpl(realAppConfig));
 
     const result = executePlan(handler, handler.plan(resign(objectService))!);
     const endTurn = executePlan(endTurnHandler, endTurnHandler.plan({ name: END_TURN_ACTION, game: result.game })!);

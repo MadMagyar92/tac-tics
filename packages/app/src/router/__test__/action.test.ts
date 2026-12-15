@@ -12,6 +12,7 @@ import type {
   ActionRouteValueEntry,
   ActionService,
   BaseObject,
+  ConditionalPassiveRoute,
   DefinitionKey,
   Id,
   ObjectInput,
@@ -44,11 +45,11 @@ const targetValueOf = (key: string, id: string): ActionRouteValueEntry<BaseObjec
 /** The values of the path `/fast/a`: the definition of the mode fast and the target a. */
 const fastA: ActionRouteValueEntry<any>[] = [{ key: "mode", value: { scope: "mode", name: "fast" } }, targetValueOf("target", "a")];
 
-/** The route of the passive action `name`, which follows the actions `follows`, and whose input holds the result it follows as `after`, unless `builds` is false. */
-const passiveOf = (name: string, follows: string[], builds = true): PassiveRoute<ActionResult> => ({
+/** The route of the passive action `name`, which follows the actions `triggerOn`, and whose input holds the result it follows as `after`, unless `builds` is false. */
+const passiveOf = (name: string, triggerOn: string[], builds = true): PassiveRoute<ActionResult> => ({
   name,
-  follows,
-  getInput: (_objectService, name, after) => (builds ? { name, after } : undefined),
+  triggerOn,
+  inputOf: (_objectService, name, after) => (builds ? { name, after } : undefined),
 });
 
 type Options = {
@@ -87,7 +88,7 @@ function createRoute({ name = act, args = [textOf("mode"), targetOf("target")], 
     name,
     scope: "game",
     arguments: args,
-    getInput: (_objectService, name, input, values) => (builds(values) ? { name, ...input, values } : undefined),
+    inputOf: (_objectService, name, input, values) => (builds(values) ? { name, ...input, values } : undefined),
   };
   return { route, handler, planned, previewed, committed };
 }
@@ -362,6 +363,55 @@ describe("actionRouter", () => {
 
       expect(() => createAppWithPassives(route, passiveRoutes, handler)).toThrow(`The passive actions follow each other in a loop: ${loop}`);
     });
+
+    describe("that are conditional", () => {
+      /** The route of the passive action `name` as {@link passiveOf} makes it, triggered by the results `triggerIf` says, which it remembers. */
+      const conditionalOf = (name: string, triggerOn: string[], triggerIf: (result: ActionResult) => boolean) => {
+        const given: ActionResult[] = [];
+        const route: ConditionalPassiveRoute<ActionResult> = {
+          ...passiveOf(name, triggerOn),
+          triggerIf: (result) => {
+            given.push(result);
+            return triggerIf(result);
+          },
+        };
+        return { route, given };
+      };
+
+      it("carry out a conditional passive action after a result that triggers it, and skip it after one that does not, without building its input", async () => {
+        const first = createRoute();
+        const second = createRoute({ name: "second" });
+        const third = createRoute({ name: "third" });
+        const triggered = conditionalOf("second", [act], () => true);
+        const skipped = conditionalOf("third", [act], () => false);
+
+        const res = await request(createAppWithPassives(first.route, [triggered.route, skipped.route], first.handler, second.handler, third.handler)).post("/game/g1/act/fast/a");
+
+        expect(res.body).toEqual([result, resultOf("second")]);
+        expect(skipped.given).toEqual([result]);
+        expect(third.planned).toEqual([]);
+      });
+
+      it("make the router with a conditional passive action that closes a loop, and carry the loop out for as long as it is triggered", async () => {
+        const first = createRoute();
+        const handlers = ["second", "third"].map((name) => createRoute({ name }).handler);
+        const third = conditionalOf("third", ["second"], () => third.given.length < 2);
+
+        const res = await request(createAppWithPassives(first.route, [passiveOf("second", [act, "third"]), third.route], first.handler, ...handlers)).post("/game/g1/act/fast/a");
+
+        const second = resultOf("second");
+        const looped = resultOf("second", resultOf("third", second));
+        expect(res.body).toEqual([result, second, resultOf("third", second), looped]);
+        expect(third.given).toEqual([second, looped]);
+      });
+
+      it("refuse a loop of passive actions none of which is conditional, though a conditional one follows one of them", () => {
+        const { route, handler } = createRoute();
+        const passiveRoutes = [passiveOf("second", [act]), passiveOf(act, ["second"]), conditionalOf("third", ["second"], () => true).route];
+
+        expect(() => createAppWithPassives(route, passiveRoutes, handler)).toThrow("The passive actions follow each other in a loop: second → act → second");
+      });
+    });
   });
 
   describe("an action with a move", () => {
@@ -370,7 +420,7 @@ describe("actionRouter", () => {
      * with the result of the move as `moved`, unless `gives` is false.
      */
     const moveOf = (mover: ReturnType<typeof createRoute>, builds = true, gives = true): ActionRouteMove<GameObjectInput, ActionResult> => ({
-      getInput: (_objectService, input, values) => (builds ? { name: mover.route.name, ...input, values } : undefined),
+      inputOf: (_objectService, input, values) => (builds ? { name: mover.route.name, ...input, values } : undefined),
       getObjectInput: (input, moved) => (gives ? { ...input, game: { ...input.game, moved } as BaseObject<Id> } : undefined),
     });
 

@@ -21,7 +21,7 @@ import type {
   UnitObject,
 } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
-import { DEPLOY_ACTION, DeployActionHandler } from "../deploy";
+import { DEPLOY_ACTION, DeployActionHandlerImpl } from "../deploy";
 import { executePlan } from "./execute";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
@@ -115,6 +115,7 @@ function createWorld(units: UnitObject[] = [], players: PlayerObject[] = [player
       return loaded.deploys.find(({ identifier: candidate }) => candidate.id === id && candidate.gameId === gameId && candidate.outpostId === outpostId) as unknown as O | undefined;
     },
     saveAll: () => unexpected("saveAll"),
+    saveAllForGame: () => unexpected("saveAllForGame"),
     delete: () => unexpected("delete"),
     save<O extends BaseObject<Id>>(scope: string, object: O) {
       saves.push({ scope, object });
@@ -130,7 +131,7 @@ function createWorld(units: UnitObject[] = [], players: PlayerObject[] = [player
   };
 
   const saved = (scope: string) => saves.filter((save) => save.scope === scope).map((save) => save.object);
-  return { handler: new DeployActionHandler(objectService, definitionService), requested, saves, saved, loaded };
+  return { handler: new DeployActionHandlerImpl(objectService, definitionService), requested, saves, saved, loaded };
 }
 
 const sameReference = (a: PlayerObject, b: PlayerObject): boolean => a.identifier.id === b.identifier.id && a.identifier.gameId === b.identifier.gameId;
@@ -206,7 +207,7 @@ describe("DEPLOY_ACTION", () => {
   });
 });
 
-describe("DeployActionHandler", () => {
+describe("DeployActionHandlerImpl", () => {
   describe("plan", () => {
     it("is true for the player whose turn it is, on an outpost the player controls, with the funds, and no unit there", () => {
       expect(createWorld().handler.plan(deploy())).toBeDefined();

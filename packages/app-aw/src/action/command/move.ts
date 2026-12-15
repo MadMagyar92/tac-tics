@@ -18,20 +18,7 @@ import { inMoveRange, isTransported, isVisibleTo, sameGame } from "../../common/
 
 export const MOVE_ACTION = "move";
 
-/**
- * Moves a unit along a path of terrain, one square at a time, for the action the unit takes at the end of it: the route of the action plans the move
- * first, then the action on the unit the move leaves, so a move has no route of its own. Each square must be next to the one before it, on the map or an outpost of
- * the game, and one the unit's move can enter for no more than its fuel. The whole path must fit within the unit's move range and its fuel,
- * no square of it may hold an enemy the unit's player can see, one of a player on another team, though it may pass the units of teammates, its last square may hold
- * no other unit they can see but an ally, and only for a move that may end on one, such as the move that joins or loads, and a unit that has moved or acted, or that
- * a transporter holds, cannot move again.
- *
- * An enemy the player cannot see on the next square of the path, such as a dived sub none of their team's units is next to, interrupts the move: the unit stops where it is, spends only the fuel of the
- * squares it moved through, and still counts as moved, even when it never left its square. A move that ends on an ally leaves the unit on the ally's
- * square, for the action after it to take the unit off, as a join or a load does. A unit that leaves the outpost it is capturing gives up its capture, which is
- * deleted, so the capture starts over.
- */
-export class MoveActionHandler implements ActionHandler<MoveActionInput, MoveActionPlan, MoveActionResult> {
+export class MoveActionHandlerImpl implements ActionHandler<MoveActionInput, MoveActionPlan, MoveActionResult> {
   constructor(
     private objectService: ObjectService,
     private definitionService: DefinitionService,

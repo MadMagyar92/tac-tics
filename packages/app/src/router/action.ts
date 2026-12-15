@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import type { ActionInput, ActionPlan, ActionResult, ActionRoute, ActionRouteValue, ActionRouteValueEntry, ActionService, ObjectInput, ObjectService, PassiveRoute } from "@tac-tics/api";
+import type { ActionInput, ActionPlan, ActionResult, ActionRoute, ActionRouteValue, ActionRouteValueEntry, ActionService, ConditionalPassiveRoute, ObjectInput, ObjectService, PassiveRoute } from "@tac-tics/api";
 import { isNonEmptyString } from "../validators";
 
 /**
@@ -20,7 +20,8 @@ import { isNonEmptyString } from "../validators";
  * `move` and `action`, in place of the result of the action alone. Both are carried out before any passive action, and the
  * passive actions of the move come before those of the action.
  *
- * Passive routes that follow each other in a loop are refused: making the router throws.
+ * A {@link ConditionalPassiveRoute} is carried out only after a result that triggers it. Passive routes that follow each other in a loop are refused,
+ * unless one of them is conditional, whose trigger stops the loop: making the router throws.
  */
 export function actionRouter<I extends ObjectInput, J extends ActionInput & I, P extends ActionPlan, R extends ActionResult>(
   objectService: ObjectService,
@@ -90,8 +91,9 @@ export function actionRouter<I extends ObjectInput, J extends ActionInput & I, P
   }
 
   function getLoopFromPath(path: string[]): string[] | undefined {
-    for (const { name, follows } of passiveRoutes) {
-      if (follows.includes(path[path.length - 1])) {
+    for (const route of passiveRoutes) {
+      const { name, triggerOn } = route;
+      if (triggerOn.includes(path[path.length - 1]) && !isConditionalRoute(route)) {
         const loop = path.includes(name) ? [...path, name] : getLoopFromPath([...path, name]);
         if (loop) {
           return loop;
@@ -99,6 +101,10 @@ export function actionRouter<I extends ObjectInput, J extends ActionInput & I, P
       }
     }
     return undefined;
+  }
+
+  function isConditionalRoute(route: PassiveRoute<ActionResult>): route is ConditionalPassiveRoute<ActionResult> {
+    return "triggerIf" in route;
   }
 
   function getPathOfArguments(given: number): string {
@@ -148,7 +154,7 @@ export function actionRouter<I extends ObjectInput, J extends ActionInput & I, P
   }
 
   function getActionPlans(input: I, values: ActionRouteValueEntry<any>[]): ActionPlans | undefined {
-    const moveInput = action.move?.getInput(objectService, input, values);
+    const moveInput = action.move?.inputOf(objectService, input, values);
     if (!action.move || !moveInput) {
       const plan = getActionPlan(input, values);
       return plan && { move: undefined, action: plan };
@@ -160,7 +166,7 @@ export function actionRouter<I extends ObjectInput, J extends ActionInput & I, P
   }
 
   function getActionPlan(input: I, values: ActionRouteValueEntry<any>[]): P | undefined {
-    const built = action.getInput(objectService, action.name, input, values);
+    const built = action.inputOf(objectService, action.name, input, values);
     return built && actionService.plan<J, P>(built);
   }
 
@@ -178,9 +184,9 @@ export function actionRouter<I extends ObjectInput, J extends ActionInput & I, P
 
   function executePassives(result: ActionResult): ActionResult[] {
     return passiveRoutes
-      .filter(({ follows }) => follows.includes(result.name))
+      .filter((route) => route.triggerOn.includes(result.name) && (!isConditionalRoute(route) || route.triggerIf(result)))
       .flatMap((route) => {
-        const input = route.getInput(objectService, route.name, result);
+        const input = route.inputOf(objectService, route.name, result);
         const plan = input && actionService.plan<ActionInput, ActionPlan>(input);
         if (!plan) {
           return [];

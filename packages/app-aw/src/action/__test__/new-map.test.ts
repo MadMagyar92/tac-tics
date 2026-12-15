@@ -1,7 +1,7 @@
 import type { BaseObject, Definition, DefinitionKey, DefinitionService, Id, ObjectService } from "@tac-tics/api";
 import type { MapDefinition, MapObject, NewMapActionInput, TerrainObject } from "@tac-tics/api-aw";
 import { describe, expect, it } from "vitest";
-import { NEW_MAP_ACTION, NewMapActionHandler } from "../new-map";
+import { NEW_MAP_ACTION, NewMapActionHandlerImpl } from "../new-map";
 import { executePlan } from "./execute";
 
 const key = (scope: string, name: string): DefinitionKey => ({ scope, name });
@@ -67,6 +67,7 @@ function createWorld(maps: MapObject[] = [mapOf("map-1", "spann-island")]) {
     loadAllFromGame: () => unexpected("loadAllFromGame"),
     load: () => unexpected("load"),
     saveAll: () => unexpected("saveAll"),
+    saveAllForGame: () => unexpected("saveAllForGame"),
     delete: () => unexpected("delete"),
     save<O extends BaseObject<Id>>(scope: string, object: O) {
       saves.push({ scope, object });
@@ -74,7 +75,7 @@ function createWorld(maps: MapObject[] = [mapOf("map-1", "spann-island")]) {
     },
   };
 
-  return { handler: new NewMapActionHandler(objectService, definitionService), saves };
+  return { handler: new NewMapActionHandlerImpl(objectService, definitionService), saves };
 }
 
 const actionInput = (target = key("map", "tiny")): NewMapActionInput => ({ name: NEW_MAP_ACTION, target });
@@ -91,7 +92,7 @@ describe("NEW_MAP_ACTION", () => {
   });
 });
 
-describe("NewMapActionHandler", () => {
+describe("NewMapActionHandlerImpl", () => {
   describe("plan", () => {
     it("gives a new map of the map definition, with the next id", () => {
       expect(createWorld().handler.plan(actionInput())).toMatchObject({ map: mapOf("map-2", "tiny") });

@@ -1,65 +1,70 @@
-import type { ActionHandler, ObjectService } from "@tac-tics/api";
-import {
-  AppScope,
-  type EndTurnActionInput,
-  type EndTurnActionPlan,
-  type EndTurnActionResult,
-  type GameObject,
-  type PlayerObject,
-  type UnitObject,
-} from "@tac-tics/api-aw";
+import type { ActionHandler, DefinitionService, ObjectService } from "@tac-tics/api";
+import type { EndTurnActionInput, EndTurnActionPlan, EndTurnActionResult, EndTurnActionSubResult, LoseTurnsActionPlan } from "@tac-tics/api-aw";
+import { StagedObjectServiceImpl } from "@tac-tics/app";
+import { END_GAME_ACTION, EndGameActionHandlerImpl } from "./sub/end-game";
+import { END_TURN_ACTION, EndTurnActionSubHandlerImpl } from "./sub/end-turn";
+import { LOSE_TURNS_ACTION, LoseTurnsActionHandlerImpl } from "./sub/lose-turns";
 
-export const END_TURN_ACTION = "end-turn";
+export { END_TURN_ACTION };
 
-/**
- * Hands the turn of a game to the undefeated player with the next order, or to the first on the next turn after the last, and makes the units of that
- * player ready to move and act again.
- *
- * Ending a turn neither spends fuel, funds, repairs nor supplies anything: the daily fuel, the funds, the repair of all units and the supply of all units
- * of the next player do, and are carried out right after the end of the turn is.
- */
-export class EndTurnActionHandler implements ActionHandler<EndTurnActionInput, EndTurnActionPlan, EndTurnActionResult> {
-  constructor(private objectService: ObjectService) {}
+/** The handler of the end of the turn itself, of the loss of turns it can lead to, and of the end of the game that loss leads to, all on the same object service. */
+type EndTurnHandlers = {
+  endTurn: EndTurnActionSubHandlerImpl;
+  loseTurns: LoseTurnsActionHandlerImpl;
+  endGame: EndGameActionHandlerImpl;
+};
+
+export class EndTurnActionHandlerImpl implements ActionHandler<EndTurnActionInput, EndTurnActionPlan, EndTurnActionResult> {
+  private readonly handlers: EndTurnHandlers;
+
+  constructor(
+    private objectService: ObjectService,
+    private definitionService: DefinitionService,
+  ) {
+    this.handlers = this.createHandlers(objectService);
+  }
+
+  private createHandlers(objectService: ObjectService): EndTurnHandlers {
+    return {
+      endTurn: new EndTurnActionSubHandlerImpl(objectService),
+      loseTurns: new LoseTurnsActionHandlerImpl(objectService, this.definitionService),
+      endGame: new EndGameActionHandlerImpl(objectService),
+    };
+  }
 
   getName(): string {
     return END_TURN_ACTION;
   }
 
   plan(input: EndTurnActionInput): EndTurnActionPlan | undefined {
-    const { game } = input;
-    const players = this.getPlayersFromGame(game.identifier.id);
-    if (players.length === 0) {
+    const endTurn = this.handlers.endTurn.plan(input);
+    if (!endTurn) {
       return undefined;
     }
-
-    const player = this.getNextPlayer(players, game.playerTurn);
-    const units = [...this.objectService.loadAllFromGame<UnitObject>(AppScope.Unit, game.identifier.id).values()].filter(({ playerId }) => playerId === player.identifier.id);
-    return { name: END_TURN_ACTION, game, player, units };
+    const loseTurns = this.stageLoseTurns(this.handlers.endTurn.preview(endTurn));
+    const endGame = loseTurns && this.handlers.endGame.plan({ name: END_GAME_ACTION, game: loseTurns.game, win: loseTurns.win });
+    return { ...endTurn, loseTurns, endGame };
   }
 
-  private getPlayersFromGame(gameId: string): PlayerObject[] {
-    return [...this.objectService.loadAllFromGame<PlayerObject>(AppScope.Player, gameId).values()].filter(({ defeated }) => !defeated);
+  private stageLoseTurns(result: EndTurnActionSubResult): LoseTurnsActionPlan | undefined {
+    const staged = this.createHandlers(new StagedObjectServiceImpl(this.objectService));
+    staged.endTurn.commit(result);
+    return staged.loseTurns.plan({ name: LOSE_TURNS_ACTION, game: result.game });
   }
 
-  private getNextPlayer(players: PlayerObject[], playerTurn: number): PlayerObject {
-    const ordered = [...players].sort((a, b) => a.order - b.order);
-    return ordered.find((player) => player.order > playerTurn) ?? ordered[0];
-  }
-
-  preview({ game, player, units }: EndTurnActionPlan): EndTurnActionResult {
-    const turn = player.order > game.playerTurn ? game.turn : game.turn + 1;
+  preview(plan: EndTurnActionPlan): EndTurnActionResult {
     return {
-      name: END_TURN_ACTION,
-      game: { ...game, turn, playerTurn: player.order },
-      units: units.map((unit) => ({ ...unit, moved: false, acted: false })),
+      ...this.handlers.endTurn.preview(plan),
+      loseTurns: plan.loseTurns && this.handlers.loseTurns.preview(plan.loseTurns),
+      endGame: plan.endGame && this.handlers.endGame.preview(plan.endGame),
     };
   }
 
-  commit({ game, units }: EndTurnActionResult): boolean {
-    this.objectService.save<GameObject>(AppScope.Game, game);
-    for (const unit of units) {
-      this.objectService.save<UnitObject>(AppScope.Unit, unit);
-    }
-    return true;
+  commit(result: EndTurnActionResult): boolean {
+    return [
+      this.handlers.endTurn.commit(result),
+      !result.loseTurns || this.handlers.loseTurns.commit(result.loseTurns),
+      !result.endGame || this.handlers.endGame.commit(result.endGame),
+    ].every(Boolean);
   }
 };

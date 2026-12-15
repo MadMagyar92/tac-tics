@@ -8,11 +8,12 @@ export {
 } from "./config";
 export {
   DefinitionServiceImpl,
-  MemoryDefinitionHandler,
+  MemoryDefinitionHandlerImpl,
 } from "./definition";
 export {
-  MemoryObjectHandler,
+  MemoryObjectHandlerImpl,
   ObjectServiceImpl,
+  StagedObjectServiceImpl,
 } from "./object";
 export {
   actionRouter,
